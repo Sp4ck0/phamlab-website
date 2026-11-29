@@ -3,7 +3,7 @@ import { useMutation, useQuery } from "convex/react";
 import { api } from "@convex/api";
 import { useAccessCode } from "./useAccessCode";
 import { useOfflineCopy } from "./useOffline";
-import { OFFLINE_MESSAGE } from "../lib/offline";
+import { notifyEditBlocked } from "../lib/offline";
 import { serverMessage } from "../lib/serverError";
 
 // A trip's open note (notes.ts), shared by everyone with access to the trip.
@@ -77,7 +77,7 @@ export function useTripNote(slug: string) {
   const save = async () => {
     if (!dirty || saving) return;
     if (offline) {
-      setError(OFFLINE_MESSAGE);
+      notifyEditBlocked();
       return;
     }
     setSaving(true);

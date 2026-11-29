@@ -337,12 +337,8 @@ function TripPageEntry() {
 
   return (
     <PageShell>
-      {offline && (
-        <div className="offline-banner" role="status">
-          <b>Offline.</b>{" "}
-          {savedAt !== null ? `Showing the copy saved on this device on ${savedLabel(savedAt)}. ` : ""}
-          Changes can't be saved until you're back online.
-        </div>
+      {offline && savedAt !== null && (
+        <div className="offline-saved">Showing the copy saved on this device on {savedLabel(savedAt)}.</div>
       )}
       <div ref={pageRef} className={`trip-page${pinned ? " map-pinned" : ""}${side ? " map-side" : ""}`} data-tab={desktop ? "agenda" : tab}>
         {/* Phones show the trip summary on the Agenda tab only (CSS): the map and the note start under the tabs. */}

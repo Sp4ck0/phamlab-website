@@ -112,17 +112,29 @@ export function pickView<T>(live: T | null | undefined, saved: Saved<T> | null |
 
 export const OFFLINE_MESSAGE = "You're offline, so changes can't be saved. Try again once you're back online.";
 
+// A refused edit is told to the person once, as a toast (OfflineProvider), not
+// in each editor's own style.
+const blockedListeners = new Set<() => void>();
+export function onEditBlocked(listener: () => void): () => void {
+  blockedListeners.add(listener);
+  return () => void blockedListeners.delete(listener);
+}
+export function notifyEditBlocked() {
+  blockedListeners.forEach((l) => l());
+}
+
 /**
  * While offline, every handler is swapped for one that saves nothing: a
  * Convex mutation sent now would be queued and replayed later on top of
- * whatever changed meanwhile. The rejection is a ConvexError so the editors'
- * error text (serverMessage) shows why; callers that don't wait on it don't
- * get an unhandled rejection.
+ * whatever changed meanwhile. It shows the offline toast and rejects with an
+ * empty ConvexError, so the editors keep their draft but add no message of
+ * their own; callers that don't wait on it don't get an unhandled rejection.
  */
 export function blockedWhileOffline<T extends Record<string, (...args: never) => unknown>>(handlers: T, offline: boolean): T {
   if (!offline) return handlers;
   const blocked = () => {
-    const p = Promise.reject(new ConvexError(OFFLINE_MESSAGE));
+    notifyEditBlocked();
+    const p = Promise.reject(new ConvexError(""));
     p.catch(() => {});
     return p;
   };

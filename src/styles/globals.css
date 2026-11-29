@@ -87,7 +87,7 @@
 }
 
 *{box-sizing:border-box;margin:0;padding:0}
-html{scroll-behavior:smooth;scrollbar-gutter:stable;touch-action:manipulation}
+html{padding-top:var(--offline-top,0px);padding-bottom:var(--offline-bottom,0px);transition:padding .25s ease;scroll-behavior:smooth;scrollbar-gutter:stable;touch-action:manipulation}
 body{
   background:var(--page);
   color:var(--text-primary);
@@ -101,7 +101,7 @@ a{color:inherit}
 
 /* ── side nav (trip switcher) ──────────────────────────── */
 .sidenav{
-  position:fixed;top:0;left:0;bottom:0;width:var(--sidenav-w);z-index:30;
+  position:fixed;top:var(--offline-top,0px);left:0;bottom:0;width:var(--sidenav-w);z-index:30;
   background:var(--card);border-right:1px solid var(--border);
   padding:30px 18px;overflow-y:auto;overflow-x:hidden;overscroll-behavior-x:contain;
   display:flex;flex-direction:column;gap:30px;
@@ -443,7 +443,7 @@ button.route-chip[aria-expanded=true]{box-shadow:inset 0 0 0 1.5px var(--text-mu
 /* ── Agenda / Map / Notes tabs ───────────────────────────── */
 .trip-tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;margin:16px 0 4px;padding:4px;background:var(--card);border:1px solid var(--border);border-radius:14px}
 /* Desktop: the map above the day picker; "Show on the trip map" scrolls here, clear of the site menu. */
-.trip-map-section{scroll-margin-top:72px}
+.trip-map-section{scroll-margin-top:calc(72px + var(--offline-top,0px))}
 .trip-tab{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:6px 10px;font:inherit;font-size:14px;font-weight:600;color:var(--text-secondary);background:transparent;border:0;border-radius:10px;cursor:pointer}
 .trip-tab:hover{color:var(--text-primary);background:var(--chip-bg)}
 .trip-tab[aria-selected="true"]{color:#fff;background:var(--accent-1);box-shadow:0 2px 10px color-mix(in srgb,var(--accent-1) 35%,transparent)}
@@ -454,7 +454,7 @@ button.route-chip[aria-expanded=true]{box-shadow:inset 0 0 0 1.5px var(--text-mu
 /* ── day quick-nav ───────────────────────────── */
 .trip-bars-spacer{height:0}
 .daynav-shell{
-  position:sticky;top:0;z-index:20;background:var(--page);
+  position:sticky;top:var(--offline-top,0px);z-index:20;background:var(--page);
   padding:8px 0 6px;margin-top:12px;border-bottom:1px solid var(--gridline);
 }
 .daynav{display:flex;gap:6px;overflow-x:auto;padding:2px 0;scrollbar-width:none;scroll-snap-type:x mandatory}
@@ -489,7 +489,7 @@ button.route-chip[aria-expanded=true]{box-shadow:inset 0 0 0 1.5px var(--text-mu
 .day-card{
   position:relative;background:var(--card);border:1px solid var(--border);border-radius:16px;
   padding:0;margin-bottom:18px;
-  border-left:5px solid var(--leg-color,var(--accent-1));scroll-margin-top:66px;
+  border-left:5px solid var(--leg-color,var(--accent-1));scroll-margin-top:calc(66px + var(--offline-top,0px));
 }
 /* Day header: the city's photo | the day, date and place, the weather | expand-all and share. */
 .day-heading{margin:0;font:inherit;display:grid;grid-template-columns:clamp(120px,30%,240px) minmax(0,1fr) auto;align-items:stretch;padding:0;cursor:pointer}
@@ -509,7 +509,7 @@ button.route-chip[aria-expanded=true]{box-shadow:inset 0 0 0 1.5px var(--text-mu
 .day-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 14px;margin:0}
 .day-head-btn{
   width:100%;background:none;border:0;padding:12px 14px;font:inherit;color:inherit;
-  text-align:left;cursor:pointer;scroll-margin-top:76px;border-radius:0;
+  text-align:left;cursor:pointer;scroll-margin-top:calc(76px + var(--offline-top,0px));border-radius:0;
 }
 /* The whole header opens and closes the day (DayCard), so hovering anywhere on it highlights all of it,
    the photo's fade included; its corners follow the card's (square at the bottom while the day is open).
@@ -555,7 +555,7 @@ button.route-chip[aria-expanded=true]{box-shadow:inset 0 0 0 1.5px var(--text-mu
 .day-todos .action-completed{margin-top:8px}
 .tl-heading-row h3{margin:0;font-size:15px;font-weight:700;color:var(--text-primary)}
 .tl-count{font-size:12px;font-weight:600;color:var(--text-secondary);border:1px solid var(--border);border-radius:999px;padding:1px 8px}
-.tl-entry,.tl-now{position:relative;scroll-margin-top:66px}
+.tl-entry,.tl-now{position:relative;scroll-margin-top:calc(66px + var(--offline-top,0px))}
 .tl-tile{position:relative;min-width:0;margin-bottom:8px;background:var(--card);border:1px solid var(--border);border-radius:12px;cursor:pointer;transition:border-color .2s,background-color .2s}
 .tl-tile.tl-flat{cursor:default}
 /* Room for the icon and time pills above the border and the chevron notch below it. */
@@ -754,11 +754,31 @@ details.tour-box[open] summary::after{content:"Hide"}
 .note b{color:var(--text-primary)}
 
 /* Offline mode (TripPage, Home): the trip is the copy on this device and can't be edited. */
-.offline-banner{
-  margin:0 0 12px;font-size:13px;color:var(--text-primary);background:var(--page);
-  border:1px solid var(--warn);border-radius:10px;padding:8px 12px;
+.offline-saved{margin:0 0 12px;font-size:12.5px;color:var(--text-muted)}
+/* Offline bar and toast (OfflineProvider). --offline-bar-h is set while the bar is open; on desktop the
+   pinned top elements sit below it (--offline-top), on phones the bar is at the bottom edge and the
+   pinned bottom elements sit above it (--offline-bottom). */
+:root{--offline-top:var(--offline-bar-h,0px);--offline-bottom:0px}
+.offline-bar{position:fixed;top:0;left:0;right:0;height:28px;box-sizing:border-box;z-index:900;display:flex;align-items:center;justify-content:center;gap:10px;
+  padding:0 12px;font-size:12.5px;font-weight:600;color:#fff;background:#8a5d00;
+  transform:translateY(-100%);visibility:hidden;transition:transform .25s ease,background-color .25s ease,visibility 0s .25s}
+.offline-bar.is-open{transform:none;visibility:visible;transition:transform .25s ease,background-color .25s ease}
+.offline-bar[data-mode="back"]{background:#0ca30c;color:#0b0b0b}
+@media(max-width:780px){
+  :root{--offline-top:0px;--offline-bottom:var(--offline-bar-h,0px)}
+  .offline-bar{top:auto;bottom:0;height:calc(28px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);transform:translateY(100%)}
+  .offline-bar.is-open{transform:none}
 }
-.offline-banner b{color:var(--warn)}
+.offline-bar button{border:0;background:none;color:inherit;font:inherit;font-size:16px;line-height:1;cursor:pointer;padding:0 4px}
+.offline-toast{position:fixed;left:50%;bottom:calc(24px + var(--offline-bottom));z-index:950;transform:translateX(-50%);max-width:min(420px,calc(100vw - 32px));
+  padding:10px 14px;font-size:13.5px;color:var(--text-primary);background:var(--card);border:1px solid var(--border);
+  border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.22);animation:offline-toast-in .2s ease}
+@keyframes offline-toast-in{from{opacity:0;transform:translate(-50%,8px)}}
+@media(prefers-reduced-motion:reduce){
+  .offline-bar,.offline-bar.is-open{transform:none;transition:opacity .25s ease,visibility 0s .25s;opacity:0}
+  .offline-bar.is-open{opacity:1;transition:opacity .25s ease}
+  .offline-toast,html{animation:none;transition:none}
+}
 .offline-note{max-width:460px;margin:40px auto}
 
 /* ── transport tile body (TransportBody) ───────────────── */
@@ -1057,7 +1077,7 @@ svg.maps-pin{display:inline-block;vertical-align:-1px;margin-right:4px;flex:none
 /* Pinned: the map stays at the top of the screen (under the site menu, where there is one), the date
    strip under it, and every jump lands below both. TripPage measures the map into --pinned-map-h.
    The description and legend go, to leave room for the itinerary. */
-.map-pinned{--pin-top:0px}
+.map-pinned{--pin-top:var(--offline-top,0px)}
 .map-pinned .trip-map-section{position:sticky;top:var(--pin-top);z-index:21;background:var(--page);padding-bottom:4px}
 .map-pinned .map-head .section-title{margin-top:8px}
 .map-pinned .trip-map-section .section-sub,.map-pinned .map-legend{display:none}
@@ -1071,14 +1091,14 @@ svg.maps-pin{display:inline-block;vertical-align:-1px;margin-right:4px;flex:none
 .map-pinned .daynav-shell{top:calc(var(--pin-top) + var(--pinned-map-h,0px));margin-top:0}
 .map-pinned .day-card,.map-pinned .tl-entry,.map-pinned .tl-now{scroll-margin-top:calc(var(--pinned-map-h,0px) + var(--pin-top) + 66px)}
 .map-pinned .day-head-btn{scroll-margin-top:calc(var(--pinned-map-h,0px) + var(--pin-top) + 76px)}
-@media(max-width:780px){.map-pinned{--pin-top:56px}}
+@media(max-width:780px){.map-pinned{--pin-top:calc(56px + var(--offline-top,0px))}}
 /* Pinned at the side (wide windows, TripPage's .map-side): the page's column keeps its width on the
    left and the map fills the window's height on the right. TripMap sets --side-map-w from the divider
    down the map's left edge; it stays a narrow column at least and leaves 800px for the side menu and
    itinerary (pinMap.ts clampMapWidth). The date strip and jumps no longer clear a map above them. */
 .wrap:has(> .map-side){--side-w:clamp(320px,var(--side-map-w,40vw),calc(100vw - 800px));max-width:none;padding-right:calc(var(--side-w) + 20px)}
 .wrap > .map-side{max-width:840px;margin:0 auto}
-.map-side .trip-map-section{position:fixed;top:0;right:0;bottom:0;width:var(--side-w);display:flex;flex-direction:column;padding:0 16px 16px 0;box-sizing:border-box}
+.map-side .trip-map-section{position:fixed;top:var(--offline-top,0px);right:0;bottom:0;width:var(--side-w);display:flex;flex-direction:column;padding:0 16px 16px 0;box-sizing:border-box}
 .map-side .trip-map-wrap{flex:1;min-height:0;display:flex}
 .map-side .trip-map{flex:1;min-width:0;height:auto}
 .map-side .map-divider{order:-1;width:14px;height:auto;cursor:col-resize;border-top:0;border-right:1px solid var(--gridline)}
@@ -1095,7 +1115,7 @@ svg.maps-pin{display:inline-block;vertical-align:-1px;margin-right:4px;flex:none
 @media(max-width:780px){
   body{padding-left:0;padding-top:56px}
   .mobile-topbar{
-    display:flex;align-items:center;gap:10px;position:fixed;top:0;left:0;right:0;height:56px;z-index:50;
+    display:flex;align-items:center;gap:10px;position:fixed;top:var(--offline-top,0px);left:0;right:0;height:56px;z-index:50;
     padding:0 14px;background:var(--card);border-bottom:1px solid var(--border);
   }
   .mobile-topbar .navmark{width:28px;height:28px;font-size:14px;border-radius:8px}
@@ -1131,7 +1151,7 @@ svg.maps-pin{display:inline-block;vertical-align:-1px;margin-right:4px;flex:none
   .trip-page:not([data-tab="agenda"]) > .trip-summary{display:none}
   /* Sized by hideBars.ts while the tabs and date strip scroll away; in the tabs' place at the top. */
   .trip-page > .trip-bars-spacer{order:-1}
-  .trip-tabs-bar{order:-1;position:sticky;top:56px;z-index:22;background:var(--page);padding:6px 0}
+  .trip-tabs-bar{order:-1;position:sticky;top:calc(56px + var(--offline-top,0px));z-index:22;background:var(--page);padding:6px 0}
   .trip-tabs{margin:0}
   .trip-tab{min-height:34px;padding:4px;gap:5px;font-size:13px}
   .daynav-shell{top:112px}
@@ -1336,13 +1356,13 @@ textarea.ai-input{display:block;width:100%;max-height:50vh;resize:none;overflow:
 @media(prefers-reduced-motion:reduce){.boot-spinner{animation-duration:2.4s}}
 
 /* Trip notes (TripNote.tsx): floating button that opens a draft-then-save pad */
-.trip-note-fab{position:fixed;right:20px;bottom:20px;z-index:25;width:48px;height:48px;border-radius:50%;border:1px solid var(--border);background:var(--card);box-shadow:0 4px 14px rgba(0,0,0,.18);font-size:20px;cursor:pointer;display:grid;place-items:center}
+.trip-note-fab{position:fixed;right:20px;bottom:calc(20px + var(--offline-bottom));z-index:25;width:48px;height:48px;border-radius:50%;border:1px solid var(--border);background:var(--card);box-shadow:0 4px 14px rgba(0,0,0,.18);font-size:20px;cursor:pointer;display:grid;place-items:center}
 /* Phones and tablets: the note is only the Notes tab's own pane, never a button and overlay over the page. (After the
    button's own rule: a phone rule earlier in the file lost to it, so the button showed and opened nothing.) */
 @media(max-width:780px){.trip-note-fab,.trip-note:not(.trip-note--inline){display:none}}
 .trip-note-fab:hover{border-color:var(--text-muted)}
 .trip-note-dot{position:absolute;top:4px;right:4px;width:11px;height:11px;border-radius:50%;background:var(--accent-2);border:2px solid var(--card)}
-.trip-note{position:fixed;right:20px;bottom:20px;z-index:25;width:min(380px,calc(100vw - 32px));max-height:calc(100vh - 40px);display:flex;flex-direction:column;gap:8px;padding:12px;background:var(--card);border:1px solid var(--border);border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.22)}
+.trip-note{position:fixed;right:20px;bottom:calc(20px + var(--offline-bottom));z-index:25;width:min(380px,calc(100vw - 32px));max-height:calc(100vh - 40px);display:flex;flex-direction:column;gap:8px;padding:12px;background:var(--card);border:1px solid var(--border);border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.22)}
 /* The Notes tab: the same note, in the page instead of floating over it. */
 .trip-note.trip-note--inline{position:static;z-index:auto;width:auto;max-height:none;margin-top:12px;box-shadow:none}
 .trip-note--inline textarea{min-height:360px}
@@ -1360,7 +1380,7 @@ textarea.ai-input{display:block;width:100%;max-height:50vh;resize:none;overflow:
 .trip-note-conflict pre{margin:6px 0 0;white-space:pre-wrap;max-height:120px;overflow:auto;font:inherit;color:var(--text-secondary)}
 .trip-note-actions{display:flex;gap:8px;margin-top:8px}
 .trip-note-error{margin:0;font-size:12px;color:var(--danger)}
-@media print{.trip-note-fab,.trip-note{display:none}}
+@media print{.trip-note-fab,.trip-note,.offline-bar,.offline-toast{display:none}html{padding:0}}
 .trip-note-near-limit{color:var(--danger);font-weight:700}
 
 /* train / ferry / bus header, platform line, and the "next up" ring */
@@ -1376,7 +1396,7 @@ textarea.ai-input{display:block;width:100%;max-height:50vh;resize:none;overflow:
    page (pan-y); the script stops the browser scrolling only once a hold has started a scrub. */
 .day-scrubber{display:none}
 @media(pointer:coarse){
-  .day-scrubber{display:block;position:fixed;z-index:15;right:env(safe-area-inset-right);top:calc(var(--daynav-bottom,176px) + 24px);bottom:calc(24px + env(safe-area-inset-bottom));width:28px;touch-action:pan-y;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+  .day-scrubber{display:block;position:fixed;z-index:15;right:env(safe-area-inset-right);top:calc(var(--daynav-bottom,176px) + 24px);bottom:calc(24px + env(safe-area-inset-bottom) + var(--offline-bottom));width:28px;touch-action:pan-y;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
   .day-scrubber-marker{position:absolute;right:6px;width:6px;height:36px;margin-top:-18px;border-radius:3px;background:var(--text-secondary);opacity:.4;pointer-events:none;transition:opacity .2s}
   .day-scrubber.is-dragging .day-scrubber-marker{opacity:0}
   /* The thumb-sized knob: off the edge until the strip is held (it then sits under the thumb), or while
