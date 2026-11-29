@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ConvexError } from 'convex/values';
-import { blockedWhileOffline, clearSaved, getSaved, pickView, putSaved, removeSaved, setOfflineKv, OFFLINE_MESSAGE } from './offline.ts';
+import { blockedWhileOffline, clearSaved, getSaved, onEditBlocked, pickView, putSaved, removeSaved, setOfflineKv } from './offline.ts';
 
 function memoryKv() {
   const m = new Map();
@@ -65,13 +65,17 @@ test('offline with no answer: the copy and when it was saved, or "missing" when 
   assert.deepEqual(pickView(undefined, undefined, true), { value: undefined, savedAt: null, missing: false });
 });
 
-test('offline, edits are refused with a message the editors show; online they go through', async () => {
+test('offline, edits are refused and the person is told once; online they go through', async () => {
   let calls = 0;
   const handlers = { save: (x) => { calls += x; return Promise.resolve('saved'); } };
   assert.equal(blockedWhileOffline(handlers, false), handlers);
   const blocked = blockedWhileOffline(handlers, true);
-  await assert.rejects(blocked.save(1), (e) => e instanceof ConvexError && e.data === OFFLINE_MESSAGE);
+  let told = 0;
+  const stop = onEditBlocked(() => told++);
+  await assert.rejects(blocked.save(1), (e) => e instanceof ConvexError && e.data === '');
   assert.equal(calls, 0);
+  assert.equal(told, 1);
+  stop();
   // A caller that doesn't wait on it gets no unhandled rejection (the test runner would fail on one).
   blocked.save(1);
   await new Promise((r) => setTimeout(r, 10));

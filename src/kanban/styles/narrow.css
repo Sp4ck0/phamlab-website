@@ -130,7 +130,7 @@
     position: fixed;
     left: 0;
     right: 0;
-    bottom: 0;
+    bottom: var(--offline-bottom, 0px);
     z-index: 60;
     padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
     background: var(--paper);
@@ -187,7 +187,7 @@
   .fab {
     position: fixed;
     right: 16px;
-    bottom: calc(16px + env(safe-area-inset-bottom));
+    bottom: calc(16px + env(safe-area-inset-bottom) + var(--offline-bottom, 0px));
     width: 56px;
     height: 56px;
     border: none;

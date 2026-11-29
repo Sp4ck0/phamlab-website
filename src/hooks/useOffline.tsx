@@ -1,10 +1,16 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useConvex } from "convex/react";
-import { getSaved, pickView, putSaved, removeSaved, type Saved, type View } from "../lib/offline";
+import { OFFLINE_MESSAGE, getSaved, onEditBlocked, pickView, putSaved, removeSaved, type Saved, type View } from "../lib/offline";
 
 // How long the server may be unreachable before the site says it is offline.
 // Short drops (a reconnect, a tunnel) pass without a banner.
 const GRACE_MS = 4000;
+// How long the green "Back online" bar stays, and how long a toast does.
+const BACK_MS = 2200;
+// How long offline must last before the bar shows, so a blip does not flash it.
+const BAR_DELAY_MS = 2000;
+const TOAST_MS = 3500;
+const BAR_HEIGHT = "28px";
 
 const Ctx = createContext(false);
 
@@ -41,7 +47,72 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("offline", update);
     };
   }, [convex]);
-  return <Ctx.Provider value={offline}>{children}</Ctx.Provider>;
+
+  // The bar: red once offline has lasted BAR_DELAY_MS (a blip shows nothing; the
+  // × hides it until the next time), green for a moment once back, and only
+  // after a stretch the bar actually showed.
+  const [dismissed, setDismissed] = useState(false);
+  const [barOffline, setBarOffline] = useState(false);
+  const [back, setBack] = useState(false);
+  const [mode, setMode] = useState<"offline" | "back">("offline");
+  const barShown = useRef(false);
+  useEffect(() => {
+    if (offline) {
+      const t = setTimeout(() => {
+        barShown.current = true;
+        setDismissed(false);
+        setBack(false);
+        setMode("offline");
+        setBarOffline(true);
+      }, BAR_DELAY_MS);
+      return () => clearTimeout(t);
+    }
+    if (!barShown.current) return;
+    barShown.current = false;
+    setBarOffline(false);
+    setMode("back");
+    setBack(true);
+  }, [offline]);
+  // The green bar leaves on its own timer, so going offline again meanwhile cannot strand it.
+  useEffect(() => {
+    if (!back) return;
+    const t = setTimeout(() => setBack(false), BACK_MS);
+    return () => clearTimeout(t);
+  }, [back]);
+  const open = (barOffline && !dismissed) || back;
+  // Pinned headers sit below the bar while it is open (--offline-bar-h in the CSS).
+  useEffect(() => {
+    document.documentElement.style.setProperty("--offline-bar-h", open ? BAR_HEIGHT : "0px");
+    return () => void document.documentElement.style.removeProperty("--offline-bar-h");
+  }, [open]);
+
+  // The toast for an edit that was refused; a repeat restarts its timer.
+  const [toast, setToast] = useState<number | null>(null);
+  useEffect(() => onEditBlocked(() => setToast(Date.now())), []);
+  useEffect(() => {
+    if (toast === null) return;
+    const t = setTimeout(() => setToast(null), TOAST_MS);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  return (
+    <Ctx.Provider value={offline}>
+      {children}
+      <div className={`offline-bar${open ? " is-open" : ""}`} data-mode={mode} role="status" aria-hidden={!open}>
+        <span>{mode === "back" ? "Back online" : "Offline. Changes can't be saved."}</span>
+        {mode === "offline" && (
+          <button type="button" aria-label="Hide offline bar" tabIndex={open ? 0 : -1} onClick={() => setDismissed(true)}>
+            ×
+          </button>
+        )}
+      </div>
+      {toast !== null && (
+        <div key={toast} className="offline-toast" role="status">
+          {OFFLINE_MESSAGE}
+        </div>
+      )}
+    </Ctx.Provider>
+  );
 }
 
 export function useOffline() {

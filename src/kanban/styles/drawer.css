@@ -11,9 +11,9 @@
 
 .drawer {
   position: fixed;
-  top: 0;
+  top: var(--offline-top, 0px);
   right: 0;
-  bottom: 0;
+  bottom: var(--offline-bottom, 0px);
   width: min(540px, 100%);
   background: var(--paper);
   border-left: 1px solid var(--rule-firm);
