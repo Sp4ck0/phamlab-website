@@ -118,14 +118,34 @@ test('spans: activities by their window, transport from departure to arrival, un
   ]);
 });
 
+test('spans: a timed proposed item is a moment; an untimed one is left out', () => {
+  const dayActs = [{ tag: 'Food', time: '17:00', text: 'a' }];
+  const items = [{ id: 'am', time: '09:00' }, { id: 'pm', time: '15:00' }, { id: 'open' }];
+  const out = build({ acts: acts(...dayActs), items });
+  const spans = timelineSpans(out, { date: DATE, acts: dayActs });
+  assert.deepEqual(spans.map((s) => [s.key, s.start, s.end]), [
+    ['item:am', 540, 540],
+    ['item:pm', 900, 900],
+    ['act:0', 1020, 1110],
+  ]);
+});
+
+test('spans: with no timed activity, proposals and transport share one time order and the spans match it', () => {
+  const items = [{ id: 'pm', time: '15:00' }, { id: 'am', time: '09:00' }];
+  const out = build({ flights: [flight('Late', `${DATE}T17:00`, { segments: [{ depart: `${DATE}T17:00`, arrive: `${DATE}T18:00` }] })], items });
+  assert.deepEqual(keys(out), ['item:am', 'item:pm', `${DATE}|f|Late|a`]);
+  const spans = timelineSpans(out, { date: DATE, acts: [] });
+  assert.deepEqual(spans.map((s) => [s.key, s.start, s.end]), [['item:am', 540, 540], ['item:pm', 900, 900], [`${DATE}|f|Late|a`, 1020, 1080]]);
+});
+
 test('to-dos and proposedItems: a timed one slots in by time like transport; untimed ones follow the activities', () => {
   const items = [{ id: 'late', time: '21:00' }, { id: 'open' }, { id: 'noon', time: '12:00' }];
   const out = build({ flights: [flight('F1', `${DATE}T12:00`)], acts: acts({ time: '09:00', text: 'a' }, { time: '15:00', text: 'b' }, 'untimed'), items, tour: true });
   assert.deepEqual(keys(out), ['act:0', `${DATE}|f|F1|a`, 'item:noon', 'act:1', 'item:late', 'act:2', 'item:open', 'tour']);
   assert.equal(out.find((e) => e.key === 'item:noon').time, '12:00');
-  // With no timed activity, timed items still come after the activities, in time order.
+  // With no timed activity, timed items still come in time order, ahead of the untimed activities.
   const flat = build({ acts: acts('plain'), items: [{ id: 'b', time: '18:00' }, { id: 'a', time: '08:00' }, { id: 'c' }] });
-  assert.deepEqual(keys(flat), ['act:0', 'item:a', 'item:b', 'item:c']);
+  assert.deepEqual(keys(flat), ['item:a', 'item:b', 'act:0', 'item:c']);
 });
 
 test('a day with nothing planned gets a placeholder where the activities would be: after transport, before untimed items', () => {

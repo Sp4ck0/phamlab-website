@@ -105,11 +105,8 @@ export function buildTimeline({ date, hotels, flights, acts, gaps, tour, items =
 
   const lastTimed = dayActs.reduce((last, e, i) => (e.minutes !== undefined ? i : last), -1);
 
-  // No timed activity to slot between: timed transport closes the transport block (timed items wait for the activities).
-  if (lastTimed < 0) {
-    out.push(...timed.filter((t) => t.kind === "transport"));
-    timed.splice(0, timed.length, ...timed.filter((t) => t.kind === "item"));
-  }
+  // No timed activity to slot between: timed transport and items close the transport block together, in time order.
+  if (lastTimed < 0) out.push(...timed.splice(0));
   dayActs.forEach((e, i) => {
     if (e.minutes !== undefined) {
       // Before the first activity that starts later; an equal time sorts after the activity.
@@ -132,6 +129,7 @@ const ARRIVES = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})/;
 // The timed tiles of a day as spans, for placing "now" among them. An activity lasts as
 // actWindow says. Transport runs from its departure to the last hop's arrival that day
 // (to the end of the day when it lands on a later one; a moment when no arrival is known).
+// A timed proposed item is a moment too: the line passes it, but it is never "under way".
 // Ghosts and untimed tiles are left out.
 export function timelineSpans(entries: TimelineEntry[], day: Pick<ResolvedDay, "date" | "acts">): Span[] {
   const out: Span[] = [];
@@ -144,6 +142,8 @@ export function timelineSpans(entries: TimelineEntry[], day: Pick<ResolvedDay, "
       const hit = ARRIVES.exec(segs[segs.length - 1]?.arrive ?? "");
       const end = !hit ? e.minutes : hit[1] === day.date ? +hit[2] * 60 + +hit[3] : hit[1] > day.date ? 24 * 60 : e.minutes;
       out.push({ key: e.key, start: e.minutes, end: Math.max(end, e.minutes) });
+    } else if (e.kind === "item" && e.minutes !== undefined) {
+      out.push({ key: e.key, start: e.minutes, end: e.minutes });
     }
   }
   return out;

@@ -76,3 +76,10 @@ test('spans other than activities place "now" too: a transport tile under way is
   assert.deepEqual(nowPosition(d, bkk('07:00'), [...point].reverse()).kind, 'before');
   assert.deepEqual(nowPosition(d, bkk('10:00'), []), { kind: 'untimed', hhmm: '10:00' });
 });
+
+test('a timed proposal is a moment the line passes: 10:00 sits between a 9:00 and a 15:00 proposal', () => {
+  const d = day([{ tag: 'Food', time: '17:00', text: 'a' }]);
+  const spans = [{ key: 'item:am', start: 540, end: 540 }, { key: 'item:pm', start: 900, end: 900 }, { key: 'act:0', start: 1020, end: 1110 }];
+  assert.deepEqual(nowPosition(d, bkk('10:00'), spans), { kind: 'between', beforeKey: 'item:pm', hhmm: '10:00', next: { hhmm: '15:00', inMin: 300 } });
+  assert.equal(nowPosition(d, bkk('09:00'), spans).kind, 'between'); // a moment is never "during"
+});
