@@ -46,6 +46,8 @@ export function headerOffset(top: number, line: number, maxTop: number): number 
 
 // The day scrubber (DayScrubber) sends this, with `active` true while it is being dragged.
 export const SCRUBBER_EVENT = "day-scrubber";
+// The offline bar opened or closed, so the site bar moved: the bars pin again from the new line.
+export const BARS_MOVED_EVENT = "bars-moved";
 
 const SETTLE_AFTER_MS = 120; // no scroll events for this long (and no finger down): scrolling has stopped
 const SETTLE_MS = 180;
@@ -315,7 +317,22 @@ export function useScrollLinkedBars(page: RefObject<HTMLElement | null>, on: boo
     window.addEventListener(SCRUBBER_EVENT, onScrubber);
     window.addEventListener("keydown", onKey);
     document.addEventListener("focusin", onFocus);
+    // Released positions were captured under the old site bar line: start over from pinned.
+    const onMoved = () => {
+      stopTween();
+      pin();
+      // A drag on the day scrubber in progress keeps the bars away: hide them again from the new line.
+      if (scrubbing) {
+        // The strip is measured while pinned (DayNav), so let it before the bars are released again.
+        window.dispatchEvent(new Event("resize"));
+        release();
+        stack("bottom");
+        placeHeaders();
+      }
+    };
+    window.addEventListener(BARS_MOVED_EVENT, onMoved);
     return () => {
+      window.removeEventListener(BARS_MOVED_EVENT, onMoved);
       if (frame) cancelAnimationFrame(frame);
       stopTween();
       window.clearTimeout(idle);

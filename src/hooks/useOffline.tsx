@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useConvex } from "convex/react";
+import { BARS_MOVED_EVENT } from "../lib/hideBars";
 import { OFFLINE_MESSAGE, getSaved, onEditBlocked, pickView, putSaved, removeSaved, type Saved, type View } from "../lib/offline";
 
 // How long the server may be unreachable before the site says it is offline.
@@ -11,6 +12,8 @@ const BACK_MS = 2200;
 const BAR_DELAY_MS = 2000;
 const TOAST_MS = 3500;
 const BAR_HEIGHT = "28px";
+// A little over the page's top padding transition (globals.css, html), after which it can be measured.
+const PADDING_MS = 300;
 
 const Ctx = createContext(false);
 
@@ -81,9 +84,24 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
   }, [back]);
   const open = (barOffline && !dismissed) || back;
   // Pinned headers sit below the bar while it is open (--offline-bar-h in the CSS).
+  const wasOpen = useRef(false);
   useEffect(() => {
     document.documentElement.style.setProperty("--offline-bar-h", open ? BAR_HEIGHT : "0px");
-    return () => void document.documentElement.style.removeProperty("--offline-bar-h");
+    // The phone tabs, date strip, day headers and the board measure where they sit; tell them the top
+    // moved once the page's own top padding has finished easing: the scroll-linked bars pin again
+    // first, then everything re-measures (a resize does that).
+    let settle: ReturnType<typeof setTimeout> | undefined;
+    if (wasOpen.current !== open) {
+      settle = setTimeout(() => {
+        window.dispatchEvent(new Event(BARS_MOVED_EVENT));
+        window.dispatchEvent(new Event("resize"));
+      }, PADDING_MS);
+    }
+    wasOpen.current = open;
+    return () => {
+      clearTimeout(settle);
+      document.documentElement.style.removeProperty("--offline-bar-h");
+    };
   }, [open]);
 
   // The toast for an edit that was refused; a repeat restarts its timer.
