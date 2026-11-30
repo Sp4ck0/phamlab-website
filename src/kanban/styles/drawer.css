@@ -270,6 +270,16 @@
   min-height: calc(8 * 1.5em + 20px);
   max-height: 66vh;
 }
+/* On a touch screen the keyboard and its toolbar cover about half the screen, so a taller box would run
+   behind them. One fixed cap sized for that, so the box never changes height as the keyboard comes and
+   goes; past it the note scrolls inside the box. */
+@media (pointer: coarse) {
+  .field textarea.note-box {
+    max-height: 32vh;
+    max-height: 32svh;
+    min-height: min(calc(8 * 1.5em + 20px), 32svh);
+  }
+}
 
 .row {
   display: flex;
