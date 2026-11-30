@@ -168,6 +168,10 @@ a{color:inherit}
   html[data-nav-collapsed] .sidenav .navfooter .btn .navbadge{
     top:0;right:0;min-width:15px;height:15px;padding:0 4px;font-size:9px;
   }
+  /* The rows are rounded (the footer buttons are circles), so the corner chip would be cut off by them;
+     the names are already hidden here, so nothing else needs clipping. */
+  html[data-nav-collapsed] .sidenav .navitem,
+  html[data-nav-collapsed] .sidenav .navfooter .btn{overflow:visible}
   @media(prefers-reduced-motion:reduce){
     body,.sidenav,.navhead,.navhead .nav-actions,.navhead .nav-actions>:nth-child(2),
     .navtitle,.navtext,.navfoot-label,.navsection,.navsection::after,
