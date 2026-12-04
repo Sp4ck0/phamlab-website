@@ -9,14 +9,17 @@ import type { SteadyFinger } from "../../lib/scrubber";
 const HOLD_MS = 250;
 const PEEK_MS = 1500;
 const tell = (active: boolean) => window.dispatchEvent(new CustomEvent(SCRUBBER_EVENT, { detail: { active } }));
-// Where the finger is on the screen. On an iPhone (installed app) the page scrolling under the finger can
-// leave scroll offsets in these readings: clientY has read ~4000 on a 780-tall screen, and screenY has
-// included the page's whole scroll position. Each reading is tried, with the scroll offset taken off
-// where that explains it. Of those on the screen, the one nearest the last reading (`near`) is used, since
-// a finger moves only a little between events, while a wrong reading drifts with the page scrolled under
-// the finger; with rate control that drift would speed up the very scroll that causes it. Without a last
-// reading, the first one on the screen. None on the screen: ignore this event.
-function fingerY(e: PointerEvent, near?: number | null): number | null {
+type Reading = { clientY: number; screenY: number; pageY: number };
+// Where the finger is on the screen. A finger is read from its touch events: on an iPhone, pointer
+// events give wrong positions (often 40 to 100px out, both ways) while the page scrolls under the finger,
+// which is the whole of a scrub, and touch events stay right. In the installed app a reading can also carry
+// scroll offsets: clientY has read ~4000 on a 780-tall screen, and screenY has included the page's whole
+// scroll position. So each value is tried, with the scroll offset taken off where that explains it. Of those
+// on the screen, a pointer reading uses the one nearest the last reading (`near`), since a finger moves only
+// a little between events, while a wrong reading drifts with the page scrolled under the finger; with rate
+// control that drift would speed up the very scroll that causes it. A touch reading (no `near`) uses the
+// first one on the screen: its clientY unless that is impossible. None on the screen: ignore this event.
+function fingerY(e: Reading, near?: number | null): number | null {
   const sy = window.scrollY, h = window.innerHeight;
   let best: number | null = null;
   for (const y of [e.clientY, e.screenY - sy, e.pageY - sy]) {
@@ -25,6 +28,15 @@ function fingerY(e: PointerEvent, near?: number | null): number | null {
     if (best === null || Math.abs(y - near) < Math.abs(best - near)) best = y;
   }
   return best;
+}
+// The finger moved while scrubbing. A pointer reading goes through the jump guard; a touch reading is taken
+// as it is (holding a fast stroke back would leave the page scrolling after the finger had stopped).
+function follow(g: { finger: number; anchor: number; offset: number; steady: SteadyFinger }, reading: Reading, touch = false) {
+  const finger = fingerY(reading, touch ? null : g.finger);
+  if (finger === null) return; // an impossible reading keeps the last offset
+  g.steady = touch ? { y: finger, held: null, count: 0 } : steadyFinger(g.steady, finger);
+  g.finger = g.steady.y;
+  g.offset = g.finger - g.anchor;
 }
 const label = (r: ItineraryRow) => `${DOW[r.day._d.getDay()]}, ${MON[r.day._d.getMonth()]} ${r.day._d.getDate()}`;
 
@@ -55,12 +67,29 @@ export function DayScrubber({ rows, currentId }: { rows: ItineraryRow[]; current
 
   // The strip lets the page scroll (touch-action: pan-y) so a flick on it isn't lost. Once a hold has
   // started a scrub, the finger's moves are the scrub's: the browser must not start scrolling with them.
+  // A finger's position is also taken from here (see fingerY): where it pressed, then where it moves.
   useEffect(() => {
     const el = track.current;
     if (!el) return;
-    const hold = (e: TouchEvent) => { if (scrub.current.dragging && e.cancelable) e.preventDefault(); };
+    const hold = (e: TouchEvent) => {
+      const touch = e.targetTouches[0];
+      if (!scrub.current.dragging) {
+        if (!touch) return;
+        press.current.touched = true;
+        press.current.lastY = fingerY(touch) ?? press.current.lastY;
+        return;
+      }
+      if (e.type === "touchmove" && e.cancelable) e.preventDefault();
+      if (!touch) return;
+      press.current.touched = true;
+      follow(scrub.current, touch, true);
+    };
+    el.addEventListener("touchstart", hold, { passive: true });
     el.addEventListener("touchmove", hold, { passive: false });
-    return () => el.removeEventListener("touchmove", hold);
+    return () => {
+      el.removeEventListener("touchstart", hold);
+      el.removeEventListener("touchmove", hold);
+    };
   }, []);
 
   function go(i: number) {
@@ -117,11 +146,11 @@ export function DayScrubber({ rows, currentId }: { rows: ItineraryRow[]; current
   // The strip is where a thumb rests while scrolling, so a quick flick that starts on it must not scrub:
   // a finger (or pen) has to stay put on it for HOLD_MS first. Moving sooner starts nothing (the browser
   // scrolls the page). A mouse scrubs at once.
-  const press = useRef({ timer: 0, x: 0, y: 0, lastY: null as number | null });
+  const press = useRef({ timer: 0, x: 0, y: 0, lastY: null as number | null, touched: false });
   function onDown(e: PointerEvent<HTMLDivElement>) {
     const strip = e.currentTarget, id = e.pointerId, p = press.current;
     window.clearTimeout(p.timer);
-    p.x = e.clientX; p.y = e.clientY; p.lastY = fingerY(e);
+    p.x = e.clientX; p.y = e.clientY; p.lastY = fingerY(e); p.touched = false;
     if (e.pointerType === "mouse") { begin(strip, id, p.lastY); return; }
     p.timer = window.setTimeout(() => { p.timer = 0; begin(strip, id, p.lastY); }, HOLD_MS);
   }
@@ -144,14 +173,11 @@ export function DayScrubber({ rows, currentId }: { rows: ItineraryRow[]; current
       if (press.current.timer && Math.hypot(e.clientX - press.current.x, e.clientY - press.current.y) > 8) {
         window.clearTimeout(press.current.timer);
         press.current.timer = 0;
-      } else press.current.lastY = fingerY(e) ?? press.current.lastY;
+      } else if (!press.current.touched) press.current.lastY = fingerY(e) ?? press.current.lastY;
       return;
     }
-    const finger = fingerY(e, g.finger);
-    if (finger === null) return; // an impossible reading keeps the last offset
-    g.steady = steadyFinger(g.steady, finger);
-    g.finger = g.steady.y;
-    g.offset = g.finger - g.anchor;
+    // Once this finger's touch events are giving its position (from the press on), its pointer readings are ignored.
+    if (e.pointerType !== "touch" || !press.current.touched) follow(g, e);
   }
   // Lifted before the hold finished, without moving: a tap meant for what is under the strip.
   function onLift(e: PointerEvent<HTMLDivElement>) {

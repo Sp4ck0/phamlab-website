@@ -2111,6 +2111,63 @@ test('opening a trip under way lands on today, unless a link points at a task (?
   assert.ok(!(await open('/trip/synthetic?task=item%3Asynthetic'))); // a task link wins: today stays put
 });
 
+test('while scrubbing, a finger is followed from touch events, not from the pointer positions an iPhone gets wrong', async () => {
+  const { DayScrubber } = await import('./DayScrubber.tsx');
+  const rows = Array.from({ length: 8 }, (_, i) => ({ id: `synthetic-day-${i}`, day: { ...day, _d: new Date(2040, 0, 2 + i) } }));
+  const view = mount(React.createElement(DayScrubber, { rows, currentId: 'synthetic-day-0' }));
+  const scrollTo = window.scrollTo;
+  window.scrollTo = () => {};
+  const frames = { raf: globalThis.requestAnimationFrame, caf: globalThis.cancelAnimationFrame };
+  globalThis.requestAnimationFrame = (f) => setTimeout(() => f(performance.now()), 16);
+  globalThis.cancelAnimationFrame = clearTimeout;
+  try {
+    const strip = view.container.querySelector('.day-scrubber');
+    strip.getBoundingClientRect = () => ({ top: 100, height: 400, left: 0, right: 0, bottom: 500, width: 0 });
+    const wait = (ms) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
+    const pointer = (type, y) => {
+      const e = new MouseEvent(type, { bubbles: true, clientX: 380, clientY: y, screenY: y });
+      Object.defineProperty(e, 'pointerType', { value: 'touch' });
+      act(() => { strip.dispatchEvent(e); });
+    };
+    const touch = (y, screenY = y) => {
+      const e = new window.Event('touchmove', { bubbles: true, cancelable: true });
+      Object.defineProperty(e, 'targetTouches', { value: [{ clientY: y, screenY, pageY: y }] });
+      act(() => { strip.dispatchEvent(e); });
+    };
+    const knob = () => strip.querySelector('.day-scrubber-knob').style.top;
+    pointer('pointerdown', 200);
+    await wait(300); // the hold that starts a scrub
+    assert.ok(strip.classList.contains('is-dragging'));
+    pointer('pointermove', 240); // no touch events yet: the pointer is what there is
+    await wait(60);
+    assert.equal(knob(), '35%');
+    touch(260, 230); // clientY is what counts, even when screenY sits nearer the last reading
+    await wait(60);
+    assert.equal(knob(), '40%');
+    pointer('pointermove', 320); // the wrong reading that came with a scrolled page
+    await wait(60);
+    assert.equal(knob(), '40%', 'the knob stays under the finger');
+    touch(440); // a fast stroke is followed at once, not held back as a stray reading
+    await wait(60);
+    assert.equal(knob(), '85%');
+    pointer('pointerup', 320);
+    // The next press: where the touch says it is, not where the pointer says.
+    const start = new window.Event('touchstart', { bubbles: true });
+    Object.defineProperty(start, 'targetTouches', { value: [{ clientY: 220, screenY: 220, pageY: 220 }] });
+    pointer('pointerdown', 223);
+    act(() => { strip.dispatchEvent(start); });
+    pointer('pointermove', 227);
+    await wait(300);
+    assert.equal(knob(), '30%');
+    pointer('pointerup', 227);
+  } finally {
+    view.close();
+    window.scrollTo = scrollTo;
+    globalThis.requestAnimationFrame = frames.raf;
+    globalThis.cancelAnimationFrame = frames.caf;
+  }
+});
+
 test('the day scrubber peeks its knob when it first shows, and a quick tap on the strip goes to what is under it', async () => {
   const { DayScrubber } = await import('./DayScrubber.tsx');
   const rows = Array.from({ length: 8 }, (_, i) => ({ id: `synthetic-day-${i}`, day: { ...day, _d: new Date(2040, 0, 2 + i) } }));
