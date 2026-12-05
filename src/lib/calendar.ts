@@ -92,6 +92,29 @@ function link(p: { title: string; dates: string; tz?: string; location?: string;
   return `${BASE}&${q}`;
 }
 
+// The backend serves a link's event as a calendar file (calendarHttp.ts), which is
+// what iOS needs to show its "Add to Calendar" sheet.
+const icsBase = () => `${String(import.meta.env?.VITE_CONVEX_URL).replace(".convex.cloud", ".convex.site")}/calendar.ics`;
+
+/**
+ * The same event as a Google link made here, for Apple Calendar. Floating wall times
+ * (read in `ctz`) become UTC instants; UTC and all-day dates pass through.
+ */
+export function appleCalendarUrl(googleUrl: string): string {
+  const q = new URL(googleUrl).searchParams;
+  const zone = q.get("ctz");
+  const dates = q.get("dates")!.split("/").map((s) => {
+    const hit = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})00$/.exec(s);
+    if (!hit || !zone) return s;
+    const [, y, mo, d, h, mi] = hit.map(Number);
+    return fmtUtc(wallToUtc({ y, mo, d, h, mi }, zone));
+  });
+  q.delete("action");
+  q.delete("ctz");
+  q.set("dates", dates.join("/"));
+  return `${icsBase()}?${q}`;
+}
+
 interface TimedArgs {
   title: string; date: string; start: Clock; tz: string | null;
   end?: Clock; endDayOffset?: number; endTz?: string | null; defaultMinutes: number;

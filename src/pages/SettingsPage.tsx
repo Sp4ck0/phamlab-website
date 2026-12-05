@@ -10,6 +10,7 @@ import { NotificationChannels } from "../components/NotificationChannels";
 import { useAccessCode } from "../hooks/useAccessCode";
 import { useSettings } from "../hooks/useSettings";
 import { loadFollowAi, saveFollowAi, subscribeFollowAi } from "../lib/followAi";
+import { saveCalendarApp, useCalendarApp } from "../lib/calendarApp";
 import { clearLastTab } from "../lib/lastTab";
 
 const THEMES = [
@@ -23,6 +24,7 @@ export function SettingsPage() {
   const { theme, setTheme, tempUnit, setTempUnit } = useSettings();
   const themeChoice = theme ?? "system";
   const followAi = useSyncExternalStore(subscribeFollowAi, loadFollowAi);
+  const calendarApp = useCalendarApp();
   const { isAuthenticated } = useConvexAuth();
   const { signOut } = useAuthActions();
   const navigate = useNavigate();
@@ -114,6 +116,26 @@ export function SettingsPage() {
             >
               <span data-on={tempUnit === "F" ? "true" : undefined}>°F</span>
               <span data-on={tempUnit === "C" ? "true" : undefined}>°C</span>
+            </button>
+          </div>
+          <div className="setting-row">
+            <div>
+              <div className="setting-label">Calendar</div>
+              <div className="sdek">
+                Where the 📅 buttons add trip events. Choose Apple on an iPhone,
+                iPad or Mac. Applies to this browser only.
+              </div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              className="unit-toggle calendar-toggle"
+              aria-checked={calendarApp === "apple"}
+              aria-label="Add events to Apple Calendar"
+              onClick={() => saveCalendarApp(calendarApp === "apple" ? "google" : "apple")}
+            >
+              <span data-on={calendarApp === "google" ? "true" : undefined}>Google</span>
+              <span data-on={calendarApp === "apple" ? "true" : undefined}>Apple</span>
             </button>
           </div>
           <div className="setting-row">
