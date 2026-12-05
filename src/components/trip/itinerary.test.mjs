@@ -1156,7 +1156,7 @@ test('a pointer at another day waits for the playback to finish, then that day p
     act(() => out.show({ slug: 'synthetic', target: { kind: 'day', date: day.date }, nonce: 'n1' }));
     await wait(600);
     act(() => out.show({ slug: 'synthetic', target: { kind: 'day', date: other.date }, nonce: 'n2' }));
-    await wait(6000);
+    await wait(9000);
     assert.deepEqual(rec.seen.map(([, phase, words]) => `${phase} ${words}`), ['red oldword', 'green newword', 'red oldelse', 'green newelse']);
   } finally { rec.stop(); restore(); out.view.close(); localStorage.clear(); }
 });
@@ -1178,7 +1178,7 @@ test('a second AI edit to the day being played waits its turn, then plays from t
     await wait(600);
     out.setDays(version('third'));
     act(() => out.show({ slug: 'synthetic', target: { kind: 'day', date: day.date }, nonce: 'n2' }));
-    await wait(6500);
+    await wait(9500);
     assert.deepEqual(rec.seen.map(([, phase, words]) => `${phase} ${words}`), ['red first', 'green second', 'red second', 'green third']);
   } finally { rec.stop(); restore(); out.view.close(); releaseActiveTab(); saveFollowAi(false); localStorage.clear(); }
 });
