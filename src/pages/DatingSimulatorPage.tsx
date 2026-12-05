@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useAction, useQuery } from "convex/react";
 import { api } from "@convex/api";
+import { DatingIntro } from "../components/dating/DatingIntro";
 import { PageShell } from "../components/layout/PageShell";
 import { useAccessCode } from "../hooks/useAccessCode";
 import { useRememberTab } from "../hooks/useRememberTab";
@@ -98,6 +99,9 @@ function DatingSimulator({ code }: { code: string }) {
   const [date, setDate] = useState(loadDate);
   // Only a date picked just now has its opening line spoken; a restored one stays quiet.
   const [justPicked, setJustPicked] = useState(false);
+  // The intro lies over whichever view is showing, so closing it returns there untouched.
+  const [intro, setIntro] = useState(false);
+  const about = () => setIntro(true);
 
   useEffect(() => saveDate(date), [date]);
 
@@ -106,44 +110,64 @@ function DatingSimulator({ code }: { code: string }) {
     setJustPicked(false);
   }
 
-  if (!date) {
-    return (
-      <PersonaSelect
-        code={code}
-        onSelect={(persona, opener) => {
-          setJustPicked(true);
-          setDate({ persona, messages: [{ role: "assistant", content: opener }], report: null });
-        }}
-      />
-    );
-  }
+  function view() {
+    if (!date) {
+      return (
+        <PersonaSelect
+          code={code}
+          onAbout={about}
+          onSelect={(persona, opener) => {
+            setJustPicked(true);
+            setDate({ persona, messages: [{ role: "assistant", content: opener }], report: null });
+          }}
+        />
+      );
+    }
 
-  if (date.report) {
+    if (date.report) {
+      return (
+        <ReportView
+          code={code}
+          persona={date.persona}
+          transcript={date.messages}
+          coachingReport={date.report}
+          onAbout={about}
+          onContinue={() => {
+            setJustPicked(false);
+            setDate({ ...date, report: null });
+          }}
+          onLeave={leave}
+        />
+      );
+    }
+
     return (
-      <ReportView
+      <ChatScreen
         code={code}
         persona={date.persona}
-        transcript={date.messages}
-        coachingReport={date.report}
-        onContinue={() => {
-          setJustPicked(false);
-          setDate({ ...date, report: null });
-        }}
+        messages={date.messages}
+        speakOpener={justPicked}
+        onAbout={about}
+        onMessagesChange={(messages) => setDate((d) => d && { ...d, messages })}
+        onReport={(report) => setDate((d) => d && { ...d, report })}
         onLeave={leave}
       />
     );
   }
 
   return (
-    <ChatScreen
-      code={code}
-      persona={date.persona}
-      messages={date.messages}
-      speakOpener={justPicked}
-      onMessagesChange={(messages) => setDate((d) => d && { ...d, messages })}
-      onReport={(report) => setDate((d) => d && { ...d, report })}
-      onLeave={leave}
-    />
+    <>
+      {view()}
+      {intro && <DatingIntro onClose={() => setIntro(false)} />}
+    </>
+  );
+}
+
+function AboutButton({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) {
+  return (
+    <button type="button" className="btn date-about" disabled={disabled} onClick={onClick}>
+      ✦ About
+    </button>
   );
 }
 
@@ -175,9 +199,11 @@ function LeaveDate({ ask, disabled, onLeave }: { ask: boolean; disabled?: boolea
 function PersonaSelect({
   code,
   onSelect,
+  onAbout,
 }: {
   code: string;
   onSelect: (persona: PersonaRow, opener: string) => void;
+  onAbout: () => void;
 }) {
   const personas = useQuery(api.dating.listPersonas, { code }) as PersonaRow[] | undefined;
   const chat = useAction(api.datingActions.chat);
@@ -198,9 +224,12 @@ function PersonaSelect({
 
   return (
     <div style={{ padding: "40px 0 0" }}>
-      <h2 className="shead" style={{ marginTop: 0 }}>
-        Dating Simulator
-      </h2>
+      <div className="date-title">
+        <h2 className="shead" style={{ marginTop: 0 }}>
+          Dating Simulator
+        </h2>
+        <AboutButton onClick={onAbout} />
+      </div>
       <p className="sdek">
         You're on a first date, in person: you've just sat down together at a café. This isn't a dating app chat, so type
         what you'd say out loud. Pick a partner, they talk first. Practice being warm, clear, curious. Hit Get feedback
@@ -240,6 +269,7 @@ function ChatScreen({
   onMessagesChange,
   onReport,
   onLeave,
+  onAbout,
 }: {
   code: string;
   persona: PersonaRow;
@@ -248,6 +278,7 @@ function ChatScreen({
   onMessagesChange: (messages: ChatMessage[]) => void;
   onReport: (report: CoachingReport) => void;
   onLeave: () => void;
+  onAbout: () => void;
 }) {
   const chat = useAction(api.datingActions.chat);
   const generateReport = useAction(api.datingActions.generateReport);
@@ -412,6 +443,8 @@ function ChatScreen({
           <button className="btn date-primary" onClick={endAndGrade} disabled={grading || sending || !said}>
             {grading ? "Grading…" : "Get feedback"}
           </button>
+          {/* Not while recording: the intro would cover the stop button. */}
+          <AboutButton onClick={onAbout} disabled={recording} />
         </div>
       </header>
 
@@ -499,6 +532,7 @@ function ReportView({
   coachingReport,
   onContinue,
   onLeave,
+  onAbout,
 }: {
   code: string;
   persona: PersonaRow;
@@ -506,6 +540,7 @@ function ReportView({
   coachingReport: CoachingReport;
   onContinue: () => void;
   onLeave: () => void;
+  onAbout: () => void;
 }) {
   const generateRubricReport = useAction(api.datingActions.generateRubricReport);
   const generateFlagsReport = useAction(api.datingActions.generateFlagsReport);
@@ -544,9 +579,12 @@ function ReportView({
 
   return (
     <div style={{ padding: "40px 0 0", maxWidth: 640 }}>
-      <h2 className="shead" style={{ marginTop: 0 }}>
-        Date report — {persona.name}
-      </h2>
+      <div className="date-title">
+        <h2 className="shead" style={{ marginTop: 0 }}>
+          Date report — {persona.name}
+        </h2>
+        <AboutButton onClick={onAbout} />
+      </div>
 
       <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
         <button className="btn" aria-pressed={tab === "coaching"} onClick={() => selectTab("coaching")}>
