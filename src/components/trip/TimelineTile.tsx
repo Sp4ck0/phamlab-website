@@ -31,6 +31,8 @@ export interface TimelineTileProps {
   /** What the icon stands for ("Food"), as its tooltip. */
   iconLabel?: string;
   title: ReactNode;
+  /** What sort of thing this is ("Proposal", "To-do"), in small capitals before the title. */
+  kind?: string;
   /** False for a static card: just its header, no chevron, no body, no toggling. A static card whose
    *  title is cut off (two lines, then "…") still opens, to show the whole title. */
   expandable?: boolean;
@@ -75,7 +77,7 @@ export const OWN_CLICK = "button, a, input, label, select, textarea, summary, [r
 // The body always stays in the page, so find-in-page reaches a closed card and opens it
 // (hidden="until-found"). A static card whose title is cut off opens too, to show all of it.
 export function TimelineTile({
-  domId, mapKey, time, participants, icon, iconLabel, title, expandable = true, meta, headerEnd, menu, label, warn, open, onToggle, onReveal,
+  domId, mapKey, time, participants, icon, iconLabel, title, kind, expandable = true, meta, headerEnd, menu, label, warn, open, onToggle, onReveal,
   change = "same", className, nextUpLine, now, progress, photoPlaces, placePhoto, children,
 }: TimelineTileProps) {
   const bodyId = useId();
@@ -116,6 +118,7 @@ export function TimelineTile({
   const showWarn = !!warn;
   const heading = (
     <>
+      {kind && <span className="tl-kind">{kind}</span>}
       <span className="tl-title" ref={titleRef}>{title}</span>
       {(meta || nextUpLine) && (
         <span className="tl-meta">

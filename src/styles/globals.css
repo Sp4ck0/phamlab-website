@@ -25,6 +25,8 @@
   --accent-3: #1baf7a; --accent-3-tint: #e6f8f1;
   --accent-4: #0f8a8a; --accent-4-tint: #e3f5f5;
   --accent-5: #7c5cd1; --accent-5-tint: #efeafc;
+  /* Anything proposed and not yet in the itinerary. Follows --accent-5, so dark mode comes with it. */
+  --proposal: var(--accent-5);
   --accent-event:   #e87ba4; --accent-event-tint:   #fcedf3;
   --accent-transit: #eda100; --accent-transit-tint: #fdf3e0;
 
@@ -669,12 +671,22 @@ button.route-chip[aria-expanded=true]{box-shadow:inset 0 0 0 1.5px var(--text-mu
 .tl-entry--plain .tl-plain details.tour-box{margin-top:0}
 .tl-now{margin:2px 0 10px}
 .tl-now-label{display:block;border-top:2px solid var(--now);padding-top:4px;font-size:12px;font-weight:700;color:var(--now);font-variant-numeric:tabular-nums}
-.tl-tile.tl-item{border-style:dashed}
+/* "Proposal" or "To-do", before the title. */
+.tl-kind{font-size:10.5px;font-weight:700;line-height:1.35;letter-spacing:.06em;text-transform:uppercase;color:var(--text-secondary)}
+/* A proposal is a ghost of a real card, like its map pin: no fill, a dashed purple edge (dashed means
+   "proposal" and nothing else here), a faded icon and photo. Its text keeps full contrast. */
+.tl-tile.tl-proposed{background:transparent;border:1.5px dashed var(--proposal)}
+@media (hover:hover){.tl-tile.tl-proposed:not(.tl-flat):hover{background:color-mix(in srgb,var(--proposal) 5%,transparent)}}
+.tl-proposed .tl-kind{color:var(--proposal)}
+.tl-proposed .tl-dot,.tl-proposed .tl-time{border:1px dashed color-mix(in srgb,var(--proposal) 55%,var(--border))}
+.tl-proposed .tl-dot>span[aria-hidden]{opacity:.55}
+.tl-proposed .tl-time{background:var(--card);color:var(--text-secondary)}
+.tl-proposed .tl-photo{opacity:calc(var(--tl-photo-strength) * .45)}
 .tl-tile.tl-item.is-done :is(.tl-time,.tl-dot,.tl-toggle,.tl-heading,.tl-end,.tl-body){opacity:.7}
 .tl-tile.tl-item.is-done:not(.tl-proposed) .tl-title{text-decoration:line-through;text-decoration-color:var(--text-muted)}
 /* A proposed hotel, transport or activity: drawn like the real card, inside a labelled box. */
-.tl-proposal{position:relative;margin-top:8px;padding:14px 12px 10px;border:1px dashed var(--accent-1);border-radius:8px;background:color-mix(in srgb,var(--accent-1) 4%,transparent)}
-.tl-proposal-label{position:absolute;top:-9px;left:10px;padding:0 6px;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--accent-1);background:var(--card)}
+.tl-proposal{position:relative;margin-top:8px;padding:14px 12px 10px;border:1px dashed var(--proposal);border-radius:8px;background:color-mix(in srgb,var(--proposal) 4%,transparent)}
+.tl-proposal-label{position:absolute;top:-9px;left:10px;padding:0 6px;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--proposal);background:var(--card)}
 .tl-linked{color:var(--good)}
 .tl-link-btn{border:0;background:transparent;padding:0;cursor:pointer;font-family:inherit}
 /* An entry approved from an item: what was weighed, folded away at the end of the card. */
@@ -963,8 +975,8 @@ details.tour-box[open] summary::after{content:"Hide"}
 
 /* ── proposed items: candidates the group is weighing (dashed + tinted = "not decided") ── */
 .proposed-list{display:grid;gap:14px;padding-top:8px}
-.proposed-composer{background:var(--accent-1-tint);border:1.5px dashed var(--accent-1);border-radius:14px;padding:14px 18px;scroll-margin-top:96px;margin-bottom:10px}
-.proposed-pill{display:inline-block;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--accent-1);border:1px dashed var(--accent-1);white-space:nowrap}
+.proposed-composer{background:color-mix(in srgb,var(--proposal) 7%,transparent);border:1.5px dashed var(--proposal);border-radius:14px;padding:14px 18px;scroll-margin-top:96px;margin-bottom:10px}
+.proposed-pill{display:inline-block;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
 .proposed-pill[data-outcome="chosen"]{color:var(--good);border:1px solid var(--good)}
 .proposed-pill[data-outcome="dropped"]{color:var(--text-muted);border:1px solid var(--gridline)}
 .proposed-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}

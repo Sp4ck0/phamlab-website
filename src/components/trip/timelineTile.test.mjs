@@ -109,6 +109,15 @@ test('the next-up line stays in the header while the tile is closed', () => {
   view.close();
 });
 
+test('a tile\'s kind label comes before its title, and a tile without one has none', () => {
+  const view = mount(h('ol', null, h(Probe, { key: 1, kind: 'Proposal' }), h(Probe, { key: 2 })));
+  const [labelled, plain] = view.container.querySelectorAll('.tl-tile');
+  assert.equal(labelled.querySelector('.tl-kind').textContent, 'Proposal');
+  assert.equal(labelled.querySelector('.tl-kind').nextElementSibling.className, 'tl-title');
+  assert.equal(plain.querySelector('.tl-kind'), null);
+  view.close();
+});
+
 test('every ⋯ menu has the same order, whatever order the card lists its actions in, with a line between groups', async () => {
   const { TileMenu } = await import('./TileMenu.tsx');
   const items = [

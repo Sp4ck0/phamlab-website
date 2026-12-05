@@ -1282,7 +1282,10 @@ test('dated proposed items are tiles on the day, a timed one among the activitie
     assert.equal(block.compareDocumentPosition(view.container.querySelector('.tl-proposed')) & 2, 2); // the block comes after the schedule
     const lunch = view.container.querySelector('.tl-proposed');
     assert.equal(lunch.closest('.tl-entry').querySelector('.tl-time').textContent, '12:00');
-    assert.equal(lunch.querySelector('.proposed-pill').textContent, 'Not finalized');
+    assert.equal(lunch.querySelector('.tl-kind').textContent, 'Proposal');
+    assert.equal(lunch.querySelector('.proposed-pill'), null); // open: the label says it, no pill
+    assert.equal(block.querySelector('.tl-kind').textContent, 'To-do');
+    assert.equal(block.querySelector('.tl-proposed'), null);
     // Voting is the 👍 / 👎 in the card's header, so it works while the card is closed, and never toggles it.
     const before = lunch.querySelector('.tl-toggle').getAttribute('aria-expanded');
     const yes = lunch.querySelector('.tl-head .vote-btn[data-vote=yes]');
@@ -1346,6 +1349,7 @@ test('in the Proposed items list, an item already in the itinerary says where it
   try {
     const item = view.container.querySelector('.tl-proposed');
     assert.ok(item.textContent.includes('In the itinerary on Jan 2.'));
+    assert.equal(item.querySelector('.proposed-pill').textContent, 'Chosen'); // a settled one keeps its pill
     const buttons = [...item.querySelectorAll('.proposed-actions button')].map((b) => b.textContent);
     assert.deepEqual(buttons, ['Back to proposed']); // already added: no Add, no Drop
     assert.ok([...item.querySelectorAll('.vote-btn')].every((b) => b.disabled)); // voting is over
