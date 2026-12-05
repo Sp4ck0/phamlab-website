@@ -287,6 +287,7 @@ a{color:inherit}
 .unit-toggle[aria-checked="true"]::before{transform:translateX(100%)}
 .unit-toggle span{position:relative;text-align:center;transition:color .16s}
 .unit-toggle span[data-on="true"]{color:var(--page)}
+.calendar-toggle{width:136px}
 .theme-toggle{grid-template-columns:repeat(3,1fr);width:192px;cursor:default}
 .theme-toggle::before{width:calc((100% - 4px) / 3)}
 .theme-toggle[data-pos="1"]::before{transform:translateX(100%)}
