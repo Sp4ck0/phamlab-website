@@ -27,7 +27,7 @@ import { useAiFocus, useShowAiFocus } from "../hooks/useAiFocus";
 import { proposalInItinerary } from "../components/trip/itemTile";
 import type { Place } from "../lib/types";
 import { NotFoundOrDenied } from "./NotFoundOrDenied";
-import { useAction, useMutation } from "convex/react";
+import { useAction, useMutation, useQuery } from "convex/react";
 import { api } from "@convex/api";
 import { useAccessCode } from "../hooks/useAccessCode";
 import { batchedPhotos } from "../lib/cityPhoto";
@@ -226,6 +226,9 @@ function TripPageEntry() {
   }, [loaded, tasks]);
   const gapsByDate = useMemo(() => dayGaps(tasks), [tasks]);
   const { addItem, updateItem, removeItem, promoteItem, unpromoteItem } = blockedWhileOffline(useActionItemEdits(slug || ""), offline);
+  // The admin's live switches. Unknown (loading, offline) leaves photos on: the server enforces
+  // them, and photos already kept in this browser should still show offline.
+  const features = useQuery(api.appConfig.features);
   // Every stored item by id: an itinerary entry approved from one shows its wording and votes as History.
   // Day headers' city photos and tiles' place photos: each asked for once while the page is open
   // (and kept in this browser for later visits), in one call for whatever scrolled into view together.
@@ -272,6 +275,9 @@ function TripPageEntry() {
   // The map comes from Google, so a trip shown from the copy on this device (offline) has none.
   const map = savedAt !== null ? (
     <div className="note">The map needs a connection.</div>
+  ) : !features?.map ? (
+    // Wait for the switch before mounting, so a switched-off map is never loaded.
+    <div className="note">{features ? "The map is turned off." : "Loading map…"}</div>
   ) : (
     <TripMap
       points={mapPlanPoints}
@@ -405,8 +411,8 @@ function TripPageEntry() {
               onPromote={promoteItem}
               onUnpromote={unpromoteItem}
               onSetOutcome={setOutcome}
-              cityPhoto={cityPhoto}
-              placePhoto={placePhoto}
+              cityPhoto={features?.cityPhotos === false ? undefined : cityPhoto}
+              placePhoto={features?.placePhotos === false ? undefined : placePhoto}
             />
           </Fragment>
 

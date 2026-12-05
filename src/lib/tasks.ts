@@ -34,6 +34,7 @@ export function coversDay(s: TaskScope, date: string): boolean {
 // The pill beside a task: what is being booked, or the kind of task.
 export function kindLabel(t: Task): string | undefined {
   if (t.kind === "booking") return t.mode === "hotel" ? "Hotel" : modeLabel(t.mode);
+  if (t.kind === "lodging") return "Hotel";
   if (t.kind === "plan") return "Plan";
   if (t.kind === "transport") return "Transport";
   if (t.kind === "details") return "Missing details";
@@ -67,7 +68,7 @@ export function ticksFromTasks(tasks: Task[]): Record<string, Status> {
 }
 
 // Dates that still have something open: a hotel/transport still to book, a
-// blank day still to plan, a move with no transport entered, or an open
+// night with no hotel entered, a blank day still to plan, a move with no transport entered, or an open
 // decision / proposed item / to-do tied to a day or date range (it marks each
 // date it covers; a whole-trip item would mark every day, so it marks none).
 // A free-cancellation `deadline` is information, not something missing, so it
@@ -79,7 +80,7 @@ export function gapDates(tasks: Task[]): Set<string> {
   const out = new Set<string>();
   for (const t of tasks) {
     if (t.kind === "deadline") continue;
-    if (t.kind !== "booking" && t.kind !== "plan" && t.kind !== "transport" && t.kind !== "details") {
+    if (t.kind !== "booking" && t.kind !== "lodging" && t.kind !== "plan" && t.kind !== "transport" && t.kind !== "details") {
       const start = scopeStart(t.scope);
       const end = scopeEnd(t.scope);
       if (t.done || !start || !end) continue;
@@ -100,7 +101,7 @@ export function gapDates(tasks: Task[]): Set<string> {
     });
     // A hotel stay's carried nights ("same") have no entry of their own, but each is
     // still a night without a booking: count every night from the first open one.
-    const end = t.mode === "hotel" ? scopeEnd(t.scope) : undefined;
+    const end = t.kind === "booking" && t.mode === "hotel" ? scopeEnd(t.scope) : undefined;
     if (firstOpen && end) {
       for (let d = new Date(firstOpen + "T00:00:00Z"); ; d.setUTCDate(d.getUTCDate() + 1)) {
         const iso = d.toISOString().slice(0, 10);
@@ -120,17 +121,21 @@ export interface DayGaps {
   plan: boolean;
   transport: Task[];
   details: Task[];
+  /** The night has no hotel entry; `done` means no lodging is needed. */
+  lodging?: { done: boolean };
 }
 
 export function dayGaps(tasks: Task[]): Record<string, DayGaps> {
   const out: Record<string, DayGaps> = {};
   for (const t of tasks) {
-    if (t.kind !== "plan" && t.kind !== "transport" && t.kind !== "details") continue;
+    if (t.kind !== "lodging" && t.kind !== "plan" && t.kind !== "transport" && t.kind !== "details") continue;
     t.refs.forEach((ref, i) => {
-      if (t.refsDone[i]) return;
+      // A ticked night is still told to its day card, which says no lodging is needed.
+      if (t.refsDone[i] && t.kind !== "lodging") return;
       const start = ref.indexOf(":") + 1;
       const gaps = (out[ref.slice(start, start + 10)] ??= { plan: false, transport: [], details: [] });
-      if (t.kind === "plan") gaps.plan = true;
+      if (t.kind === "lodging") gaps.lodging = { done: t.refsDone[i] };
+      else if (t.kind === "plan") gaps.plan = true;
       else if (t.kind === "details") gaps.details.push(t);
       else if (!gaps.transport.includes(t)) gaps.transport.push(t);
     });
