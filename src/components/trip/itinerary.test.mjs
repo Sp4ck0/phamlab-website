@@ -610,6 +610,13 @@ test('sanitizeHtml links bare urls but never double-links or links inside an exi
   assert.equal(out.textContent.includes('example.com/s'), false);
   assert.equal(sanitizeHtml('plain <i>text</i>'), 'plain <i>text</i>');
 });
+test('sanitizeHtml shows a link it cannot open as plain text, not a dead link', async () => {
+  const { sanitizeHtml } = await import('../../lib/sanitizeHtml.ts');
+  for (const href of ['dianping://shopinfo?id=1', 'javascript:alert(1)', '/relative', '']) {
+    assert.equal(sanitizeHtml(`<a href="${href}">App <b>link</b></a>`), 'App <b>link</b>');
+  }
+  assert.equal(sanitizeHtml('<a>bare</a>'), 'bare');
+});
 test('plain-text task, tour and hotel text render clickable links that do not toggle the task', () => {
   const calls = [];
   const item = { id: 'synthetic-task', date: day.date, title: 'Book https://example.com/t', detail: 'Details at www.example.com/d.' };
