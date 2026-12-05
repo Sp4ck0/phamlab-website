@@ -3,6 +3,10 @@
 // OAuth or API key — the link opens a "Save event" page in the viewer's own
 // Google account. Every helper returns null when it can't be sure of the
 // time or timezone, which is how "no specific time → no button" is enforced.
+import { AIRLINES } from "./airlines";
+import { googleMapsUrl } from "./mapPoints";
+import { terminalText } from "./segments";
+import { isPlaceholderHotel } from "./tileHeaders";
 import type { Act, ResolvedDay, Segment, TransportMode } from "./types";
 
 // Country code (as stored on days) -> IANA zone. Multi-zone countries get
@@ -184,7 +188,22 @@ export function transportTitle(mode: TransportMode | undefined, route: string, .
 // ---- builders used by the UI ---------------------------------------------
 
 const where = (d: Pick<ResolvedDay, "city" | "country">) => [d.city, d.country].filter(Boolean).join(", ");
-export const detailsFor = (dayNumber: number) => `Pham Lab · Day ${dayNumber}`;
+// calendarHttp.ts cuts a description past this (in code points), so the body gives way
+// and the link at the end stays whole.
+const MAX_DETAILS = 1500;
+
+/**
+ * An event's description: the item's own lines, then the link back to it and the day.
+ * Confirmation numbers, seats, phones, ticket links, hotel notes and prices stay out:
+ * this text travels in the link and then lives in someone's calendar.
+ */
+function detailsFor(lines: (string | false | undefined)[], dayNumber: number, link?: string): string {
+  const footer = [link && `Open in Pham Lab: ${link}`, `Pham Lab · Day ${dayNumber}`].filter(Boolean).join("\n");
+  const body = Array.from(lines.filter(Boolean).join("\n"));
+  const room = MAX_DETAILS - Array.from(footer).length - 2;
+  const kept = body.length > room ? `${body.slice(0, room - 1).join("")}…` : body.join("");
+  return kept ? `${kept}\n\n${footer}` : footer;
+}
 
 // Default length per tag, capped at the next timed act that day so back-to-back
 // events don't overlap in the calendar. An explicit endTime wins unless it equals
@@ -210,19 +229,26 @@ export function actWindow(a: Act, day: Pick<ResolvedDay, "acts">, index = -1): {
   return { start, end, minutes, endMinutes };
 }
 
-export function actUrl(a: Act, day: ResolvedDay, dayNumber: number, index = -1): string | null {
+export function actUrl(a: Act, day: ResolvedDay, dayNumber: number, index = -1, link?: string): string | null {
   if (typeof a === "string") return null;
   const text = plain(a.text);
+  const [place, ...others] = (a.places ?? []).filter((p) => p.name);
+  const location = place ? [place.name, place.address || where(day)].filter(Boolean).join(", ") : where(day);
+  const details = detailsFor([
+    a.description && plain(a.description.replace(/<br\s*\/?>|<\/(p|li|div)>/gi, "$&\n")),
+    ...others.map((p) => `Also: ${[p.name, p.address].filter(Boolean).join(", ")}`),
+    place && `Map: ${googleMapsUrl(place)}`,
+  ], dayNumber, link);
   if (a.allDay && text) {
     const emoji = (a.tag && TAG_EMOJI[a.tag]) || "📍";
-    return allDayUrl({ title: `${emoji} ${text}`, startDate: day.date, endDate: day.date, location: where(day), details: detailsFor(dayNumber) });
+    return allDayUrl({ title: `${emoji} ${text}`, startDate: day.date, endDate: day.date, location, details });
   }
   const win = actWindow(a, day, index);
   if (!win || !text) return null;
   const emoji = (a.tag && TAG_EMOJI[a.tag]) || "📍";
   return timedUrl({
     title: `${emoji} ${text}`, date: day.date, start: win.start, end: win.end, tz: zoneFor(day.city, day.country),
-    defaultMinutes: win.minutes, location: where(day), details: detailsFor(dayNumber),
+    defaultMinutes: win.minutes, location, details,
   });
 }
 
@@ -322,7 +348,7 @@ function legDate(time: string, fallback: string): string {
  */
 export function legUrl(
   leg: { route: string; time: string; meta?: string }, legIndex: number, legCount: number,
-  mode: TransportMode | undefined, day: ResolvedDay, dayNumber: number, detail?: string,
+  mode: TransportMode | undefined, day: ResolvedDay, dayNumber: number, detail?: string, link?: string,
 ): string | null {
   const t = parseLegTime(leg.time);
   const [from, to = ""] = hyphenAirports(leg.route).split(/\s*(?:→|->|–|—)\s*/);
@@ -332,7 +358,7 @@ export function legUrl(
   return timedUrl({
     title: transportTitle(mode, leg.route, leg.meta, detail), date: legDate(leg.time, day.date), start: t.dep, tz: depTz,
     end: arrTz ? t.arr : undefined, endDayOffset: t.arrDayOffset, endTz: arrTz, defaultMinutes: 60,
-    location: from, details: detailsFor(dayNumber),
+    location: from, details: detailsFor([], dayNumber, link),
   });
 }
 
@@ -344,7 +370,7 @@ export function legUrl(
  */
 export function segmentUrl(
   seg: Segment, mode: TransportMode | undefined, day: ResolvedDay, dayNumber: number,
-  edge: { first?: boolean; last?: boolean } = {},
+  edge: { first?: boolean; last?: boolean; link?: string } = {},
 ): string | null {
   if (!seg.depart || !seg.depart.includes("T")) return null; // a day with no time is not an event yet
   const depTz = airportZone(seg.from ?? "") || (edge.first ? zoneFor(day.city, day.country) : null);
@@ -362,10 +388,21 @@ export function segmentUrl(
   const m0 = seg.mode || mode || "flight";
   // "CI 21", else the operator ("Seatran") for a ferry or train
   const num = seg.airline && seg.number ? `${seg.airline} ${seg.number}` : seg.carrier || "";
+  const operator = (seg.airline && AIRLINES[seg.airline]?.name) || seg.carrier || seg.airline;
+  const fromStop = seg.fromTerminal && terminalText(m0, seg.fromTerminal);
+  const toStop = seg.toTerminal && terminalText(m0, seg.toTerminal);
   return timedUrl({
     title: `${MODE_EMOJI[m0]} ${num ? `${num}: ` : ""}${seg.from ?? "?"} → ${seg.to ?? "?"}`, date, start: { h, m }, tz: depTz,
     end: arrTz ? end : undefined, endDayOffset, endTz: arrTz, defaultMinutes: 60,
-    location: seg.from, details: detailsFor(dayNumber),
+    location: [seg.from, fromStop].filter(Boolean).join(", "),
+    details: detailsFor([
+      [operator, seg.number && (seg.airline ? `${seg.airline} ${seg.number}` : seg.number)].filter(Boolean).join(" "),
+      fromStop && `From: ${[seg.from, fromStop].filter(Boolean).join(", ")}`,
+      toStop && `To: ${[seg.to, toStop].filter(Boolean).join(", ")}`,
+      seg.cabin && `Cabin: ${seg.cabin}`,
+      seg.aircraft && `Aircraft: ${seg.aircraft}`,
+      seg.note,
+    ], dayNumber, edge.link),
   });
 }
 
@@ -393,12 +430,20 @@ export function stayStartIndex(days: ResolvedDay[], from: number, name: string):
  * (in the hotel city's zone) when the stay has both times, else all-day.
  */
 export function hotelUrl(
-  name: string, address: string | undefined, days: ResolvedDay[], dayIndex: number,
+  name: string, address: string | undefined, days: ResolvedDay[], dayIndex: number, link?: string,
 ): string | null {
   const start = stayStartIndex(days, dayIndex, name);
   const end = stayEndDate(days, dayIndex, name);
   if (!name || !end || end <= days[start].date) return null;
   const stay = days[start].hotels.find((h) => h.name === name);
+  const details = detailsFor([
+    stay?.checkInTime && `Check-in: ${stay.checkInTime}`,
+    stay?.checkOutTime && `Check-out: ${stay.checkOutTime}`,
+    stay?.room && `Room: ${stay.room}`,
+    stay?.tentative ? "Maybe" : stay?.status === "needed" && "Not booked yet",
+    // A hotel not chosen yet has no place to open.
+    stay && !isPlaceholderHotel(stay) && `Map: ${googleMapsUrl(stay)}`,
+  ], start, link);
   if (stay?.checkInTime && stay.checkOutTime) {
     const tz = zoneFor(days[start].city, days[start].country);
     const [ih, im] = stay.checkInTime.split(":").map(Number);
@@ -406,12 +451,12 @@ export function hotelUrl(
     const timed = timedUrl({
       title: `🏨 ${name}`, date: days[start].date, start: { h: ih, m: im }, tz,
       end: { h: oh, m: om }, endDayOffset: Math.round((Date.parse(end) - Date.parse(days[start].date)) / 864e5), endTz: tz,
-      defaultMinutes: 60, location: address || name, details: detailsFor(start),
+      defaultMinutes: 60, location: address || name, details,
     });
     if (timed) return timed; // no known zone: fall back to the all-day event
   }
   return allDayUrl({
     title: `🏨 ${name}`, startDate: days[start].date, endDate: end,
-    location: address || name, details: detailsFor(start),
+    location: address || name, details,
   });
 }

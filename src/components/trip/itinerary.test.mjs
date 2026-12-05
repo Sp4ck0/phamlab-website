@@ -1488,6 +1488,7 @@ test('with Apple Calendar chosen, the menu item says so and opens the event file
   try {
     const item = menuItem(openMenu(view.container.querySelector('.tl-tile')), 'Add to Apple Calendar');
     assert.match(item.getAttribute('href'), /\/calendar\.ics\?text=.*dates=20400102T050000Z/);
+    assert.match(new URL(item.getAttribute('href'), 'https://example.test').searchParams.get('details'), /Open in Pham Lab: .*#\/trip\/[^?]*\?day=2040-01-02&tile=act%3A0/);
     assert.equal(item.getAttribute('target'), null);
   } finally { view.close(); localStorage.removeItem('phamlab.calendarApp'); }
 });
@@ -2422,4 +2423,12 @@ test('a planned item in a clash says in its card what it clashes with, even when
     act(() => view.root.render(React.createElement(Stateful, { ...props, day: { ...day, acts }, expanded: true })));
     assert.equal(planned(view.container).querySelector('.tl-toggle'), null);
   } finally { view.close(); localStorage.clear(); }
+});
+
+test('an activity\'s calendar event carries its place, description, map and link back', async () => {
+  const { actUrl } = await import('../../lib/calendar.ts');
+  const act = { time: '12:00', text: 'Synthetic lunch', description: 'First line<br>Second line', places: [{ name: 'Synthetic Cafe', address: '1 Synthetic Street' }, { name: 'Synthetic Park' }] };
+  const q = new URL(actUrl(act, { date: '2040-01-02', city: 'Synthetic City', country: 'JP', acts: [act] }, 2, 0, 'https://example.test/#/a')).searchParams;
+  assert.equal(q.get('location'), 'Synthetic Cafe, 1 Synthetic Street');
+  assert.match(q.get('details'), /^First line\nSecond line\nAlso: Synthetic Park\nMap: https:\/\/www\.google\.com\/maps\/search\/.*\n\nOpen in Pham Lab: https:\/\/example\.test\/#\/a\nPham Lab · Day 2$/);
 });
