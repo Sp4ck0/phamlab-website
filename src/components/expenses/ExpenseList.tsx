@@ -2,8 +2,9 @@ import { netTone, signedUsd, usd } from "../../lib/expenseMath";
 import { formatDay } from "../../lib/transactions";
 import type { Expense, Person } from "../../hooks/useExpenses";
 
-// Expenses by date, newest first (the order the backend sends). With a person
-// selected, only the ones they are part of, each with their + or −.
+// Expenses as a spreadsheet, newest first (the order the backend sends), with a
+// column per person: their portions and their + or −. With a person selected,
+// only the ones they are part of. The totals add up the rows shown.
 export function ExpenseList({ expenses, people, selected, onOpen }: {
   expenses: Expense[];
   people: Person[];
@@ -13,47 +14,74 @@ export function ExpenseList({ expenses, people, selected, onOpen }: {
   const name = new Map(people.map((p) => [p.id, p.name]));
   const shown = selected ? expenses.filter((e) => selected in e.nets) : expenses;
   const thisYear = new Date().getFullYear();
-  const dates = [...new Set(shown.map((e) => e.date))];
+  const mark = (id: string) => selected === id || undefined;
 
   if (!shown.length) {
     return <p className="sdek">{selected ? `Nothing involves ${name.get(selected)} yet.` : "No expenses yet."}</p>;
   }
   return (
-    <>
-      {dates.map((date) => (
-        <section key={date}>
-          <h3 className="exp-date">{formatDay(date, thisYear)}</h3>
-          <ul className="exp-list">
-            {shown
-              .filter((e) => e.date === date)
-              .map((e) => (
-                <li key={e.id}>
-                  <button type="button" className="exp-row" onClick={() => onOpen(e)}>
-                    <span className="exp-what">
-                      <span className="exp-item">{e.item}</span>
-                      <span className="exp-meta">
-                        {e.city && `${e.city} · `}
-                        {name.get(e.paidBy)} paid
-                      </span>
-                      <span className="exp-shares">
-                        {e.shares.map((s) => (
-                          <span key={s.person} className="seg-chip">
-                            {name.get(s.person)} {s.weight}
-                          </span>
-                        ))}
-                      </span>
-                    </span>
-                    <span className="exp-money">
-                      <span className="exp-usd">{usd(e.usdCents)}</span>
-                      {e.local && <span className="exp-meta">{e.local}</span>}
-                      {selected && <span className={netTone(e.nets[selected])}>{signedUsd(e.nets[selected])}</span>}
-                    </span>
-                  </button>
-                </li>
-              ))}
-          </ul>
-        </section>
-      ))}
-    </>
+    <div className="exp-table" role="region" aria-label="Expenses" tabIndex={0}>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col" className="exp-col-date">Date</th>
+            <th scope="col" className="exp-col-item">Item</th>
+            <th scope="col" className="exp-col-text">City</th>
+            <th scope="col">USD</th>
+            <th scope="col" className="exp-col-text">Paid by</th>
+            {people.map((p) => (
+              <th key={p.id} scope="col" data-selected={mark(p.id)}>{p.name}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {shown.map((e) => {
+            const weight = new Map(e.shares.map((s) => [s.person, s.weight]));
+            return (
+              // The item's button is the keyboard way in; its click lands here too.
+              <tr key={e.id} onClick={() => onOpen(e)}>
+                <td className="exp-col-date">{formatDay(e.date, thisYear)}</td>
+                <th scope="row" className="exp-col-item">
+                  <button type="button" className="exp-open">{e.item}</button>
+                </th>
+                <td className="exp-col-text">{e.city}</td>
+                <td>
+                  {usd(e.usdCents)}
+                  {e.local && <span className="exp-sub">{e.local}</span>}
+                </td>
+                <td className="exp-col-text">{name.get(e.paidBy)}</td>
+                {people.map((p) => (
+                  <td key={p.id} data-selected={mark(p.id)}>
+                    {p.id in e.nets && (
+                      <>
+                        {weight.has(p.id) && <span className="exp-weight">{weight.get(p.id)} · </span>}
+                        <span className={netTone(e.nets[p.id])}>{signedUsd(e.nets[p.id])}</span>
+                      </>
+                    )}
+                  </td>
+                ))}
+              </tr>
+            );
+          })}
+        </tbody>
+        <tfoot>
+          <tr>
+            <td className="exp-col-date" />
+            <th scope="row" className="exp-col-item">Total</th>
+            <td />
+            <td>{usd(shown.reduce((n, e) => n + e.usdCents, 0))}</td>
+            <td />
+            {people.map((p) => {
+              const net = shown.reduce((n, e) => n + (e.nets[p.id] ?? 0), 0);
+              return (
+                <td key={p.id} data-selected={mark(p.id)}>
+                  <span className={netTone(net)}>{signedUsd(net)}</span>
+                </td>
+              );
+            })}
+          </tr>
+        </tfoot>
+      </table>
+    </div>
   );
 }
