@@ -26,6 +26,8 @@ export interface TimelineTileProps {
   time?: string;
   /** "Clashes with …": marks the time pill (and the card) with a warning; the text is its tooltip. */
   conflict?: string;
+  /** How far away it is, in the top border right after the time. */
+  distance?: ReactNode;
   /** Who is joining, in the top border after the time (or the icon, when there is no time). */
   participants?: ReactNode;
   /** The tile's type icon, before its title. */
@@ -79,7 +81,7 @@ export const OWN_CLICK = "button, a, input, label, select, textarea, summary, [r
 // The body always stays in the page, so find-in-page reaches a closed card and opens it
 // (hidden="until-found"). A static card whose title is cut off opens too, to show all of it.
 export function TimelineTile({
-  domId, mapKey, time, conflict, participants, icon, iconLabel, title, kind, expandable = true, meta, headerEnd, menu, label, warn, open, onToggle, onReveal,
+  domId, mapKey, time, conflict, distance, participants, icon, iconLabel, title, kind, expandable = true, meta, headerEnd, menu, label, warn, open, onToggle, onReveal,
   change = "same", className, nextUpLine, now, progress, photoPlaces, placePhoto, children,
 }: TimelineTileProps) {
   const bodyId = useId();
@@ -157,6 +159,7 @@ export function TimelineTile({
                 {time}
               </span>
             )}
+            {distance}
             {participants}
           </span>
         )}
