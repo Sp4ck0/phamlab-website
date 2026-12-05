@@ -24,14 +24,13 @@ the same shape — reuse it rather than inventing a new gating mechanism:
    `upsertAccessCode`, so `/manage` stays the single place admins grant
    access — no one-off mutation per feature, unless the flag must stay
    backend-only (like `isAdmin`).
-4. **Frontend**: the page component gates itself (loading → not-authorized →
-   content) — there's no route-level auth wrapper. See `ManagePage.tsx` /
-   `DatingSimulatorPage.tsx`. Because the `checkXAccess` query is called as
-   `useQuery(api.x.checkXAccess, code ? { code } : "skip")`, it returns
-   `undefined` forever when there's no code (skipped, not loading) — the
-   loading check must be `code && isAuthorized === undefined`, not just
-   `isAuthorized === undefined`, or a visitor with no code saved gets stuck
-   on "Loading…" indefinitely instead of seeing "Not authorized".
+4. **Frontend**: wrap the page in `components/layout/GatedPage.tsx` (loading →
+   not-authorized → content; add the new `checkXAccess` to its `AccessCheck`
+   type) — there's no route-level auth wrapper. See `ManagePage.tsx`. It handles
+   the trap in `useQuery(api.x.checkXAccess, code ? { code } : "skip")`: with no
+   code the query is skipped and returns `undefined` forever, which must read as
+   "Not authorized", not "Loading…". For other "you can't see this" screens use
+   `GateMessage`.
 5. **Frontend**: `SideNav.tsx` conditionally renders a `navgroup` for the
    feature based on the same `checkXAccess` query, so the link only shows up
    for codes that actually have access.

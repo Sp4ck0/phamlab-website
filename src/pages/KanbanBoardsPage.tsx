@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { PageShell } from "../components/layout/PageShell";
+import { GateLink, GateMessage } from "../components/layout/GateMessage";
 import { PageLoading } from "../components/layout/PageLoading";
 import { useAccessCode } from "../hooks/useAccessCode";
 import { useKanbanBoardUnread } from "../kanban/useKanbanBoards";
@@ -11,16 +12,9 @@ export function KanbanBoardsPage() {
   if (!code) {
     return (
       <PageShell>
-        <div style={{ padding: "80px 0" }}>
-          <h2 className="shead">Boards</h2>
-          <p className="sdek">
-            Enter your access code to see your boards.{" "}
-            <Link to="/unlock" style={{ color: "var(--accent-1)" }}>
-              Enter a code or log in
-            </Link>
-            .
-          </p>
-        </div>
+        <GateMessage title="Boards">
+          Enter your access code to see your boards. <GateLink to="/unlock">Enter a code or log in</GateLink>.
+        </GateMessage>
       </PageShell>
     );
   }
@@ -36,16 +30,9 @@ export function KanbanBoardsPage() {
   if (!authorized) {
     return (
       <PageShell>
-        <div style={{ padding: "80px 0" }}>
-          <h2 className="shead">Not found</h2>
-          <p className="sdek">
-            That access code doesn't unlock any boards.{" "}
-            <Link to="/unlock" style={{ color: "var(--accent-1)" }}>
-              Try a different code
-            </Link>
-            .
-          </p>
-        </div>
+        <GateMessage title="Not found">
+          That access code doesn't unlock any boards. <GateLink to="/unlock">Try a different code</GateLink>.
+        </GateMessage>
       </PageShell>
     );
   }

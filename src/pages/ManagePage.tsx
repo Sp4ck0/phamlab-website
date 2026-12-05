@@ -1,12 +1,9 @@
 import { useState, type CSSProperties, type FormEvent } from "react";
-import { Link } from "react-router-dom";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "@convex/api";
-import { PageShell } from "../components/layout/PageShell";
+import { GatedPage } from "../components/layout/GatedPage";
 import { PageLoading } from "../components/layout/PageLoading";
 import { SettingsSection } from "../components/SettingsSection";
-import { useAccessCode } from "../hooks/useAccessCode";
-import { useRememberTab } from "../hooks/useRememberTab";
 import { serverMessage } from "../lib/serverError";
 
 interface TripRow {
@@ -54,41 +51,10 @@ function useGuardedAction() {
 }
 
 export function ManagePage() {
-  const { code } = useAccessCode();
-  const isAuthorized = useQuery(api.management.checkManagementAccess, code ? { code } : "skip");
-  useRememberTab(isAuthorized ? "/manage" : null);
-
-  // Without a code the query is skipped and useQuery returns undefined
-  // forever — that must fall through to "Not authorized" below, not the
-  // loading state, or a visitor with no code saved gets stuck on
-  // "Loading…" indefinitely.
-  if (code && isAuthorized === undefined) {
-    return (
-      <PageShell>
-        <PageLoading />
-      </PageShell>
-    );
-  }
-
-  if (!isAuthorized) {
-    return (
-      <PageShell>
-        <div style={{ padding: "80px 0" }}>
-          <h2 className="shead" style={{ marginTop: 0 }}>
-            Not authorized
-          </h2>
-          <p className="sdek">
-            This page is restricted. <Link to="/unlock" style={{ color: "var(--accent-1)" }}>Enter a code</Link>.
-          </p>
-        </div>
-      </PageShell>
-    );
-  }
-
   return (
-    <PageShell>
-      <ManagementConsole code={code!} />
-    </PageShell>
+    <GatedPage check={api.management.checkManagementAccess} tab="/manage">
+      {(code) => <ManagementConsole code={code} />}
+    </GatedPage>
   );
 }
 
@@ -195,7 +161,7 @@ function AddCodeForm({ code, existingCodes }: { code: string; existingCodes: str
       setName("");
       setNewCode("");
     } catch (err) {
-      setError(serverMessage(err, err instanceof Error ? err.message : "Couldn't create that code."));
+      setError(serverMessage(err, "Couldn't create that code."));
     } finally {
       setSubmitting(false);
     }

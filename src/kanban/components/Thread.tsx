@@ -87,7 +87,7 @@ export function Thread({ card, board, raisedBy, onReply, onRemoveReply, onRead }
       setDraft('');
       setFiles([]);
     } catch (e) {
-      setError(serverMessage(e, e instanceof Error ? e.message : "Couldn't send that"));
+      setError(serverMessage(e, "Couldn't send that"));
     } finally {
       setSending(false);
     }

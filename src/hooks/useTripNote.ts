@@ -89,7 +89,7 @@ export function useTripNote(slug: string) {
       // On a conflict the reactive query delivers their version, which flips
       // `conflict` on; nothing was written.
     } catch (e) {
-      setError(serverMessage(e, e instanceof Error ? e.message : "Couldn't save"));
+      setError(serverMessage(e, "Couldn't save"));
     } finally {
       setSaving(false);
     }

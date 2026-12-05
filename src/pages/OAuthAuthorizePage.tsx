@@ -5,16 +5,7 @@ import { api } from "@convex/api";
 import { PageShell } from "../components/layout/PageShell";
 import { PageLoading } from "../components/layout/PageLoading";
 import { useAccessCode } from "../hooks/useAccessCode";
-import { serverMessage } from "../lib/serverError";
-
-function errorText(e: unknown) {
-  const msg = e instanceof Error ? e.message : "";
-  // Production redacts the text of a plain Error, so the backend throws a
-  // ConvexError for what people should read (serverMessage). The regex still
-  // covers a dev deployment, which shows plain Errors.
-  const m = msg.match(/Uncaught Error: (.*?)(?: at |\n|$)/);
-  return serverMessage(e, m?.[1] ?? "Something went wrong");
-}
+import { errorText } from "../lib/serverError";
 
 // The approval buttons are only offered when this page is the whole window.
 export function OAuthAuthorizePage() {

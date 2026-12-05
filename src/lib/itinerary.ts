@@ -3,6 +3,7 @@
 // carry-forward, who-tags, "to be arranged" wording) and can't drift apart.
 import { DOW, MON, dateRangeFromDays, deriveRoute, flagEmoji, fmtShort } from "./tripLogic";
 import { fmtDuration, fmtHm, layoverMin, segmentLine } from "./segments";
+import { todayISO } from "./dueDates";
 import type { TripExport, TripExportHotel, Who } from "./types";
 
 export interface ItineraryItem {
@@ -78,11 +79,6 @@ export interface RangeChip {
   range: DateRange;
 }
 
-const todayIso = () => {
-  const n = new Date();
-  return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`;
-};
-
 // One chip per run of consecutive days based in the same city, plus "Rest of
 // trip" while the trip is underway. Whole-trip runs are skipped.
 export function rangeChips(data: TripExport): RangeChip[] {
@@ -100,7 +96,7 @@ export function rangeChips(data: TripExport): RangeChip[] {
 
   const first = data.days[0]?.date;
   const last = data.days[data.days.length - 1]?.date;
-  const today = todayIso();
+  const today = todayISO();
   if (first && last && today > first && today <= last) {
     labelled.push({ label: "Rest of trip", range: { from: today, to: last } });
   }
@@ -163,7 +159,16 @@ export function buildItinerary(data: TripExport, rangeArg?: Partial<DateRange> |
     if (stay.length) rows.push({ label: "Stay", items: stay });
 
     if (d.acts.length) {
-      rows.push({ label: "Plan", items: d.acts.map((a) => ({ main: a.text, time: a.allDay ? "All day" : a.time, tag: a.tag })) });
+      rows.push({
+        label: "Plan",
+        items: d.acts.map((a) => ({
+          main: a.text,
+          time: a.allDay ? "All day" : a.time,
+          tag: a.tag,
+          lines: a.description ? [a.description] : undefined,
+          who: a.who ? whoTag(a.who, groups) : undefined,
+        })),
+      });
     }
     if (d.tourDetails?.summary) {
       rows.push({ label: "Tour", items: [{ main: d.tourDetails.summary, sub: d.tourDetails.body }] });

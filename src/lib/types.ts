@@ -11,11 +11,6 @@ export interface Group {
   note?: string;
 }
 
-export interface Conflict {
-  who: Who;
-  text: string;
-}
-
 export type Status = "booked" | "needed";
 
 export interface FlightLeg {
@@ -266,7 +261,6 @@ export interface Trip {
   navIcon: string;
   sdek?: string;
   groups: Group[];
-  conflicts: Conflict[];
   days: Day[];
   actionItems?: ActionItem[];
   choices?: Choice[];
@@ -284,7 +278,7 @@ export interface TripSummary {
 }
 
 // Sanitized, shareable projection returned by trips.getTripExport — no
-// ids, prices, statuses, conflicts, or action items. `tba` marks a booking
+// ids, prices, statuses or action items. `tba` marks a booking
 // that isn't confirmed yet (only who/route or who is sent in that case).
 export interface TripExportFlight {
   who: Who;
@@ -316,7 +310,7 @@ export interface TripExportDay {
   highlight?: string;
   flights: TripExportFlight[];
   hotels: "same" | TripExportHotel[];
-  acts: { text: string; time?: string; allDay?: boolean; tag?: string }[];
+  acts: { text: string; description?: string; time?: string; allDay?: boolean; tag?: string; who?: Who }[];
   tourDetails?: { summary?: string; body?: string };
 }
 export interface TripExport {

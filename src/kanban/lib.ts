@@ -1,6 +1,7 @@
 import { useMemo } from "react";
+import { todayISO } from "../lib/dueDates";
 import { BOARD_COPY } from "./types";
-import type { Board, Card, CategoryKey, Kind, LaneId, PersonId, Weight } from "./types";
+import type { Board, Card, CategoryKey, LaneId, PersonId, Weight } from "./types";
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
 
@@ -209,15 +210,6 @@ export function progress(card: Card) {
 
 export const WEIGHT_RANK: Record<Weight, number> = { minor: 0, medium: 1, major: 2 };
 
-export const KIND_TONE: Record<Kind, string> = {
-  appreciation: "var(--gold)",
-  feedback: "var(--ink-soft)",
-  feature: "var(--ink-soft)",
-  bug: "var(--ink-soft)",
-};
-
-const today = () => new Date().toISOString().slice(0, 10);
-
 /**
  * Cards whose follow-up date has arrived. Drives the nudge in the header. Reads
  * the server's list (board.followUps) rather than board.cards, which doesn't
@@ -226,7 +218,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 export function useDue(board: Board | null) {
   return useMemo(() => {
     if (!board) return [];
-    const now = today();
+    const now = todayISO();
     return board.followUps
       .filter((c) => c.followUp <= now)
       // Heaviest first, then oldest — so the nudge opens the one that matters most.

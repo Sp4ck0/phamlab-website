@@ -406,13 +406,6 @@ export function segmentUrl(
   });
 }
 
-/** Plain (single-line) flight/train/bus/ferry card: only when `detail` carries a time. */
-export function transportUrl(
-  f: { mode?: TransportMode; route: string; detail?: string }, day: ResolvedDay, dayNumber: number,
-): string | null {
-  return legUrl({ route: f.route, time: f.detail || "" }, 0, 1, f.mode, day, dayNumber, f.detail);
-}
-
 /** First day on/after `from` whose copy of the hotel is flagged as the check-out. */
 export function stayEndDate(days: ResolvedDay[], from: number, name: string): string | null {
   for (let i = from; i < days.length; i++) {

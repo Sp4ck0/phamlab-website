@@ -3,6 +3,7 @@ import { useSortable } from '@dnd-kit/react/sortable';
 import type { Board, Card, LaneId, PersonId } from '../types';
 import { BOARD_COPY, PEOPLE } from '../types';
 import { dayLabel, isMine, progress, replyAuthor } from '../lib';
+import { todayISO } from '../../lib/dueDates';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -36,7 +37,7 @@ export function CardTile({ card, index, lane, board, onOpen }: Props) {
   const weight = weights.find((w) => w.id === card.weight) ?? weights[1];
   const isPair = board.type === 'pair';
   const category = BOARD_COPY[board.type].categories.find((c) => c.id === card.category);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayISO();
   const due = card.followUp ? card.followUp <= today : false;
   const from = isPair ? board.people[card.from].name : (card.fromName ?? 'Someone');
   // Who's actually on the hook right now — owners of action items still open,
