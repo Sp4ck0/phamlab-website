@@ -5,16 +5,18 @@ import path from 'path'
 // GitHub Pages can't send response headers, so the CSP ships as a <meta> tag.
 // Build-only: the dev server's HMR/preamble needs inline scripts and ws://.
 // Hosts: Convex (data + auth), Google Maps (script, tiles, geocoding, and the
-// Roboto/Google Sans fonts its controls load from Google Fonts).
+// Roboto/Google Sans fonts its controls load from Google Fonts), and Teller
+// (the Transactions page's bank-linking script and the window it opens).
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' https://maps.googleapis.com https://maps.gstatic.com",
+  "script-src 'self' https://maps.googleapis.com https://maps.gstatic.com https://cdn.teller.io",
+  "frame-src https://teller.io https://*.teller.io",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "img-src 'self' data: blob: https:",
   "media-src 'self' blob: https:",
   "font-src 'self' data: https://fonts.gstatic.com",
   "worker-src 'self' blob:",
-  "connect-src 'self' https://*.convex.cloud wss://*.convex.cloud https://*.convex.site https://maps.googleapis.com",
+  "connect-src 'self' https://*.convex.cloud wss://*.convex.cloud https://*.convex.site https://maps.googleapis.com https://*.teller.io",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

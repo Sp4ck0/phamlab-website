@@ -13,6 +13,7 @@ import { OAuthAuthorizePage } from "./pages/OAuthAuthorizePage";
 import { KanbanBoardsPage } from "./pages/KanbanBoardsPage";
 import { KanbanPage } from "./pages/KanbanPage";
 import { DatingSimulatorPage } from "./pages/DatingSimulatorPage";
+import { TransactionsPage } from "./pages/TransactionsPage";
 import { useAccessibleTrips } from "./hooks/useAccessibleTrips";
 import { useAccessCode } from "./hooks/useAccessCode";
 import { useKanbanBoards } from "./kanban/useKanbanBoards";
@@ -37,6 +38,7 @@ function Home() {
   const { isLoading: authLoading } = useConvexAuth();
   const { boards, isLoading: boardsLoading } = useKanbanBoards();
   const isDatingCode = useQuery(api.dating.checkDatingAccess, code ? { code } : "skip");
+  const isFinanceCode = useQuery(api.finance.checkFinanceAccess, code ? { code } : "skip");
   const isManagementCode = useQuery(api.management.checkManagementAccess, code ? { code } : "skip");
   const offline = useOffline();
 
@@ -59,12 +61,15 @@ function Home() {
   // Queries skipped for lack of a code stay undefined forever, so only wait on
   // them when a code exists. Unknown is never treated as "no access".
   if (authLoading || tripsLoading || boardsLoading) return <PageLoading />;
-  if (code && (isDatingCode === undefined || isManagementCode === undefined)) return <PageLoading />;
+  if (code && (isDatingCode === undefined || isFinanceCode === undefined || isManagementCode === undefined)) {
+    return <PageLoading />;
+  }
 
   const tabs = [
     ...(trips ?? []).map((t) => `/trip/${t.slug}`),
     ...boards.map((b) => `/kanban/${b._id}`),
     ...(isDatingCode ? ["/dating-simulator"] : []),
+    ...(isFinanceCode ? ["/transactions"] : []),
     ...(isManagementCode ? ["/manage"] : []),
   ];
   const target = pickStartTab(tabs);
@@ -103,6 +108,7 @@ export default function App() {
       <Route path="/guide" element={<GuidePage />} />
       <Route path="/oauth/authorize" element={<OAuthAuthorizePage />} />
       <Route path="/dating-simulator" element={<DatingSimulatorPage />} />
+      <Route path="/transactions" element={<TransactionsPage />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
     </AiWorkingProvider>
