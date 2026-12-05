@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { ErrorBoundary } from "../components/ErrorBoundary";
+import { PageLoading } from "../components/layout/PageLoading";
 import { useExportActions } from "../hooks/useExportActions";
 import { useTripExport } from "../hooks/useTripExport";
 import { buildItinerary, type ItineraryItem } from "../lib/itinerary";
@@ -42,7 +43,7 @@ function PrintDoc() {
     return () => clearTimeout(t);
   }, [data]);
 
-  if (isLoading) return <div className="print-doc">Loading…</div>;
+  if (isLoading) return <div className="print-doc"><PageLoading /></div>;
   if (!it) return <NotFoundOrDenied />;
 
   const generated = new Date().toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });

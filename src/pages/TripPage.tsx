@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { PageShell } from "../components/layout/PageShell";
+import { PageLoading } from "../components/layout/PageLoading";
 import { TripHeader } from "../components/trip/TripHeader";
 import { AlertsPanel } from "../components/trip/AlertsPanel";
 import { DetailedView } from "../components/trip/DetailedView";
@@ -248,7 +249,7 @@ function TripPageEntry() {
   if (isLoading) {
     return (
       <PageShell>
-        <div style={{ padding: "80px 0", color: "var(--text-muted)" }}>Loading…</div>
+        <PageLoading />
       </PageShell>
     );
   }
@@ -278,7 +279,13 @@ function TripPageEntry() {
     <div className="note">The map needs a connection.</div>
   ) : !features?.map ? (
     // Wait for the switch before mounting, so a switched-off map is never loaded.
-    <div className="note">{features ? "The map is turned off." : "Loading map…"}</div>
+    features ? (
+      <div className="note">The map is turned off.</div>
+    ) : (
+      <div className="note" role="status" aria-label="Loading map">
+        <div className="boot-spinner" style={{ margin: "0 auto" }} />
+      </div>
+    )
   ) : (
     <TripMap
       points={mapPlanPoints}
