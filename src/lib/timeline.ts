@@ -35,6 +35,7 @@ export type TimelineEntry =
   | { kind: "item"; key: string; domKey: string; time?: string; minutes?: number; item: DayItem }
   | { kind: "plan"; key: "plan" }
   | { kind: "gap"; key: string; task: Task }
+  | { kind: "lodging"; key: "lodging"; done: boolean }
   | { kind: "tour"; key: "tour" };
 
 const DEPARTS = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})/;
@@ -58,10 +59,12 @@ export interface TimelineInput {
   items?: DayItem[];
   /** Nothing is planned for the day yet: a placeholder tile where the activities would be. */
   plan?: boolean;
+  /** The night has no hotel entry: a placeholder tile at the end of the day; `done` means none is needed. */
+  lodging?: { done: boolean };
   tour: boolean;
 }
 
-export function buildTimeline({ date, hotels, flights, acts, gaps, tour, items = [], plan = false }: TimelineInput): TimelineEntry[] {
+export function buildTimeline({ date, hotels, flights, acts, gaps, tour, items = [], plan = false, lodging }: TimelineInput): TimelineEntry[] {
   const out: TimelineEntry[] = [];
 
   // The hotel being left goes first, then one stayed in last night, then one checked into
@@ -120,6 +123,7 @@ export function buildTimeline({ date, hotels, flights, acts, gaps, tour, items =
   out.push(...timed.splice(0));
   for (const e of itemEntries) if (e.minutes === undefined) out.push(e);
   for (const task of gaps) out.push({ kind: "gap", key: `gap:${task.key}`, task });
+  if (lodging) out.push({ kind: "lodging", key: "lodging", done: lodging.done });
   if (tour) out.push({ kind: "tour", key: "tour" });
   return out;
 }
