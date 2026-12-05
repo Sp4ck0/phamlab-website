@@ -32,9 +32,6 @@ interface CodeRow {
   mcpAccess: "read" | "write" | null;
 }
 
-// Off → read-only → read & write → off.
-const NEXT_MCP = { null: "read", read: "write", write: null } as const;
-
 // An edit on this page that the server can refuse (say, a name over the length
 // limit). `run` keeps the row busy meanwhile and, on failure, keeps the server's
 // reason in `error` for the caller to show; nothing else surfaces it.
@@ -273,7 +270,7 @@ function WhoHasAccess({
     );
   }
 
-  async function cycleMcp(row: CodeRow) {
+  async function setMcp(row: CodeRow, mcpAccess: CodeRow["mcpAccess"]) {
     await run(() =>
       upsert({
         code,
@@ -282,7 +279,7 @@ function WhoHasAccess({
         tripIds: row.tripIds as any,
         boardIds: row.boardIds as any,
         datingAccess: row.datingAccess,
-        mcpAccess: NEXT_MCP[`${row.mcpAccess}`],
+        mcpAccess,
         name: row.name,
         active: row.active,
       })
@@ -402,26 +399,33 @@ function WhoHasAccess({
                 MCP (AI assistant)
               </th>
             </tr>
-            <tr>
-              <th scope="row" style={{ ...cellStyle, textAlign: "left", fontWeight: 500 }}>
-                Access
-              </th>
-              {codes.map((c) => (
-                <td key={c._id} style={{ ...cellStyle, textAlign: "center", opacity: c.active ? 1 : 0.5 }}>
-                  <button
-                    type="button"
-                    className="chip"
-                    aria-pressed={c.mcpAccess !== null}
-                    aria-label={`${c.name}: MCP access, ${c.mcpAccess ?? "off"} (click to change)`}
-                    disabled={busy}
-                    style={{ minWidth: 32, justifyContent: "center", whiteSpace: "nowrap" }}
-                    onClick={() => cycleMcp(c)}
-                  >
-                    {c.mcpAccess === "write" ? "Read + write" : c.mcpAccess === "read" ? "Read" : "–"}
-                  </button>
-                </td>
-              ))}
-            </tr>
+            {/* Writing needs reading: Write on turns Read on, Read off turns both off. */}
+            {(["read", "write"] as const).map((level) => (
+              <tr key={level}>
+                <th scope="row" style={{ ...cellStyle, textAlign: "left", fontWeight: 500, whiteSpace: "nowrap", position: "sticky", left: 0, background: "var(--card)" }}>
+                  {level === "read" ? "Read" : "Write"}
+                </th>
+                {codes.map((c) => {
+                  const has = level === "read" ? c.mcpAccess !== null : c.mcpAccess === "write";
+                  const next = level === "read" ? (has ? null : "read") : has ? "read" : "write";
+                  return (
+                    <td key={c._id} style={{ ...cellStyle, textAlign: "center", opacity: c.active ? 1 : 0.5 }}>
+                      <button
+                        type="button"
+                        className="chip"
+                        aria-pressed={has}
+                        aria-label={`${c.name}: AI assistant ${level} access`}
+                        disabled={busy}
+                        style={{ minWidth: 32, justifyContent: "center" }}
+                        onClick={() => setMcp(c, next)}
+                      >
+                        {has ? "✓" : "–"}
+                      </button>
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>
