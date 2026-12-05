@@ -11,25 +11,33 @@ import { PeopleSheet } from "../components/expenses/PeopleSheet";
 import { ImportSheet } from "../components/expenses/ImportSheet";
 import { UndoBar } from "../components/trip/UndoBar";
 import { useAccessibleTrips } from "../hooks/useAccessibleTrips";
+import { useExpenseTrips } from "../hooks/useExpenseTrips";
 import { useExpenses, type Expense, type ExpenseFields } from "../hooks/useExpenses";
 import { readStored, writeStored } from "../lib/storedChoice";
 
 const LAST_TRIP = "phamlab.expensesTrip";
 const UNDO_MS = 6000;
 
+// The trips this person may use Expenses on, in the side menu's order; undefined while loading.
+function useAllowedTrips() {
+  const { trips } = useAccessibleTrips();
+  const allowed = useExpenseTrips();
+  return trips && allowed && trips.filter((t) => allowed.includes(t.slug));
+}
+
 /** /expenses opens the trip last looked at here, else the first one. */
 export function ExpensesPage() {
   const { slug } = useParams<{ slug: string }>();
-  const { trips, isLoading } = useAccessibleTrips();
+  const trips = useAllowedTrips();
   if (!slug) {
-    if (isLoading) return <PageLoading />;
+    if (!trips) return <PageLoading />;
     const last = readStored(LAST_TRIP);
-    const target = trips?.find((t) => t.slug === last) ?? trips?.[0];
+    const target = trips.find((t) => t.slug === last) ?? trips[0];
     if (target) return <Navigate to={`/expenses/${target.slug}`} replace />;
     return (
       <PageShell>
-        <GateMessage title="Expenses">
-          Expenses belong to a trip, and you don't have one yet. <GateLink to="/unlock">Enter a code or log in</GateLink>.
+        <GateMessage title="Not authorized">
+          This page is restricted. <GateLink to="/unlock">Enter a code</GateLink>.
         </GateMessage>
       </PageShell>
     );
@@ -43,7 +51,7 @@ const today = () => new Date().toLocaleDateString("en-CA");
 
 function TripExpenses({ slug }: { slug: string }) {
   const navigate = useNavigate();
-  const { trips } = useAccessibleTrips();
+  const trips = useAllowedTrips();
   const { data, notSaved, edits } = useExpenses(slug);
   const [selected, setSelected] = useState<string | null>(null);
   // The expense as it was when opened: saving is refused if it has changed since.
