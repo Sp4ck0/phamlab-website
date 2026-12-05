@@ -5,6 +5,7 @@ import { PointerActivationConstraints } from "@dnd-kit/dom";
 import { move } from "@dnd-kit/helpers";
 import type { Id } from "@convex/dataModel";
 import { PageShell } from "../components/layout/PageShell";
+import { PageLoading } from "../components/layout/PageLoading";
 import { useAccessCode } from "../hooks/useAccessCode";
 import { serverMessage } from "../lib/serverError";
 import { useKanbanBoard, useKanbanCard } from "../kanban/useKanbanBoard";
@@ -170,7 +171,7 @@ export function KanbanPage() {
   if (isLoading) {
     return (
       <PageShell>
-        <div style={{ padding: "80px 0", color: "var(--text-muted)" }}>Loading…</div>
+        <PageLoading label="Loading board…" />
       </PageShell>
     );
   }
@@ -436,6 +437,8 @@ export function KanbanPage() {
             />
 
             <CardDrawer
+              openId={openId}
+              summary={openId ? displayBoard.cards[openId] : undefined}
               card={openCard}
               boardId={boardId}
               board={displayBoard}
