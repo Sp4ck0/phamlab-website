@@ -328,7 +328,9 @@ export function DayCard({
     lodging: gapsOnly && gaps?.lodging?.done ? undefined : gaps?.lodging,
   });
   // Proposals that clash with the plan, and what each clashing tile says it clashes with.
-  const conflicts = timelineConflicts(entries, d, groups);
+  // Only gaps hides the activities, but a proposal still clashes with them.
+  const planned = gapsOnly ? buildTimeline({ date: d.date, hotels: [], flights: flightChanges, acts: actRows, gaps: [], tour: false, items: dayItems }) : entries;
+  const conflicts = timelineConflicts(planned, d, groups);
   const clashName = (e: TimelineEntry) =>
     e.kind === "activity" ? `${e.time} ${plain(actParts(e.row.item).text)}`
     : e.kind === "transport" ? `${e.time} ${e.change.item.route}`
@@ -337,7 +339,7 @@ export function DayCard({
   const clashText = (key: string) => {
     const others = conflicts.get(key);
     if (!others) return undefined;
-    const names = (maybe: boolean) => others.filter((o) => o.maybe === maybe).map((o) => clashName(entries.find((e) => e.key === o.key)!)).join(", ");
+    const names = (maybe: boolean) => others.filter((o) => o.maybe === maybe).map((o) => clashName(planned.find((e) => e.key === o.key)!)).join(", ");
     const sure = names(false);
     const maybe = names(true);
     // On a proposal, say why it is only a maybe; on the activity, the other tile is the proposal.
