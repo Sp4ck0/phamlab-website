@@ -26,6 +26,8 @@
 .date-actions .date-primary{margin-left:auto}
 .date-confirm-leave{color:var(--danger);border-color:var(--danger)}
 
+.date-scene{margin:0;font-size:13px;color:var(--text-secondary)}
+
 .date-thread{
   flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:10px;
   padding:14px;border:1px solid var(--border);border-radius:16px;background:var(--date-bg);

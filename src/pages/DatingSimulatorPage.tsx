@@ -202,8 +202,9 @@ function PersonaSelect({
         Dating Simulator
       </h2>
       <p className="sdek">
-        Pick a partner, they talk first. Practice being warm, clear, curious. Hit Get feedback anytime for instant
-        feedback on Warmth / Listening / Play / Clarity / Curiosity / Closing.
+        You're on a first date, in person: you've just sat down together at a café. This isn't a dating app chat, so type
+        what you'd say out loud. Pick a partner, they talk first. Practice being warm, clear, curious. Hit Get feedback
+        anytime for instant feedback on Warmth / Listening / Play / Clarity / Curiosity / Closing.
       </p>
       {error && <p style={{ color: "var(--danger)", fontSize: 13 }}>{error}</p>}
       {personas === undefined && <p className="sdek">Loading…</p>}
@@ -413,6 +414,10 @@ function ChatScreen({
           </button>
         </div>
       </header>
+
+      <p className="date-scene">
+        You've just sat down with {persona.name} at a café. Type what you'd say out loud.
+      </p>
 
       <div ref={listRef} className="date-thread" role="log">
         {messages.map((m, i) => (
