@@ -32,6 +32,7 @@ jobs:
         with:
           repository: Sp4ck0/phamlab
           token: ${{ secrets.PHAMLAB_BACKEND_TOKEN }}
+          persist-credentials: false
           path: phamlab
 
       - name: Use Node.js

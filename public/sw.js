@@ -147,7 +147,9 @@ self.addEventListener("notificationclose", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   event.waitUntil(updateBadge());
-  const url = (event.notification.data && event.notification.data.url) || self.registration.scope;
+  // Only ever open this site, whatever the notification says.
+  const wanted = new URL((event.notification.data && event.notification.data.url) || "", self.registration.scope);
+  const url = wanted.origin === self.location.origin ? wanted.href : self.registration.scope;
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
       const open = windows.find((w) => "focus" in w);
