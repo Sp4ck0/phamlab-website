@@ -1,40 +1,14 @@
 import { useSyncExternalStore } from "react";
+import { readStored, storedSwitch, subscribeStored, writeStored } from "./storedChoice";
 
 const KEY = "phamlab.pinMap";
-const EVENT = "phamlab:pinMap";
 
 // Desktop only, per browser, off by default: whether the trip map stays pinned above the date
-// strip while you scroll. Storage can throw (private mode, blocked site data); that leaves it off.
-export function loadPinMap(): boolean {
-  try {
-    return localStorage.getItem(KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-export function savePinMap(on: boolean) {
-  try {
-    if (on) localStorage.setItem(KEY, "1");
-    else localStorage.removeItem(KEY);
-  } catch {
-    // ignore
-  }
-  window.dispatchEvent(new Event(EVENT));
-}
-
-// `storage` covers other tabs, EVENT this one.
-function subscribe(onChange: () => void) {
-  window.addEventListener("storage", onChange);
-  window.addEventListener(EVENT, onChange);
-  return () => {
-    window.removeEventListener("storage", onChange);
-    window.removeEventListener(EVENT, onChange);
-  };
-}
+// strip while you scroll.
+export const { load: loadPinMap, save: savePinMap } = storedSwitch(KEY, false);
 
 export function usePinMap(): [boolean, (on: boolean) => void] {
-  return [useSyncExternalStore(subscribe, loadPinMap, () => false), savePinMap];
+  return [useSyncExternalStore(subscribeStored, loadPinMap, () => false), savePinMap];
 }
 
 // The pinned map's height, set by dragging the divider under it (desktop, per browser). None
@@ -53,21 +27,12 @@ export function maxMapHeight(viewport: number): number {
 }
 
 export function loadPinMapHeight(): number | null {
-  try {
-    const h = Number(localStorage.getItem(HEIGHT_KEY));
-    return h > 0 ? h : null;
-  } catch {
-    return null;
-  }
+  const h = Number(readStored(HEIGHT_KEY));
+  return h > 0 ? h : null;
 }
 
 export function savePinMapHeight(h: number | null) {
-  try {
-    if (h) localStorage.setItem(HEIGHT_KEY, String(h));
-    else localStorage.removeItem(HEIGHT_KEY);
-  } catch {
-    // ignore
-  }
+  writeStored(HEIGHT_KEY, h ? String(h) : null, false);
 }
 
 // Wide desktop windows can pin the map at the side instead of on top: the itinerary on the left,
@@ -76,25 +41,15 @@ export function savePinMapHeight(h: number | null) {
 const LAYOUT_KEY = "phamlab.pinMapLayout";
 
 export function loadPinMapSide(): boolean {
-  try {
-    return localStorage.getItem(LAYOUT_KEY) !== "top";
-  } catch {
-    return true;
-  }
+  return readStored(LAYOUT_KEY) !== "top";
 }
 
 export function savePinMapSide(side: boolean) {
-  try {
-    if (side) localStorage.removeItem(LAYOUT_KEY);
-    else localStorage.setItem(LAYOUT_KEY, "top");
-  } catch {
-    // ignore
-  }
-  window.dispatchEvent(new Event(EVENT));
+  writeStored(LAYOUT_KEY, side ? null : "top");
 }
 
 export function usePinMapSide(): [boolean, (side: boolean) => void] {
-  return [useSyncExternalStore(subscribe, loadPinMapSide, () => true), savePinMapSide];
+  return [useSyncExternalStore(subscribeStored, loadPinMapSide, () => true), savePinMapSide];
 }
 
 // The side map's width, set by dragging the divider down its left edge. None stored means the
@@ -113,19 +68,10 @@ export function maxMapWidth(viewport: number): number {
 }
 
 export function loadPinMapWidth(): number | null {
-  try {
-    const w = Number(localStorage.getItem(WIDTH_KEY));
-    return w > 0 ? w : null;
-  } catch {
-    return null;
-  }
+  const w = Number(readStored(WIDTH_KEY));
+  return w > 0 ? w : null;
 }
 
 export function savePinMapWidth(w: number | null) {
-  try {
-    if (w) localStorage.setItem(WIDTH_KEY, String(w));
-    else localStorage.removeItem(WIDTH_KEY);
-  } catch {
-    // ignore
-  }
+  writeStored(WIDTH_KEY, w ? String(w) : null, false);
 }

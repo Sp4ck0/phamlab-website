@@ -1,25 +1,13 @@
 // Synthetic-only developer checks. See implementation handoff for invocation.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createRequire } from 'node:module';
 import React, { act } from 'react';
-import { createRoot } from 'react-dom/client';
-const require = createRequire(import.meta.url);
-const { JSDOM } = require('jsdom');
+import { mount as render } from '../../test/dom.mjs';
 const { DayCard } = await import('./DayCard.tsx');
-const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost' });
-globalThis.React = React; // tsx's config-free classic JSX transform for this standalone probe.
-globalThis.window = dom.window;
-globalThis.document = dom.window.document;
-globalThis.HTMLElement = dom.window.HTMLElement;
-globalThis.localStorage = dom.window.localStorage; // tile open state is saved per trip
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const day = { date: '2040-01-02', city: 'Synthetic stop', leg: 'synthetic', _d: new Date(2040, 0, 2), flights: [], hotels: [], acts: ['Synthetic activity'] };
 // Tile open state: a stub that follows each tile's own default; tests that toggle tiles use a stateful wrapper.
 const tilesStub = { isOpen: (_id, defaultOpen) => defaultOpen, toggle() {}, setMany() {}, reveal() {} };
 const props = { tiles: tilesStub, day, dayNumber: 0, legColor: { color: '#333', tint: '#eee', label: 'Synthetic leg' }, groups: [], ticks: {}, onlyGaps: false, onToggle() {}, dayActionItems: [], dayProposed: [], pendingVotes: {}, onVote() {}, actionItemsDone: {}, onToggleActionItem() {}, rowId: 'synthetic-row', expanded: false, onExpandedChange() {} };
-// sanitizeHtml parses callouts/activities with these, so the page's DOM globals come from jsdom.
-for (const name of ['DOMParser', 'Node', 'Element', 'NodeFilter', 'Text', 'Comment', 'DocumentFragment', 'Event', 'CustomEvent', 'KeyboardEvent', 'MouseEvent', 'FocusEvent']) globalThis[name] = dom.window[name];
 const { AiFocusProvider } = await import('../../hooks/useAiFocus.tsx');
 const { Ctx: SettingsCtx } = await import('../../hooks/useSettings.tsx');
 // The day cards read the AI-focus and settings contexts, so everything renders inside
@@ -37,10 +25,8 @@ const openMenu = (scope) => { act(() => scope.querySelector('.tl-menu-btn').clic
 const menuItem = (items, label) => items.find((i) => i.textContent === label);
 const tileToggle = (container, test) => [...container.querySelectorAll('.tl-toggle')].find((b) => test(b.closest('.tl-tile')));
 function mount(element) {
-  const container = document.createElement('div'); document.body.append(container);
-  const root = createRoot(container);
-  act(() => root.render(wrap(element)));
-  return { container, root: { render: (next) => root.render(wrap(next)), unmount: () => root.unmount() }, close() { act(() => root.unmount()); container.remove(); } };
+  const { container, root, close } = render(wrap(element));
+  return { container, root: { render: (next) => root.render(wrap(next)), unmount: () => root.unmount() }, close };
 }
 test('only-gaps dates come from open booking, plan and transport tasks (one per open night or day) and open items tied to a day or range', async () => {
   const { gapDates, kindLabel } = await import('../../lib/tasks.ts');

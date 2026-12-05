@@ -1,30 +1,20 @@
 // Synthetic-only checks for which timeline tiles are open: defaults, saved choices, Only gaps, reveals.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createRequire } from 'node:module';
 import React, { act } from 'react';
-import { createRoot } from 'react-dom/client';
-const require = createRequire(import.meta.url);
-const { JSDOM } = require('jsdom');
-const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost' });
-globalThis.window = dom.window;
-globalThis.document = dom.window.document;
-globalThis.localStorage = dom.window.localStorage;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+import { dom, mount as renderElement } from '../test/dom.mjs';
 const { useTileOpen } = await import('./useTileOpen.ts');
 
 // Mounts the hook and hands back a live view of it.
 function mount(slug, gapsView = false) {
-  const container = document.createElement('div');
-  const root = createRoot(container);
   const out = { tiles: null };
   function Probe(props) {
     out.tiles = useTileOpen(props.slug, props.gapsView);
     return null;
   }
-  const render = (s, g) => act(() => root.render(React.createElement(Probe, { slug: s, gapsView: g })));
-  render(slug, gapsView);
-  return { out, render, close: () => act(() => root.unmount()) };
+  const probe = (s, g) => React.createElement(Probe, { slug: s, gapsView: g });
+  const view = renderElement(probe(slug, gapsView));
+  return { out, render: (s, g) => view.rerender(probe(s, g)), close: view.close };
 }
 const saved = (slug = 'synthetic') => JSON.parse(localStorage.getItem(`tiles:${slug}`) ?? 'null');
 test.beforeEach(() => localStorage.clear());

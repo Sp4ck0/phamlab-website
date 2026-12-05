@@ -2,26 +2,22 @@
 // just keeps it open.
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
+import { fakeStorage } from '../test/storage.mjs';
 import { loadNavCollapsed, saveNavCollapsed } from './navCollapsed.ts';
 
-const store = new Map();
-function install(storage) {
-  globalThis.localStorage = storage;
+let storage;
+function install(options) {
+  storage = fakeStorage(options);
   globalThis.window = { dispatchEvent() {} };
   globalThis.Event = class {};
 }
 afterEach(() => {
-  store.clear();
-  delete globalThis.localStorage;
+  storage.restore();
   delete globalThis.window;
 });
 
 test('open by default, collapsed once saved, open again once cleared', () => {
-  install({
-    getItem: (k) => (store.has(k) ? store.get(k) : null),
-    setItem: (k, v) => store.set(k, v),
-    removeItem: (k) => store.delete(k),
-  });
+  install();
   assert.equal(loadNavCollapsed(), false);
   saveNavCollapsed(true);
   assert.equal(loadNavCollapsed(), true);
@@ -30,10 +26,7 @@ test('open by default, collapsed once saved, open again once cleared', () => {
 });
 
 test('blocked storage leaves the menu open and does not throw', () => {
-  const blocked = () => {
-    throw new Error('blocked');
-  };
-  install({ getItem: blocked, setItem: blocked, removeItem: blocked });
+  install({ blocked: true });
   assert.equal(loadNavCollapsed(), false);
   assert.doesNotThrow(() => saveNavCollapsed(true));
 });
