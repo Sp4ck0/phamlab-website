@@ -18,7 +18,7 @@ export function WhoHasAccess({
   const upsert = useMutation(api.management.upsertAccessCode);
   const { busy, error, run } = useGuardedAction();
 
-  async function toggleFlag(row: CodeRow, flag: "datingAccess" | "financeAccess") {
+  async function toggleFlag(row: CodeRow, flag: "datingAccess" | "financeAccess" | "expenseAccess") {
     await run(() =>
       upsert({
         code,
@@ -29,6 +29,7 @@ export function WhoHasAccess({
         datingAccess: flag === "datingAccess" ? !row.datingAccess : row.datingAccess,
         accentAccess: row.accentAccess,
         financeAccess: flag === "financeAccess" ? !row.financeAccess : row.financeAccess,
+        expenseAccess: flag === "expenseAccess" ? !row.expenseAccess : row.expenseAccess,
         name: row.name,
         active: row.active,
       })
@@ -134,6 +135,31 @@ export function WhoHasAccess({
               </tr>
             )}
             {renderRows(boards.map((b) => ({ id: b._id, label: b.name })), "boardIds")}
+            <tr>
+              <th colSpan={codes.length + 1} className="ctype" style={{ ...cellStyle, textAlign: "left" }}>
+                Expenses
+              </th>
+            </tr>
+            <tr>
+              <th scope="row" style={{ ...cellStyle, textAlign: "left", fontWeight: 500, whiteSpace: "nowrap", position: "sticky", left: 0, background: "var(--card)" }}>
+                Split expenses
+              </th>
+              {codes.map((c) => (
+                <td key={c._id} style={{ ...cellStyle, textAlign: "center", opacity: c.active ? 1 : 0.5 }}>
+                  <button
+                    type="button"
+                    className="chip"
+                    aria-pressed={c.expenseAccess}
+                    aria-label={`${c.name}: Split expenses`}
+                    disabled={busy}
+                    style={{ minWidth: 32, justifyContent: "center" }}
+                    onClick={() => toggleFlag(c, "expenseAccess")}
+                  >
+                    {c.expenseAccess ? "✓" : "–"}
+                  </button>
+                </td>
+              ))}
+            </tr>
             <tr>
               <th colSpan={codes.length + 1} className="ctype" style={{ ...cellStyle, textAlign: "left" }}>
                 Experimental

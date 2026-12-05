@@ -3,6 +3,7 @@ import type { RefObject } from "react";
 import type { Day, Group, HighlightStat } from "../../lib/types";
 import { assignLegColors, dateRangeFromDays, deriveCountries, deriveRoute, renderCountdown } from "../../lib/tripLogic";
 import { ExportMenu } from "./ExportMenu";
+import { useExpenseTrips } from "../../hooks/useExpenseTrips";
 import { RouteStepper } from "./RouteStepper";
 import type { DaysControl } from "./DetailedView";
 
@@ -30,6 +31,7 @@ export function TripHeader({
   daysControl: DaysControl | null;
 }) {
   const { slug } = useParams<{ slug: string }>();
+  const expenseTrips = useExpenseTrips();
   const legColors = assignLegColors(days);
   const route = deriveRoute(days, legColors, groups);
   const cities = new Set(days.map((d) => d.city));
@@ -56,7 +58,7 @@ export function TripHeader({
             {daysControl.allOpen ? "Collapse all" : "Expand all"}
           </button>
         )}
-        {slug && (
+        {slug && expenseTrips?.includes(slug) && (
           <Link className="btn view-link" to={`/expenses/${slug}`}>
             Expenses
           </Link>
