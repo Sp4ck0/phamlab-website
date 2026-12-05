@@ -6,6 +6,7 @@ import { serverMessage } from "../lib/serverError";
 import {
   clearLinkSession,
   isOAuthReturn,
+  linkErrorMessage,
   loadLinkSession,
   openPlaidLink,
   saveLinkSession,
@@ -104,9 +105,11 @@ function Transactions({ code }: { code: string }) {
         linkToken: session.linkToken,
         receivedRedirectUri,
         onSuccess: (publicToken, institutionName) => void finishLink(session, publicToken, institutionName),
-        onExit: () => {
+        onExit: (exitError) => {
           clearLinkSession();
           setLinking(false);
+          const message = linkErrorMessage(exitError);
+          if (message) setError(message);
         },
       }),
     [finishLink]
@@ -181,12 +184,6 @@ function Transactions({ code }: { code: string }) {
           Bank linking isn't set up on the server yet.
         </p>
       )}
-      {error && (
-        <p role="alert" style={{ color: "var(--danger)", fontSize: 13 }}>
-          {error}
-        </p>
-      )}
-
       <h3 className="section-title" style={{ marginTop: 28 }}>
         Connected
       </h3>
@@ -223,9 +220,14 @@ function Transactions({ code }: { code: string }) {
         </ul>
       )}
       <div style={{ marginTop: 12 }}>
-        <button className="btn" onClick={() => void startLink()} disabled={linking || !setup?.configured} aria-busy={linking}>
+        <button className="btn" onClick={() => void startLink()} disabled={linking} aria-busy={linking}>
           {linking ? "Connecting…" : "Connect a bank"}
         </button>
+        {error && (
+          <p role="alert" style={{ color: "var(--danger)", fontSize: 13 }}>
+            {error}
+          </p>
+        )}
       </div>
 
       {enrollments && enrollments.length > 0 && (
