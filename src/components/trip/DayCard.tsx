@@ -36,6 +36,7 @@ import { useUntilFound } from "../../hooks/useUntilFound";
 import { ActivityEditor } from "./ActivityEditor";
 import { ParticipantPill } from "./ParticipantPill";
 import { tileDomId } from "../../lib/tileId";
+import { findAct } from "../../lib/findAct";
 import { InlineDiff } from "./InlineDiff";
 import { CALENDAR_NAMES, calendarLink, useCalendarApp } from "../../lib/calendarApp";
 import { describeItemTile, linkedItems } from "./itemTile";
@@ -149,7 +150,8 @@ export function DayCard({
   canLookUpPlaces,
 }: Props) {
   const calendarApp = useCalendarApp();
-  const [editingAct, setEditingAct] = useState<number | null>(null);
+  // The activity being edited, as it was when opened, and the row it was on (lib/findAct).
+  const [editingAct, setEditingAct] = useState<{ act: Act; row: number } | null>(null);
   // The proposed item (its id) being edited in its tile.
   const [editingItem, setEditingItem] = useState<string | null>(null);
   // A pinned trip map flies to the place of the tile under the pointer (or keyboard focus) once it
@@ -435,6 +437,10 @@ export function DayCard({
       ...legs.flatMap((leg, i) => calendarItem(legUrl(leg, i, legs.length, g.mode, d, dayNumber, g.detail), legs.length > 1 ? leg.route : "")),
     ];
   };
+  // The row the open editor sits on: wherever its activity has moved to.
+  const editingRow = editingAct && findAct(d.acts ?? [], editingAct.act, editingAct.row).row;
+  // Where to save or delete it, looked up in the live days (`d` may be held at an older version for Follow AI edits).
+  const openedNow = () => findAct((days?.find((x) => x.date === d.date) ?? d).acts ?? [], editingAct!.act, editingAct!.row);
   const describe = (entry: Exclude<TimelineEntry, { kind: "tour" }>): Described => {
     if (entry.kind === "hotel") {
       const { item: g, state } = entry.change;
@@ -561,12 +567,13 @@ export function DayCard({
     const { item: a, state, ai, prev } = entry.row;
     const { tag, text, description, places } = actParts(a);
     const gone = state === "gone";
-    const editing = !gone && editingAct === ai && !!onEditActivity;
+    const editing = !gone && editingRow === ai && !!onEditActivity;
     const live = nowBits(entry.key);
     // The sentence is the row's title; its places open from the menu.
     // With nothing more to open, the row has no chevron: it opens only for the editor, the
     // description, or the History of an approved suggestion.
     const fromItem = typeof a === "string" ? undefined : a.fromItem;
+    const openedFrom = editing && typeof editingAct!.act !== "string" ? editingAct!.act.fromItem : undefined;
     const hist = history(fromItem);
     const title = plain(text);
     // The description is not on the card: it is what the card opens to, above any History.
@@ -587,7 +594,7 @@ export function DayCard({
         expandable: editing || !!hist || !!sub || !!clash,
         title: prev ? <InlineDiff prev={sanitizeHtml(actParts(prev).text)} next={sanitizeHtml(text)} paused={changePaused} ms={changeMs}>{title}</InlineDiff> : title,
         menu: [
-          ...(onEditActivity ? [{ label: "Edit", icon: "edit" as const, onSelect: () => setEditingAct(ai) }] : []),
+          ...(onEditActivity ? [{ label: "Edit", icon: "edit" as const, onSelect: () => setEditingAct({ act: a, row: ai }) }] : []),
           ...mapsItem(named[0], named.length > 1 ? `Open ${named[0]?.name} in Google Maps` : undefined),
           ...rideItems(named[0], named.length > 1),
           copyItem({ day: d.date, tile: `act:${ai}` }),
@@ -615,20 +622,24 @@ export function DayCard({
             groups={groups}
             onCancel={() => setEditingAct(null)}
             onSave={async (next, nextPlaces, timing) => {
-              await onEditActivity(d.date, ai, text, next, nextPlaces, timing);
+              const now = openedNow();
+              if (!now.same) throw new Error("This activity changed or was removed while you were editing, so nothing was saved. Cancel and open it again.");
+              await onEditActivity(d.date, now.row, actParts(editingAct!.act).text, next, nextPlaces, timing);
               setEditingAct(null);
             }}
             openedAct={a}
-            fromProposal={!!fromItem}
+            fromProposal={!!openedFrom}
             onDelete={
-              fromItem
+              openedFrom
                 ? // Approved from an item: the server won't delete it outright (the item's votes are its history), so this takes it back out and reopens the item.
                   onUnpromote && (async () => {
-                    await onUnpromote(fromItem);
+                    await onUnpromote(openedFrom);
                     setEditingAct(null);
                   })
                 : onRemoveActivity && (async (expected) => {
-                    await onRemoveActivity(d.date, ai, expected);
+                    // Not found as opened: send the old row, and the server refuses.
+                    const now = openedNow();
+                    await onRemoveActivity(d.date, now.same ? now.row : editingAct!.row, expected);
                     setEditingAct(null);
                   })
             }
@@ -814,7 +825,8 @@ export function DayCard({
                   ((nowPos.kind === "before" || nowPos.kind === "between") ? nowPos.beforeKey === e.key : nowPos.kind === "untimed" && e.key === firstActKey);
                 const lineAfter = nowPos?.kind === "after" && nowPos.afterKey === e.key;
                 return (
-                  <Fragment key={e.key}>
+                  // The edited tile keeps one key, so what was typed stays with it when its row moves.
+                  <Fragment key={e.kind === "activity" && e.row.ai >= 0 && e.row.ai === editingRow ? "editing" : e.key}>
                     {lineBefore && nowPos && nowPos.kind !== "during" && nowLine(nowPos, "now")}
                     <TimelineTile {...tile} placePhoto={placePhoto} open={isOpenTile(x)} onToggle={() => tiles.toggle(id, x.defaultOpen)} onReveal={() => tiles.reveal(id)} />
                     {lineAfter && nowLine(nowPos, "now")}
