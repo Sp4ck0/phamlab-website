@@ -145,7 +145,9 @@ export function SettingsPage() {
                 When an AI assistant adds or changes something on a trip, or
                 points at part of it, this device opens the trip, scrolls there
                 and blinks it. Only the tab you used last moves. Applies to this
-                browser only.
+                browser only. On or off, while an AI is working the 👀 button at
+                the top glows green and the browser tab&apos;s icon blinks a green
+                dot.
               </div>
             </div>
             <button
