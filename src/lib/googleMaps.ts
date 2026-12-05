@@ -9,7 +9,15 @@ let loadPromise: Promise<typeof google> | null = null;
 // Map Management). DEMO_MAP_ID is Google's stand-in until one is set.
 export const MAP_ID = (import.meta.env.VITE_GOOGLE_MAPS_MAP_ID as string | undefined) || "DEMO_MAP_ID";
 
+// The admin's live "map" switch (/manage). Off: this site stops loading Google Maps and
+// geocoding with the browser key. It doesn't protect the key itself; the Google console does.
+let enabled = true;
+export function setMapsEnabled(on: boolean) {
+  enabled = on;
+}
+
 export function loadGoogleMaps(): Promise<typeof google> {
+  if (!enabled) return Promise.reject(new Error("The map is turned off"));
   const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined;
   if (!apiKey) {
     return Promise.reject(new Error("VITE_GOOGLE_MAPS_API_KEY is not set"));
