@@ -35,6 +35,7 @@ import { ActivityEditor } from "./ActivityEditor";
 import { ParticipantPill } from "./ParticipantPill";
 import { tileDomId } from "../../lib/tileId";
 import { InlineDiff } from "./InlineDiff";
+import { CALENDAR_NAMES, calendarLink, useCalendarApp } from "../../lib/calendarApp";
 import { describeItemTile, linkedItems } from "./itemTile";
 import { ActionItemEditor } from "./ActionItemEditor";
 import type { ActionItemFields } from "../../hooks/useActionItemEdits";
@@ -142,6 +143,7 @@ export function DayCard({
   cityPhoto,
   placePhoto,
 }: Props) {
+  const calendarApp = useCalendarApp();
   const [editingAct, setEditingAct] = useState<number | null>(null);
   // The proposed item (its id) being edited in its tile.
   const [editingItem, setEditingItem] = useState<string | null>(null);
@@ -335,7 +337,9 @@ export function DayCard({
   type Described = { key: string; ghost: boolean; defaultOpen: boolean; forceOpen?: boolean; tile: Omit<TimelineTileProps, "open" | "onToggle" | "onReveal"> };
   // The pieces of a card's "⋯" menu, which holds every action the card has.
   const copyItem = (param: Record<string, string>): TileMenuItem => ({ label: "Copy link", icon: "link", onSelect: () => copyShareLink(slug, param) });
-  const calendarItem = (url: string | null, label = "Add to Google Calendar"): TileMenuItem[] => (url ? [{ label, icon: "calendar", href: url }] : []);
+  // "Add to Google Calendar" or "… Apple Calendar", as chosen in Settings; `what` names one hop.
+  const calendarItem = (url: string | null, what = ""): TileMenuItem[] =>
+    url ? [{ label: `Add ${what ? `${what} ` : ""}to ${CALENDAR_NAMES[calendarApp]}`, icon: "calendar", ...calendarLink(url, calendarApp) }] : [];
   const onMapItems = (places: Place[]): TileMenuItem[] =>
     places.flatMap((p) => (placeKey(p) ? [{ label: places.length > 1 ? `Show ${p.name} on the trip map` : "Show on the trip map", icon: "map" as const, onSelect: () => focusOnMap(p) }] : []));
   // Opens a place in Google Maps (what the row's pin button did).
@@ -391,13 +395,13 @@ export function DayCard({
     icon: s === "booked" ? "uncheck" : "check",
     onSelect: () => onToggle(ids, s),
   });
-  // Each hop's "Add to Google Calendar" (the buttons that used to sit on the hop rows).
+  // Each hop's "Add to … Calendar" (the buttons that used to sit on the hop rows).
   const transportCalendarItems = (g: FlightGroup): TileMenuItem[] => {
     const { legs, segments } = segmentsOf(g);
-    const name = (from?: string, to?: string) => (segments.length + legs.length > 1 && from && to ? `Add ${from} → ${to} to Google Calendar` : "Add to Google Calendar");
+    const name = (from?: string, to?: string) => (segments.length + legs.length > 1 && from && to ? `${from} → ${to}` : "");
     return [
       ...segments.flatMap((seg, i) => calendarItem(segmentUrl(seg, g.mode, d, dayNumber, { first: i === 0, last: i === segments.length - 1 }), name(seg.from, seg.to))),
-      ...legs.flatMap((leg, i) => calendarItem(legUrl(leg, i, legs.length, g.mode, d, dayNumber, g.detail), legs.length > 1 ? `Add ${leg.route} to Google Calendar` : "Add to Google Calendar")),
+      ...legs.flatMap((leg, i) => calendarItem(legUrl(leg, i, legs.length, g.mode, d, dayNumber, g.detail), legs.length > 1 ? leg.route : "")),
     ];
   };
   const describe = (entry: Exclude<TimelineEntry, { kind: "tour" }>): Described => {

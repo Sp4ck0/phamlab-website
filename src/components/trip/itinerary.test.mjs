@@ -1429,6 +1429,17 @@ test('the editor can draft the activity a proposed item would add, and keeps an 
   } finally { again.close(); }
 });
 
+test('with Apple Calendar chosen, the menu item says so and opens the event file in the same tab', () => {
+  const synthetic = { ...day, country: 'TH', acts: [{ tag: 'Food', time: '12:00', text: 'Synthetic Cafe' }] };
+  localStorage.setItem('phamlab.calendarApp', 'apple');
+  const view = mount(React.createElement(DayCard, { ...props, day: synthetic, days: [synthetic], expanded: true }));
+  try {
+    const item = menuItem(openMenu(view.container.querySelector('.tl-tile')), 'Add to Apple Calendar');
+    assert.match(item.getAttribute('href'), /\/calendar\.ics\?text=.*dates=20400102T050000Z/);
+    assert.equal(item.getAttribute('target'), null);
+  } finally { view.close(); localStorage.removeItem('phamlab.calendarApp'); }
+});
+
 test('an activity is one static card: time, icon and title, and all its actions in the "⋯" menu; nothing to open', () => {
   const synthetic = { ...day, country: 'TH', acts: [{ tag: 'Food', time: '12:00', text: 'Synthetic Cafe', places: [{ name: 'Synthetic Cafe', address: 'Synthetic street' }] }] };
   const edits = [];
