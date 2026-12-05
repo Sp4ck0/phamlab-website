@@ -93,8 +93,8 @@ function editor(props) {
     initial: 'Synthetic lunch', groups: GROUPS.slice(0, 3), onCancel() {},
     onSave: async (text, places, timing) => void saved.push(timing), ...props,
   }));
-  const chip = (name) => [...view.container.querySelectorAll('.ai-who .ai-chip')].find((b) => b.textContent === name);
-  const save = async () => { await act(async () => view.container.querySelector('form').dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true }))); };
+  const chip = (name) => [...document.querySelectorAll('.ai-who .ai-chip')].find((b) => b.textContent === name);
+  const save = async () => { await act(async () => document.querySelector('form').dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true }))); };
   return { view, chip, save, saved };
 }
 
@@ -123,6 +123,6 @@ test('the editor sends who only when it changed, and Everyone as null', async ()
 
 test('the editor has no Who row on a trip with no travelers', () => {
   const view = mount(h(ActivityEditor, { initial: 'Synthetic lunch', onCancel() {}, onSave: async () => {} }));
-  assert.equal(view.container.querySelector('.ai-who'), null);
+  assert.equal(document.querySelector('.ai-who'), null);
   view.close();
 });

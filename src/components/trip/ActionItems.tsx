@@ -3,20 +3,20 @@ import type { ActionItem, Group, Outcome, Priority, ResolvedDay, Task, Vote, Cho
 import { gapLabel } from "../../lib/tripLogic";
 import { dueLabel, dueState } from "../../lib/dueDates";
 import { kindLabel, PRIORITY_LABELS, priorityRank, scopeStart } from "../../lib/tasks";
-import type { ActionItemFields } from "../../hooks/useActionItemEdits";
 import { useAiFocus, useQueuedAiFocus } from "../../hooks/useAiFocus";
 import { useRecentChanges } from "../../hooks/useRecentChanges";
 import { useHoldForAi } from "../../hooks/useHoldForAi";
 import { sanitizeHtml } from "../../lib/sanitizeHtml";
-import { useUndoableDelete } from "../../hooks/useUndoableDelete";
 import { BLINK_MS, afterScroll, flash, scrollBehavior, SETTLE_MS } from "../../lib/flash";
-import { ActionItemEditor } from "./ActionItemEditor";
+import { useItemEditing } from "./itemEditingContext";
+import { TileMenu } from "./TileMenu";
+import { copyShareLink } from "../../lib/shareLink";
+import { useParams } from "react-router-dom";
 import { ProposedItems } from "./ProposedItems";
 import { ShareLinkButton } from "./ShareLinkButton";
-import { PencilIcon, PlaceLinks, ScopeLinks, TrashIcon } from "./taskParts";
+import { PencilIcon, PlaceLinks, ScopeLinks } from "./taskParts";
 import { DueDateInput } from "./DueDateInput";
 import { TaskRow } from "./TaskRow";
-import { UndoBar } from "./UndoBar";
 
 // How long an item's change (or the ghost of a removed one) shows.
 const CHANGE_MS = 4200;
@@ -32,12 +32,6 @@ interface Props {
   // Every row's due date unless overridden: the trip's start date.
   defaultDue: string;
   onSetDue: (key: string, dueDate: string | undefined) => void;
-  // Bounds for an item's optional day / range pickers.
-  tripStart: string;
-  tripEnd: string;
-  onAddItem: (fields: ActionItemFields & { id?: string }) => Promise<unknown>;
-  onUpdateItem: (id: string, fields: ActionItemFields) => Promise<unknown>;
-  onRemoveItem: (id: string) => Promise<unknown>;
   // ProposedItems: voting and settling (see ProposedItems.tsx).
   pendingVotes: Record<string, Vote | null>;
   onVote: (itemId: string, vote: Vote | null) => void;
@@ -86,11 +80,6 @@ export function ActionItems({
   today,
   defaultDue,
   onSetDue,
-  tripStart,
-  tripEnd,
-  onAddItem,
-  onUpdateItem,
-  onRemoveItem,
   pendingVotes,
   onVote,
   onSetOutcome,
@@ -102,12 +91,12 @@ export function ActionItems({
   onUpdateChoice,
   onRemoveChoice,
 }: Props) {
-  // "new" = the composer is open; "new-proposed" = the proposed items composer;
-  // an id = that item's row is being edited.
-  const [editing, setEditing] = useState<"new" | "new-proposed" | string | null>(null);
+  // The question being asked or reworded (ProposedItems.tsx). Items are added and edited in ItemEditing.
+  const [editing, setEditing] = useState<string | null>(null);
+  const editor = useItemEditing();
+  const { slug } = useParams<{ slug: string }>();
   const [completedOpen, setCompletedOpen] = useState(false);
   const [settledOpen, setSettledOpen] = useState(false);
-  const undoable = useUndoableDelete({ onAddItem, onRemoveItem, onSetDone, onSetDue });
 
   // The AI (mcpFocus.ts) or a shared link pointed at a task: scroll to it and
   // blink it. A done task sits in a collapsed list, so open that first; the task
@@ -121,10 +110,7 @@ export function ActionItems({
   const queuedItems = useQueuedAiFocus().flatMap((f) => (f.target.kind === "actionItem" ? [f.target.id] : []));
   const recent = useRecentChanges(items, (i) => i.id, useHoldForAi(), queuedItems);
   // The reader's own edit shows at once; only the AI's is held for its focus signal.
-  const updateItem: typeof onUpdateItem = (id, fields) => {
-    recent.skip(id);
-    return onUpdateItem(id, fields);
-  };
+  useEffect(() => editor?.onSave((id) => recent.skip(id)), [editor, recent]);
   const [diff, setDiff] = useState<{ id: string; prev: ActionItem } | null>(null);
   const [ghost, setGhost] = useState<ActionItem | null>(null);
   useEffect(() => {
@@ -185,20 +171,6 @@ export function ActionItems({
     </div>
   );
 
-  const editorProps = { groups, minDate: tripStart, maxDate: tripEnd, onCancel: () => setEditing(null) };
-
-  function startEdit(id: string, isDone: boolean) {
-    if (isDone) setCompletedOpen(true);
-    setEditing(id);
-  }
-
-  function remove(task: Task, item: ActionItem) {
-    if (editing === item.id) setEditing(null);
-    // A settled proposed item comes back open: its votes are gone with it, and
-    // done-without-an-outcome is not a state it can be in.
-    undoable.remove(task.kind === "proposed" ? { ...task, done: false } : task, item);
-  }
-
   const rowFor = (task: Task): Row => {
     const start = scopeStart(task.scope);
     const due = task.dueDate ?? defaultDue;
@@ -218,20 +190,6 @@ export function ActionItems({
 
     const item = task.editable ? items.find((i) => i.id === itemId(task)) : undefined;
     if (task.editable && item) {
-      if (editing === item.id) {
-        return row(
-          <div className="action-item" key={task.key}>
-            <ActionItemEditor
-              {...editorProps}
-              initial={item}
-              onSave={async (fields) => {
-                await updateItem(item.id, fields);
-                setEditing(null);
-              }}
-            />
-          </div>
-        );
-      }
       // Edited by the AI, not shown yet: keep the old wording until the page is pointed at it.
       const held = task.kind !== "proposed" ? recent.held(item.id) : undefined;
       const reworded = diff?.id === item.id && (diff.prev.title !== item.title || diff.prev.detail !== item.detail);
@@ -262,13 +220,19 @@ export function ActionItems({
           due={dueControl}
           actions={
             <>
-              <ShareLinkButton param={{ task: task.key }} label={`Share link to ${task.title}`} />
-              <button type="button" className="icon-btn" aria-label={`Edit ${task.title}`} onClick={() => startEdit(item.id, task.done)}>
-                <PencilIcon />
-              </button>
-              <button type="button" className="icon-btn" aria-label={`Delete ${task.title}`} onClick={() => remove(task, item)}>
-                <TrashIcon />
-              </button>
+              {editor && (
+                <button type="button" className="icon-btn" aria-label={`Edit ${task.title}`} onClick={() => editor.edit(item.id)}>
+                  <PencilIcon />
+                </button>
+              )}
+              <TileMenu
+                label={task.title}
+                items={[
+                  ...(editor ? [{ label: "Edit", icon: "edit" as const, onSelect: () => editor.edit(item.id) }] : []),
+                  { label: "Copy link", icon: "link", onSelect: () => copyShareLink(slug, { task: task.key }) },
+                  ...(editor ? [{ label: "Delete", onSelect: () => editor.remove(item.id) }] : []),
+                ]}
+              />
             </>
           }
         />
@@ -307,18 +271,6 @@ export function ActionItems({
   const completed = rows.filter((r) => r.done);
   const total = rows.length;
 
-  const composer = editing === "new" && (
-    <div className="action-item">
-      <ActionItemEditor
-        {...editorProps}
-        onSave={async (fields) => {
-          await onAddItem(fields);
-          setEditing(null);
-        }}
-      />
-    </div>
-  );
-
   return (
     <>
       <div className="section-head-row">
@@ -329,19 +281,19 @@ export function ActionItems({
               {completed.length} of {total} done
             </span>
           )}
-          <button type="button" className="add-btn" onClick={() => setEditing("new")}>
-            + Add
-          </button>
+          {editor && (
+            <button type="button" className="add-btn" onClick={() => editor.compose()}>
+              + Add
+            </button>
+          )}
         </div>
       </div>
       <p className="section-sub">
         Bookings still needed and things to nail down — check them off as they're settled. Each has a due date
         (the trip start unless you change it): yellow within a week, red once it's past due.
       </p>
-      {undoable.deletedTitle && <UndoBar title={undoable.deletedTitle} onUndo={() => void undoable.undo()} />}
-      {open.length > 0 || composer || ghost ? (
+      {open.length > 0 || ghost ? (
         <div className="action-items">
-          {composer}
           {ghost && ghostRow(ghost, "removed-item")}
           {open.map((r) => r.node)}
         </div>
@@ -358,9 +310,7 @@ export function ActionItems({
         tasks={proposedTasks}
         items={items}
         groups={groups}
-        tripStart={tripStart}
-        tripEnd={tripEnd}
-        editing={editing === "new" ? null : editing}
+        editing={editing}
         setEditing={setEditing}
         pendingVotes={pendingVotes}
         onVote={onVote}
@@ -372,10 +322,6 @@ export function ActionItems({
         onAddChoice={onAddChoice}
         onUpdateChoice={onUpdateChoice}
         onRemoveChoice={onRemoveChoice}
-        onAddItem={onAddItem}
-        onUpdateItem={updateItem}
-        onRemove={remove}
-        onRemoveItem={onRemoveItem}
         settledOpen={settledOpen}
         onSettledOpenChange={setSettledOpen}
       />

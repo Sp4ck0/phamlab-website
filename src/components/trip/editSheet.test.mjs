@@ -1,0 +1,175 @@
+// Synthetic-only checks for the shared editor sheet and adding / editing / deleting items.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createRequire } from 'node:module';
+import React, { act } from 'react';
+
+const require = createRequire(import.meta.url);
+const { JSDOM } = require('jsdom');
+const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost' });
+globalThis.React = React;
+for (const name of ['window', 'document', 'HTMLElement', 'localStorage', 'DOMParser', 'Node', 'Element', 'NodeFilter', 'Event', 'KeyboardEvent', 'MouseEvent']) {
+  globalThis[name] = name === 'window' ? dom.window : dom.window[name];
+}
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+// After the document exists, so react-dom finds it.
+const { createRoot } = await import('react-dom/client');
+
+const { ItemEditingProvider } = await import('./ItemEditing.tsx');
+const { useItemEditing } = await import('./itemEditingContext.ts');
+const { ActionItemEditor } = await import('./ActionItemEditor.tsx');
+const h = React.createElement;
+const DATE = '2040-01-02';
+
+function mount(element) {
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  act(() => root.render(element));
+  return () => { act(() => root.unmount()); container.remove(); };
+}
+const buttons = () => [...document.querySelectorAll('button')];
+const button = (text) => buttons().find((b) => b.textContent === text);
+const click = (el) => act(async () => el.click());
+const sheet = () => document.querySelector('dialog.edit-sheet');
+// This jsdom setup gets no input events through to React, so call the field's own onChange.
+const type = (el, value) => act(() => el[Object.keys(el).find((k) => k.startsWith('__reactProps'))].onChange({ target: { value } }));
+const escape = () => act(() => document.querySelector('.edit-body textarea').dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+
+// The provider with one item, and a button per thing a list or card can ask of it.
+function provider({ item, task = {}, onRemoveItem, onUpdateItem = async () => {}, onSetDue = () => {} }) {
+  function Surface() {
+    const editor = useItemEditing();
+    return h(React.Fragment, null,
+      h('button', { onClick: () => editor.edit(item.id) }, 'open'),
+      h('button', { onClick: () => editor.remove(item.id) }, 'menu-delete'));
+  }
+  return h(ItemEditingProvider, {
+    tasks: [{ key: `item:${item.id}`, done: false, dueDate: DATE, dueDateIsDefault: true, ...task }], items: [item], groups: [], days: [],
+    tripStart: DATE, tripEnd: DATE, defaultDue: DATE, onAddItem: async () => {}, onUpdateItem, onSetDone() {}, onSetDue,
+    onRemoveItem: onRemoveItem ?? (async () => {}),
+  }, h(Surface));
+}
+const todo = { id: 'a', title: 'Synthetic to-do', detail: '' };
+
+test('closing an unchanged sheet just closes; a changed one asks before discarding', async () => {
+  const done = mount(provider({ item: todo }));
+  try {
+    await click(button('open'));
+    assert.equal(sheet().getAttribute('aria-label'), 'Edit to-do');
+    escape();
+    assert.equal(sheet(), null);
+    await click(button('open'));
+    type(document.querySelector('.edit-body textarea'), 'Synthetic change');
+    escape();
+    assert.match(sheet().textContent, /Discard changes\?/);
+    await click(button('Keep editing'));
+    assert.equal(document.querySelector('.edit-body textarea').value, 'Synthetic change');
+    await click(button('Cancel'));
+    await click(button('Discard'));
+    assert.equal(sheet(), null);
+  } finally { done(); }
+});
+
+test('saving sends the item as it was opened, for the server to check against', async () => {
+  const saves = [];
+  const dues = [];
+  const done = mount(provider({ item: todo, onUpdateItem: async (...a) => { saves.push(a); }, onSetDue: (...a) => dues.push(a) }));
+  try {
+    await click(button('open'));
+    type(document.querySelector('.edit-body textarea'), 'Synthetic renamed');
+    type(document.querySelector('.edit-section input[type=date]'), '2040-01-01');
+    await click(button('Save'));
+    assert.equal(saves[0][1].title, 'Synthetic renamed');
+    assert.deepEqual(saves[0][2], todo);
+    assert.deepEqual(dues, [['item:a', '2040-01-01']]);
+    assert.equal(sheet(), null);
+  } finally { done(); }
+});
+
+test('deleting an item nobody voted or commented on offers Undo; a refused delete says why, with no Undo', async () => {
+  let refuse = true;
+  const done = mount(provider({ item: todo, onRemoveItem: async () => { if (refuse) throw new Error('Synthetic refusal'); } }));
+  try {
+    await click(button('menu-delete'));
+    assert.match(document.querySelector('.edit-toast').textContent, /Synthetic refusal/);
+    assert.equal(button('Undo'), undefined);
+    await click(button('OK'));
+    refuse = false;
+    await click(button('menu-delete'));
+    assert.match(document.querySelector('.edit-toast').textContent, /Deleted “Synthetic to-do”/);
+    assert.ok(button('Undo'));
+  } finally { done(); }
+});
+
+test('deleting an item with comments asks first', async () => {
+  const removed = [];
+  const done = mount(provider({ item: todo, task: { comments: [{ id: 'c', text: 'Synthetic' }] }, onRemoveItem: async (id) => { removed.push(id); } }));
+  try {
+    await click(button('menu-delete'));
+    assert.match(sheet().textContent, /Any votes and comments go with it/);
+    assert.deepEqual(removed, []);
+    await click(button('Yes, delete'));
+    assert.deepEqual(removed, ['a']);
+    assert.equal(button('Undo'), undefined);
+  } finally { done(); }
+});
+
+test("saving a proposed activity keeps what its draft holds: description, places, who and all day", async () => {
+  const entry = { text: 'Synthetic market', description: 'Synthetic stalls', places: [{ name: 'Synthetic square', placeId: 'synthetic-id' }], who: ['g'], allDay: true };
+  const saved = [];
+  const done = mount(h(ActionItemEditor, {
+    groups: [{ id: 'g', name: 'Group', color: '#000' }], minDate: DATE, maxDate: DATE,
+    initial: { id: 'p', title: 'Synthetic idea', detail: 'two\nlines', kind: 'proposed', date: DATE, proposes: { type: 'activity', entry } },
+    onSave: async (f) => { saved.push(f); }, onCancel() {},
+  }));
+  try {
+    // The draft's own who and places are what the common fields show.
+    assert.equal(document.querySelector('[aria-label="Place 1 name"]').value, 'Synthetic square');
+    assert.equal(button('Group').getAttribute('aria-pressed'), 'true');
+    await click(button('Save'));
+    assert.deepEqual(saved[0].proposes, { type: 'activity', entry });
+    assert.equal(saved[0].detail, 'two\nlines');
+    // Untouched, they stay the draft's: the item gets no copy of them.
+    assert.equal(saved[0].who, undefined);
+    assert.equal(saved[0].places, undefined);
+  } finally { done(); }
+});
+
+const draftItem = { id: 'q', title: 'Synthetic idea', detail: '', kind: 'proposed' };
+const place = { name: 'Synthetic square', placeId: 'synthetic-id' };
+const editor = (initial, saved) => h(ActionItemEditor, {
+  groups: [{ id: 'g', name: 'Group', color: '#000' }], minDate: DATE, maxDate: DATE, initial, onSave: async (f) => { saved.push(f); }, onCancel() {},
+});
+
+test('dropping a draft keeps the who, places and time the form showed from it', async () => {
+  const saved = [];
+  const done = mount(editor({ ...draftItem, date: DATE, proposes: { type: 'activity', entry: { text: 'Synthetic walk', time: '10:00', who: ['g'], places: [place] } } }, saved));
+  try {
+    await click(button('Just an idea'));
+    await click(button('Save'));
+    assert.equal(saved[0].proposes, undefined);
+    assert.deepEqual([saved[0].who, saved[0].places, saved[0].time], ['g', [place], '10:00']);
+  } finally { done(); }
+});
+
+test("an untouched save leaves the item's and the draft's times as each was", async () => {
+  const saved = [];
+  const entry = { text: 'Synthetic walk', time: '10:00' };
+  const done = mount(editor({ ...draftItem, date: DATE, proposes: { type: 'activity', entry } }, saved));
+  try {
+    await click(button('Save'));
+    assert.equal(saved[0].time, undefined);
+    assert.deepEqual(saved[0].proposes.entry, entry);
+  } finally { done(); }
+});
+
+test('a whole-trip proposal whose draft has an end time can still be saved', async () => {
+  const saved = [];
+  const entry = { text: 'Synthetic walk', time: '10:00', endTime: '11:00' };
+  const done = mount(editor({ ...draftItem, proposes: { type: 'activity', entry } }, saved));
+  try {
+    await click(button('Save'));
+    assert.deepEqual(saved[0].proposes.entry, entry);
+  } finally { done(); }
+});

@@ -63,7 +63,7 @@ test('controlled closed day keeps its panel findable (until-found) and opens its
   const calls = [];
   const view = mount(React.createElement(DayCard, { ...props, onExpandedChange: () => calls.push('toggle') }));
   try {
-    const trigger = view.container.querySelector('button');
+    const trigger = document.querySelector('button');
     assert.equal(trigger.getAttribute('aria-expanded'), 'false');
     const panel = document.getElementById(trigger.getAttribute('aria-controls'));
     assert.ok(panel);
@@ -1462,10 +1462,9 @@ test('the editor can draft the activity a proposed item would add, and keeps an 
   const initial = { id: 'x', title: 'Synthetic market', detail: '', kind: 'proposed', date: day.date, time: '18:00' };
   const view = mount(React.createElement(ActionItemEditor, { groups: [], minDate: day.date, maxDate: day.date, initial, onSave: async (f) => { saved.push(f); }, onCancel() {} }));
   try {
-    const button = (text) => [...view.container.querySelectorAll('button')].find((b) => b.textContent === text);
-    act(() => view.container.querySelector('.ai-options').click());
+    const button = (text) => [...document.querySelectorAll('button')].find((b) => b.textContent === text);
     act(() => button('An activity').click());
-    const select = view.container.querySelector('select');
+    const select = document.querySelector('select');
     const setValue = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value').set;
     act(() => { setValue.call(select, 'Food'); select.dispatchEvent(new window.Event('change', { bubbles: true })); });
     await act(async () => button('Save').click());
@@ -1474,9 +1473,8 @@ test('the editor can draft the activity a proposed item would add, and keeps an 
   const stay = { type: 'hotel', entry: { who: 'all', name: 'Synthetic Stay', status: 'needed' } };
   const again = mount(React.createElement(ActionItemEditor, { groups: [], minDate: day.date, maxDate: day.date, initial: { ...initial, proposes: stay }, onSave: async (f) => { saved.push(f); }, onCancel() {} }));
   try {
-    act(() => again.container.querySelector('.ai-options').click());
-    assert.match(again.container.textContent, /A stay at Synthetic Stay \(drafted by the AI\)/);
-    await act(async () => [...again.container.querySelectorAll('button')].find((b) => b.textContent === 'Save').click());
+    assert.match(document.body.textContent, /A stay at Synthetic Stay \(drafted by the AI\)/);
+    await act(async () => [...document.querySelectorAll('button')].find((b) => b.textContent === 'Save').click());
     assert.deepEqual(saved[1].proposes, stay);
   } finally { again.close(); }
 });
@@ -1510,7 +1508,7 @@ test('an activity is one static card: time, icon and title, and all its actions 
     assert.match(menuItem(items, 'Open in Google Maps').getAttribute('href'), /google\.com\/maps/);
     assert.ok(items.every((i) => i.querySelector('.tl-menu-icon svg'))); // every action has its icon
     act(() => menuItem(items, 'Edit').click()); // editing opens it, with the editor
-    assert.ok(view.container.querySelector('.tl-tile .tl-body .ai-editor'));
+    assert.ok(document.querySelector('dialog.edit-sheet .ai-editor'));
   } finally { view.close(); }
 });
 
@@ -1522,9 +1520,9 @@ test('deleting an activity asks first: "Keep it" leaves it, "Yes, delete" remove
     const tile = view.container.querySelector('.tl-tile');
     const items = openMenu(tile);
     act(() => menuItem(items, 'Edit').click());
-    const button = (label) => [...view.container.querySelectorAll('.ai-editor button')].find((b) => b.textContent === label);
+    const button = (label) => [...document.querySelectorAll('.ai-editor button')].find((b) => b.textContent === label);
     await act(async () => button('Delete').click());
-    assert.match(view.container.querySelector('.ai-editor').textContent, /Delete this activity\?/);
+    assert.match(document.querySelector('.ai-editor').textContent, /Delete this activity\?/);
     assert.deepEqual(removed, []); // asking is not deleting
     await act(async () => button('Keep it').click());
     assert.ok(button('Delete') && !button('Yes, delete'));
@@ -1544,7 +1542,7 @@ test('a delete is checked against the activity that was opened, even if the day 
   try {
     const items = openMenu(view.container.querySelector('.tl-tile'));
     act(() => menuItem(items, 'Edit').click());
-    const button = (label) => [...view.container.querySelectorAll('.ai-editor button')].find((b) => b.textContent === label);
+    const button = (label) => [...document.querySelectorAll('.ai-editor button')].find((b) => b.textContent === label);
     await act(async () => button('Delete').click());
     act(() => view.root.render(render(after)));
     await act(async () => button('Yes, delete').click());
@@ -1558,15 +1556,15 @@ async function editAcross(before, after, extra = {}) {
   const edits = [];
   const render = (d) => React.createElement(Stateful, { ...props, day: d, days: [d], expanded: true, onEditActivity: async (...a) => { edits.push(a); }, ...extra });
   const view = mount(render({ ...day, acts: before }));
-  const box = () => view.container.querySelector('[aria-label="Activity text"]');
+  const box = () => document.querySelector('[aria-label="Activity text"]');
   openActivityEditor(view);
   // This jsdom setup gets no input events through to React, so call the box's own onChange.
   const boxProps = box()[Object.keys(box()).find((k) => k.startsWith('__reactProps'))];
   act(() => boxProps.onChange({ target: { value: 'Synthetic typed words' } }));
   act(() => view.root.render(render({ ...day, acts: after })));
   const typed = box()?.value;
-  await act(async () => view.container.querySelector('.ai-editor [type=submit]').click());
-  const error = view.container.querySelector('.ai-editor .ai-error')?.textContent;
+  await act(async () => document.querySelector('.ai-editor [type=submit]').click());
+  const error = document.querySelector('.ai-editor .ai-error')?.textContent;
   view.close();
   return { edits, typed, error };
 }
@@ -1595,7 +1593,7 @@ test('Delete never takes out whatever has moved onto the opened row', async () =
   try {
     openActivityEditor(view);
     act(() => view.root.render(render([{ ...cafe, fromItem: 'synthetic-item' }]))); // the museum is gone; an approved suggestion has its row
-    const button = (label) => [...view.container.querySelectorAll('.ai-editor button')].find((b) => b.textContent === label);
+    const button = (label) => [...document.querySelectorAll('.ai-editor button')].find((b) => b.textContent === label);
     await act(async () => button('Delete').click());
     await act(async () => button('Yes, delete').click());
     assert.deepEqual(taken, []);
@@ -1616,7 +1614,7 @@ test('the activity is looked up in the live days, even while the card still show
   const view = mount(React.createElement(Stateful, { ...props, day: old, days: [live], expanded: true, onEditActivity: async (...a) => { edits.push(a); } }));
   try {
     openActivityEditor(view);
-    await act(async () => view.container.querySelector('.ai-editor [type=submit]').click());
+    await act(async () => document.querySelector('.ai-editor [type=submit]').click());
     assert.equal(edits[0][1], 1);
   } finally { view.close(); }
 });
@@ -1625,29 +1623,34 @@ test('a proposed item edits in its day tile; Delete there asks first, and a fail
   const item = { id: 'lunch', kind: 'proposed', title: 'Synthetic lunch', detail: '', date: day.date };
   const removed = [];
   let fail = false;
-  const view = mount(React.createElement(DayCard, { ...props, day, days: [day], expanded: true, dayProposed: [proposedTask('lunch')], storedItems: [item],
-    onUpdateItem: async () => {}, onRemoveItem: async (id) => { if (fail) throw new Error('Synthetic refusal'); removed.push(id); } }));
+  const { ItemEditingProvider } = await import('./ItemEditing.tsx');
+  // A vote on it, so deleting asks first.
+  const voted = proposedTask('lunch', { votes: { yes: ['Ann'], no: [], mine: null } });
+  const view = mount(React.createElement(ItemEditingProvider, { tasks: [voted], items: [item], groups: [], days: [day], tripStart: day.date, tripEnd: day.date, defaultDue: day.date,
+    onAddItem: async () => {}, onUpdateItem: async () => {}, onSetDone() {}, onSetDue() {},
+    onRemoveItem: async (id) => { if (fail) throw new Error('Synthetic refusal'); removed.push(id); } },
+    React.createElement(DayCard, { ...props, day, days: [day], expanded: true, dayProposed: [voted] })));
   try {
     const tile = view.container.querySelector('.tl-proposed');
     const items = openMenu(tile);
     assert.equal(menuItem(items, 'Edit in list'), undefined); // no jump away: it edits right here
     act(() => menuItem(items, 'Edit').click());
-    const button = (label) => [...view.container.querySelectorAll('.ai-editor button')].find((b) => b.textContent === label);
+    const button = (label) => [...document.querySelectorAll('.ai-editor button')].find((b) => b.textContent === label);
     await act(async () => button('Delete').click());
-    assert.match(view.container.querySelector('.ai-editor').textContent, /Delete this proposal\?/);
+    assert.match(document.querySelector('.ai-editor').textContent, /Delete this proposal\?/);
     assert.deepEqual(removed, []); // asking is not deleting
     await act(async () => button('Keep it').click());
     assert.deepEqual(removed, []);
     fail = true;
     await act(async () => button('Delete').click());
     await act(async () => button('Yes, delete').click());
-    assert.match(view.container.querySelector('.ai-error').textContent, /Synthetic refusal/);
-    assert.ok(view.container.querySelector('.ai-editor')); // still open
+    assert.match(document.querySelector('.ai-error').textContent, /Synthetic refusal/);
+    assert.ok(document.querySelector('.ai-editor')); // still open
     fail = false;
     await act(async () => button('Delete').click());
     await act(async () => button('Yes, delete').click());
     assert.deepEqual(removed, ['lunch']);
-    assert.equal(view.container.querySelector('.ai-editor'), null); // closed once removed
+    assert.equal(document.querySelector('.ai-editor'), null); // closed once removed
   } finally { view.close(); }
 });
 
@@ -1657,11 +1660,11 @@ test('a proposal already in the itinerary has no Delete in its editor, only wher
   const editor = (linkedOn) => React.createElement(ActionItemEditor, { groups: [], minDate: day.date, maxDate: day.date, initial: item, linkedOn, onSave: async () => {}, onCancel() {}, onDelete: async () => {} });
   const hasDelete = (c) => [...c.querySelectorAll('.ai-editor button')].some((b) => b.textContent === 'Delete');
   const free = mount(editor(undefined));
-  try { assert.ok(hasDelete(free.container)); } finally { free.close(); }
+  try { assert.ok(hasDelete(document)); } finally { free.close(); }
   const linked = mount(editor(day.date));
   try {
-    assert.ok(!hasDelete(linked.container));
-    assert.match(linked.container.querySelector('.ai-editor').textContent, /In the itinerary on .*Back to proposed/);
+    assert.ok(!hasDelete(document));
+    assert.match(document.querySelector('.ai-editor').textContent, /In the itinerary on .*Back to proposed/);
   } finally { linked.close(); }
 });
 
@@ -1673,10 +1676,10 @@ test('an activity approved from an item is taken back out (after asking), not de
   try {
     const items = openMenu(view.container.querySelector('.tl-tile'));
     act(() => menuItem(items, 'Edit').click());
-    const button = (label) => [...view.container.querySelectorAll('.ai-editor button')].find((b) => b.textContent === label);
+    const button = (label) => [...document.querySelectorAll('.ai-editor button')].find((b) => b.textContent === label);
     assert.equal(button('Delete'), undefined);
     await act(async () => button('Take out of itinerary').click());
-    assert.match(view.container.querySelector('.ai-editor').textContent, /Take this out of the itinerary\?/);
+    assert.match(document.querySelector('.ai-editor').textContent, /Take this out of the itinerary\?/);
     assert.deepEqual(taken, []); // asking is not doing
     await act(async () => button('Yes, take it out').click());
     assert.deepEqual(taken, ['cafe']);
@@ -2014,9 +2017,9 @@ test('editing an activity: the editor opens with the title and description apart
   try {
     const edit = menuItem(openMenu(view.container.querySelector('.tl-tile')), 'Edit');
     act(() => edit.click());
-    assert.equal(view.container.querySelector('.ai-editor textarea[aria-label="Activity text"]').value, 'Synthetic lunch');
-    assert.equal(view.container.querySelector('.ai-editor textarea[aria-label="Activity description"]').value, 'Synthetic noodles');
-    await act(async () => { view.container.querySelector('.ai-editor button[type=submit]').click(); });
+    assert.equal(document.querySelector('.ai-editor textarea[aria-label="Activity text"]').value, 'Synthetic lunch');
+    assert.equal(document.querySelector('.ai-editor textarea[aria-label="Activity description"]').value, 'Synthetic noodles');
+    await act(async () => { document.querySelector('.ai-editor button[type=submit]').click(); });
     const saved = edits.pop();
     assert.equal(saved[3], 'Synthetic lunch');
     assert.equal(JSON.stringify(saved[5]), '{}'); // description untouched: not sent
@@ -2036,8 +2039,8 @@ test('editing an activity that ends after midnight: marked next day, and it save
   try {
     const edit = menuItem(openMenu(view.container.querySelector('.tl-tile')), 'Edit');
     act(() => edit.click());
-    assert.equal(view.container.querySelector('.ai-editor .ai-nextday').textContent, 'next day');
-    await act(async () => { view.container.querySelector('.ai-editor button[type=submit]').click(); });
+    assert.equal(document.querySelector('.ai-editor .ai-nextday').textContent, 'next day');
+    await act(async () => { document.querySelector('.ai-editor button[type=submit]').click(); });
     assert.equal(JSON.stringify(edits.pop()[5]), '{}'); // saved without complaint, timing untouched
   } finally { view.close(); }
 });
@@ -2053,13 +2056,13 @@ test('editing an activity: its time is in the editor; "No time" clears it, a tex
     act(() => edit.click());
     return view;
   };
-  const save = (view) => act(async () => { view.container.querySelector('.ai-editor button[type=submit]').click(); });
+  const save = (_view) => act(async () => { document.querySelector('.ai-editor button[type=submit]').click(); });
 
   let view = open();
   try {
-    assert.equal(view.container.querySelector('.ai-editor input[aria-label="Start time"]').value, '12:00'); // opens with the activity's time
-    act(() => view.container.querySelector('.ai-time-clear').click());
-    assert.equal(view.container.querySelector('.ai-editor input[aria-label="Start time"]').value, '');
+    assert.equal(document.querySelector('.ai-editor input[aria-label="Start time"]').value, '12:00'); // opens with the activity's time
+    act(() => document.querySelector('.ai-time-clear').click());
+    assert.equal(document.querySelector('.ai-editor input[aria-label="Start time"]').value, '');
     await save(view);
     assert.ok(edits.pop()[5].time === null); // cleared
   } finally { view.close(); }
@@ -2075,8 +2078,8 @@ test('editing an activity: its time is in the editor; "No time" clears it, a tex
   // All day: the times go, and only that is sent.
   view = open();
   try {
-    act(() => view.container.querySelector('.ai-allday input').click());
-    assert.ok(!view.container.querySelector('.ai-editor input[type=time]')); // no start or end while all day
+    act(() => document.querySelector('.ai-allday input').click());
+    assert.ok(!document.querySelector('.ai-editor input[type=time]')); // no start or end while all day
     await save(view);
     assert.equal(JSON.stringify(edits.pop()[5]), '{"allDay":true}');
   } finally { view.close(); }
@@ -2431,4 +2434,20 @@ test('an activity\'s calendar event carries its place, description, map and link
   const q = new URL(actUrl(act, { date: '2040-01-02', city: 'Synthetic City', country: 'JP', acts: [act] }, 2, 0, 'https://example.test/#/a')).searchParams;
   assert.equal(q.get('location'), 'Synthetic Cafe, 1 Synthetic Street');
   assert.match(q.get('details'), /^First line\nSecond line\nAlso: Synthetic Park\nMap: https:\/\/www\.google\.com\/maps\/search\/.*\n\nOpen in Pham Lab: https:\/\/example\.test\/#\/a\nPham Lab · Day 2$/);
+});
+
+test('choosing Edit on another activity edits that one, with its own words', async () => {
+  const synthetic = { ...day, acts: [{ time: '09:00', text: 'Synthetic museum' }, { time: '12:00', text: 'Synthetic cafe' }] };
+  const edits = [];
+  const view = mount(React.createElement(Stateful, { ...props, day: synthetic, days: [synthetic], expanded: true, onEditActivity: async (...a) => { edits.push(a); } }));
+  try {
+    const tile = (title) => [...view.container.querySelectorAll('.tl-tile')].find((t) => t.querySelector('.tl-title')?.textContent === title);
+    const edit = (title) => { const items = openMenu(tile(title)); act(() => menuItem(items, 'Edit').click()); };
+    edit('Synthetic museum');
+    edit('Synthetic cafe');
+    assert.equal(document.querySelectorAll('.edit-sheet').length, 1);
+    assert.equal(document.querySelector('[aria-label="Activity text"]').value, 'Synthetic cafe');
+    await act(async () => document.querySelector('.ai-editor [type=submit]').click());
+    assert.deepEqual(edits.map((e) => e.slice(1, 4)), [[1, 'Synthetic cafe', 'Synthetic cafe']]);
+  } finally { view.close(); }
 });

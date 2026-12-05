@@ -1,25 +1,16 @@
-import { useState } from "react";
 import type { ActionItem, Group, Task } from "../../lib/types";
 import { gapLabel } from "../../lib/tripLogic";
 import { scopeLabel, scopeStart } from "../../lib/tasks";
-import type { ActionItemFields } from "../../hooks/useActionItemEdits";
-import { useUndoableDelete } from "../../hooks/useUndoableDelete";
-import { ActionItemEditor } from "./ActionItemEditor";
-import { PencilIcon, PlaceLinks, TrashIcon } from "./taskParts";
-import { UndoBar } from "./UndoBar";
+import { useItemEditing } from "./itemEditingContext";
+import { PencilIcon, PlaceLinks } from "./taskParts";
+import { TileMenu } from "./TileMenu";
 
 interface Props {
   // Every task for the trip; only the high-priority stored items are listed here.
   tasks: Task[];
   items: ActionItem[];
   groups: Group[];
-  tripStart: string;
-  tripEnd: string;
   onSetDone: (keys: string[], done: boolean) => void;
-  onSetDue: (key: string, dueDate: string | undefined) => void;
-  onAddItem: (fields: ActionItemFields & { id?: string }) => Promise<unknown>;
-  onUpdateItem: (id: string, fields: ActionItemFields) => Promise<unknown>;
-  onRemoveItem: (id: string) => Promise<unknown>;
 }
 
 // A long item is stored as a shortened title plus the whole text as detail
@@ -34,28 +25,12 @@ function textOf(task: Task) {
 // ones counted. Ticking a to-do finishes it (it stays listed, struck through, so
 // it can be reopened). A proposed item has no tick; it is settled in its own
 // section, so here it only links there.
-export function AlertsPanel({
-  tasks,
-  items,
-  groups,
-  tripStart,
-  tripEnd,
-  onSetDone,
-  onSetDue,
-  onAddItem,
-  onUpdateItem,
-  onRemoveItem,
-}: Props) {
-  const [editing, setEditing] = useState<string | null>(null);
-  const undoable = useUndoableDelete({ onAddItem, onRemoveItem, onSetDone, onSetDue });
+export function AlertsPanel({ tasks, items, groups, onSetDone }: Props) {
+  const editor = useItemEditing();
   const urgent = tasks.filter((t) => t.editable && t.priority === "high" && !(t.kind === "proposed" && t.outcome));
-  // Deleting the last one must not take the panel, and its Undo, with it.
-  if (urgent.length === 0 && !undoable.deletedTitle) return null;
+  if (urgent.length === 0) return null;
 
   const open = urgent.filter((t) => !t.done).length;
-  const undoBar = undoable.deletedTitle && <UndoBar title={undoable.deletedTitle} onUndo={() => void undoable.undo()} />;
-
-  if (urgent.length === 0) return <div className="alerts">{undoBar}</div>;
 
   return (
     <div className="alerts">
@@ -63,28 +38,10 @@ export function AlertsPanel({
         <h3>
           High priority <span className="n">{open}</span>
         </h3>
-        {undoBar}
         <ul style={{ listStyle: "none", paddingLeft: 0 }}>
           {urgent.map((t) => {
             const id = t.key.slice("item:".length);
             const item = items.find((i) => i.id === id);
-            if (editing === id && item) {
-              return (
-                <li key={t.key}>
-                  <ActionItemEditor
-                    groups={groups}
-                    minDate={tripStart}
-                    maxDate={tripEnd}
-                    initial={item}
-                    onCancel={() => setEditing(null)}
-                    onSave={async (fields) => {
-                      await onUpdateItem(id, fields);
-                      setEditing(null);
-                    }}
-                  />
-                </li>
-              );
-            }
             const badge = t.who !== undefined ? gapLabel(t.who, groups, scopeStart(t.scope) ?? "") : null;
             return (
               <li key={t.key} style={{ display: "flex", gap: 8, alignItems: "baseline" }}>
@@ -119,14 +76,18 @@ export function AlertsPanel({
                     </>
                   )}
                 </span>
-                {item && (
+                {item && editor && (
                   <span style={{ marginLeft: "auto", display: "flex", gap: 4 }}>
-                    <button type="button" className="icon-btn" aria-label={`Edit ${t.title}`} onClick={() => setEditing(id)}>
+                    <button type="button" className="icon-btn" aria-label={`Edit ${t.title}`} onClick={() => editor.edit(id)}>
                       <PencilIcon />
                     </button>
-                    <button type="button" className="icon-btn" aria-label={`Delete ${t.title}`} onClick={() => undoable.remove(t, item)}>
-                      <TrashIcon />
-                    </button>
+                    <TileMenu
+                      label={t.title}
+                      items={[
+                        { label: "Edit", icon: "edit", onSelect: () => editor.edit(id) },
+                        { label: "Delete", onSelect: () => editor.remove(id) },
+                      ]}
+                    />
                   </span>
                 )}
               </li>

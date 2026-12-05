@@ -23,7 +23,9 @@ export function useActionItemEdits(slug: string) {
   return {
     // Pass `id` only to restore a deleted item under its original id.
     addItem: (fields: ActionItemFields & { id?: string }) => addMut({ slug, code, ...fields }),
-    updateItem: (id: string, fields: ActionItemFields) => updateMut({ slug, code, id, ...fields }),
+    // `expected` is the item as the editor showed it; the server refuses a save over a newer change.
+    updateItem: (id: string, fields: ActionItemFields, expected?: ActionItem) =>
+      updateMut({ slug, code, id, ...fields, ...(expected ? { expected } : {}) }),
     removeItem: (id: string) => removeMut({ slug, code, id }),
     // "Add to itinerary": writes what the item proposes (or an activity from its title) into the days.
     promoteItem: (id: string, date: string) => promoteMut({ slug, code, id, date }),
