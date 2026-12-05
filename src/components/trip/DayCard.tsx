@@ -326,7 +326,7 @@ export function DayCard({
     lodging: gapsOnly && gaps?.lodging?.done ? undefined : gaps?.lodging,
   });
   // Proposals that clash with the plan, and what each clashing tile says it clashes with.
-  const conflicts = timelineConflicts(entries, d.date);
+  const conflicts = timelineConflicts(entries, d.date, groups);
   const clashName = (e: TimelineEntry) =>
     e.kind === "activity" ? `${e.time} ${plain(actParts(e.row.item).text)}`
     : e.kind === "transport" ? `${e.time} ${e.change.item.route}`
