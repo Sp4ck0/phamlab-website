@@ -2,14 +2,12 @@ import { OFFLINE_MESSAGE } from "../../lib/offline";
 import { serverMessage } from "../../lib/serverError";
 import type { Who } from "../../lib/types";
 
-// What a failed save or delete says. A ConvexError carries what the backend meant to say
-// (production hides plain Errors); otherwise Convex wraps server errors and the useful part
-// is the last line. An empty ConvexError is an edit refused while offline (lib/offline.ts):
-// its toast would be behind the sheet, so say it here too.
+// What a failed save or delete says: the ConvexError text meant for a person (from the
+// backend, or an editor's own check), otherwise a plain line. Never a raw error's text.
+// An empty ConvexError is an edit refused while offline (lib/offline.ts): its toast would
+// be behind the sheet, so say it here too.
 export function errorText(e: unknown, what: "save" | "delete") {
-  const last = e instanceof Error ? (e.message.split("\n").pop() ?? "") : "";
-  const fallback = last.replace(/^(Uncaught )?Error:\s*/, "") || `Couldn't ${what} — try again.`;
-  return serverMessage(e, fallback) || OFFLINE_MESSAGE;
+  return serverMessage(e, `Couldn't ${what} — try again.`) || OFFLINE_MESSAGE;
 }
 
 // "Everyone" is stored as no `who` at all, so only real group ids are chips.

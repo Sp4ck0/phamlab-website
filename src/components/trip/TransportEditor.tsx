@@ -1,3 +1,4 @@
+import { ConvexError } from "convex/values";
 import { useState } from "react";
 import type { Flight, Group, Segment, Status, TransportMode, Who } from "../../lib/types";
 import type { TransportSave } from "../../hooks/useEntryEdits";
@@ -42,7 +43,7 @@ function toSegment(hop: Hop): Segment {
   const out: Record<string, unknown> = { ...hop.stored };
   const put = (key: keyof Segment, value: string) => (value ? (out[key] = value) : delete out[key]);
   const moment = (day: string, time: string, what: string) => {
-    if (time && !day) throw new Error(`Pick the day it ${what} too, or clear the time.`);
+    if (time && !day) throw new ConvexError(`Pick the day it ${what} too, or clear the time.`);
     return day && time ? `${day}T${time}` : day;
   };
   put("from", hop.from.trim());

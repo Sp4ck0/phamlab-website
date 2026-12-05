@@ -1,3 +1,4 @@
+import { ConvexError } from "convex/values";
 import { useState } from "react";
 import type { ActionItem, Choice, Group, Place, Priority } from "../../lib/types";
 import type { ActionItemFields } from "../../hooks/useActionItemEdits";
@@ -134,8 +135,8 @@ export function ActionItemEditor({ defaultKind, groups, minDate, maxDate, initia
 
   async function save() {
     const timesShown = addsActivity && !allDay && scope !== "trip";
-    if (timesShown && endTime && !time) throw new Error("Set a start time before an end time.");
-    if (timesShown && endTime && endTime === time) throw new Error("End time can't be the same as the start time.");
+    if (timesShown && endTime && !time) throw new ConvexError("Set a start time before an end time.");
+    if (timesShown && endTime && endTime === time) throw new ConvexError("End time can't be the same as the start time.");
     await onSave(
       {
         title: title.trim(),

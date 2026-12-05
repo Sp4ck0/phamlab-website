@@ -1,4 +1,5 @@
 // Synthetic-only checks for the shared editor sheet and adding / editing / deleting items.
+import { ConvexError } from 'convex/values';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createRequire } from 'node:module';
@@ -89,7 +90,7 @@ test('saving sends the item as it was opened, for the server to check against', 
 
 test('deleting an item nobody voted or commented on offers Undo; a refused delete says why, with no Undo', async () => {
   let refuse = true;
-  const done = mount(provider({ item: todo, onRemoveItem: async () => { if (refuse) throw new Error('Synthetic refusal'); } }));
+  const done = mount(provider({ item: todo, onRemoveItem: async () => { if (refuse) throw new ConvexError('Synthetic refusal'); } }));
   try {
     await click(button('menu-delete'));
     assert.match(document.querySelector('.edit-toast').textContent, /Synthetic refusal/);

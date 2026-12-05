@@ -1,3 +1,4 @@
+import { ConvexError } from "convex/values";
 import { useState } from "react";
 import type { Group, HotelPrice, Status, Who } from "../../lib/types";
 import type { HotelChanges, StaySave } from "../../hooks/useEntryEdits";
@@ -69,17 +70,17 @@ export function HotelEditor({ groups, minDate, maxDate, stay, date, status, onSa
     if (!opened || form.status !== start.status) out.status = form.status;
     if (form.amount !== start.amount || form.currency !== start.currency || form.per !== start.per) {
       if (!form.amount.trim()) {
-        if (!start.amount) throw new Error("Add the price amount too, or clear the currency.");
+        if (!start.amount) throw new ConvexError("Add the price amount too, or clear the currency.");
         out.price = null;
       }
       else {
         const amount = Number(form.amount);
-        if (!Number.isFinite(amount)) throw new Error("The price needs to be a number.");
+        if (!Number.isFinite(amount)) throw new ConvexError("The price needs to be a number.");
         out.price = { amount, currency: form.currency.trim().toUpperCase(), ...(form.per ? { per: form.per as HotelPrice["per"] } : {}) };
       }
     }
     if (form.cancelDay !== start.cancelDay || form.cancelTime !== start.cancelTime) {
-      if (form.cancelTime && !form.cancelDay) throw new Error("Pick the free cancellation day too, or clear the time.");
+      if (form.cancelTime && !form.cancelDay) throw new ConvexError("Pick the free cancellation day too, or clear the time.");
       out.freeCancelUntil = form.cancelDay ? (form.cancelTime ? `${form.cancelDay}T${form.cancelTime}` : form.cancelDay) : null;
     }
     return out as HotelChanges;
