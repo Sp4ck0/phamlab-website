@@ -108,7 +108,7 @@ export function useKanbanBoard(boardId: Id<"kanban_boards"> | undefined, { allDo
   // Resolves once the save has finished, whether or not it worked.
   function setLanes(update: (lanes: Board["lanes"]) => Board["lanes"]) {
     if (!code || !boardId || !board) return Promise.resolve();
-    return report(setLanesMut({ code, boardId, lanes: update(board.lanes) as Board["lanes"] }));
+    return report(setLanesMut({ code, boardId, lanes: update(board.lanes) as Record<LaneId, Id<"kanban_cards">[]> }));
   }
 
   function updateCard(id: string, patch: Partial<Card>) {

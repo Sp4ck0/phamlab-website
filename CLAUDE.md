@@ -6,6 +6,18 @@ Convex backend at `../phamlab` via a symlinked `src/_generated` (see
 in this repo — pages/components should stay data-driven, not hardcode any
 trip's real content.
 
+## Type checking against the backend
+
+`npx tsc -b` (also part of `npm run build` and CI) checks every `api.*` call
+against the backend's real args and return types. For that, `tsconfig.app.json`
+points `@convex/*` at `../phamlab/convex/_generated` itself, not at the
+`src/_generated` symlink (through the link TypeScript silently types everything
+`any`; `src/lib/apiTypes.check.ts` fails if that returns). So the backend must
+be at `../phamlab` with its `node_modules` installed. In a worktree elsewhere,
+put a `phamlab` folder (or a symlink to a checkout) next to it. The backend
+compiled is whatever is at that path, so for a change that spans both repos,
+point it at the backend's branch.
+
 ## Gated features
 
 Every access-gated page (Trips, Boards, `/manage`, Dating Simulator) follows
