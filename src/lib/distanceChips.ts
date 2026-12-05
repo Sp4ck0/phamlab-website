@@ -8,8 +8,9 @@ import type { TimelineEntry } from "./timeline";
 import { actParts } from "./tripLogic";
 import type { Place } from "./types";
 
-/** A tile that is somewhere (`place`), or one that travels (`leg`), which no distance is measured across. */
-export type Stop = { key: string; place: Place; leg?: never } | { key: string; leg: true; place?: never };
+/** A tile that is somewhere (`place`), or one that travels (`leg`), which no distance is measured across.
+ *  A `proposal` is measured like any place, but isn't in the plan, so nothing is measured from it. */
+export type Stop = { key: string; place: Place; proposal?: true; leg?: never } | { key: string; leg: true; place?: never; proposal?: never };
 
 export interface DistanceChip {
   fromYou: boolean;
@@ -32,10 +33,10 @@ export function stopsOf(entries: TimelineEntry[]): Stop[] {
     else if (e.kind === "item") {
       const { task, todo } = e.item;
       const proposes = task?.proposes ?? todo?.proposes;
-      if (proposes?.type === "transport") return [{ key: e.key, leg: true }];
       place = findable(task?.places ?? todo?.places) ?? (proposes?.type === "hotel" ? hotelPlace(proposes.entry) : undefined);
     }
-    return place ? [{ key: e.key, place }] : [];
+    if (!place) return [];
+    return [e.kind === "item" ? { key: e.key, place, proposal: true } : { key: e.key, place }];
   });
 }
 
@@ -67,7 +68,7 @@ export function distanceChips(
     const mine = !!here && fromYou.includes(stop.key);
     const from = mine ? here : previous;
     if (from) chips.set(stop.key, { fromYou: mine, meters: distanceMeters(from, at) });
-    previous = at;
+    if (!stop.proposal) previous = at;
   }
   return chips;
 }

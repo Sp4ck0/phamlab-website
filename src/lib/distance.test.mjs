@@ -33,6 +33,11 @@ test('nothing is measured across a transport leg', () => {
   assert.deepEqual(metres(chips), { c: ['previous', 22] });
 });
 
+test('a proposal is measured from the plan, and nothing is measured from it', () => {
+  const chips = distanceChips([stop('a', 1), { ...stop('p', 3), proposal: true }, { ...stop('q', 2), proposal: true }, stop('b', 2)], locate, null, []);
+  assert.deepEqual(metres(chips), { p: ['previous', 33], q: ['previous', 11], b: ['previous', 11] });
+});
+
 test('the current and next tiles are measured from you once your position is known', () => {
   const stops = [stop('a', 1), stop('b', 2), stop('c', 3)];
   assert.deepEqual(metres(distanceChips(stops, locate, spots.p1, ['a', 'b'])), { a: ['you', 0], b: ['you', 11], c: ['previous', 22] });
@@ -48,7 +53,7 @@ test('current and next follow the now marker', () => {
   assert.deepEqual(currentAndNext(null, spans), []);
 });
 
-test('stops come from hotels, activities and proposed items; transport is a leg and removed rows are left out', () => {
+test('stops come from hotels, activities and proposed items; planned transport is a leg and removed rows are left out', () => {
   const entries = [
     { kind: 'hotel', key: 'h', change: { state: 'same', item: { name: 'Synthetic Inn', placeId: 'p1' } } },
     { kind: 'transport', key: 't', change: { state: 'same', item: {} } },
@@ -56,7 +61,9 @@ test('stops come from hotels, activities and proposed items; transport is a leg 
     { kind: 'activity', key: 'act:1', row: { state: 'same', item: 'plain, no place' } },
     { kind: 'activity', key: 'gone:act:2', row: { state: 'gone', item: { text: 'y', places: [place(3)] } } },
     { kind: 'item', key: 'item:1', item: { id: '1', task: { places: [place(3)] } } },
+    { kind: 'item', key: 'item:2', item: { id: '2', task: { proposes: { type: 'transport' } } } },
     { kind: 'plan', key: 'plan' },
   ];
   assert.deepEqual(stopsOf(entries).map((s) => [s.key, s.leg ? 'leg' : s.place.placeId]), [['h', 'p1'], ['t', 'leg'], ['act:0', 'p2'], ['item:1', 'p3']]);
+  assert.deepEqual(stopsOf(entries).filter((s) => s.proposal).map((s) => s.key), ['item:1']);
 });
