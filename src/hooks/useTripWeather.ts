@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { useQuery } from "convex/react";
+import { useQuery } from "convex-helpers/react/cache";
 import { api } from "@convex/api";
 import { useAccessCode } from "./useAccessCode";
 import type { DayWeather } from "../lib/weather";

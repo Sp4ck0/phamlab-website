@@ -24,6 +24,8 @@ export interface TimelineTileProps {
   domId?: string;
   /** The time, in a pill set into the card's top border: "09:30", ALL_DAY, or nothing when the tile has no time. */
   time?: string;
+  /** "Clashes with …": marks the time pill (and the card) with a warning; the text is its tooltip. */
+  conflict?: string;
   /** Who is joining, in the top border after the time (or the icon, when there is no time). */
   participants?: ReactNode;
   /** The tile's type icon, before its title. */
@@ -77,7 +79,7 @@ export const OWN_CLICK = "button, a, input, label, select, textarea, summary, [r
 // The body always stays in the page, so find-in-page reaches a closed card and opens it
 // (hidden="until-found"). A static card whose title is cut off opens too, to show all of it.
 export function TimelineTile({
-  domId, mapKey, time, participants, icon, iconLabel, title, kind, expandable = true, meta, headerEnd, menu, label, warn, open, onToggle, onReveal,
+  domId, mapKey, time, conflict, participants, icon, iconLabel, title, kind, expandable = true, meta, headerEnd, menu, label, warn, open, onToggle, onReveal,
   change = "same", className, nextUpLine, now, progress, photoPlaces, placePhoto, children,
 }: TimelineTileProps) {
   const bodyId = useId();
@@ -131,7 +133,7 @@ export function TimelineTile({
   const name = label ?? (typeof title === "string" ? title : "this");
   return (
     <li
-      className={`tl-entry${now ? " tl-entry--now" : ""}${nextUpLine ? " next-up" : ""}${showWarn ? " tl-entry--warn" : ""}${time || icon ? " tl-entry--pinned" : ""}`}
+      className={`tl-entry${now ? " tl-entry--now" : ""}${nextUpLine ? " next-up" : ""}${showWarn ? " tl-entry--warn" : ""}${conflict ? " tl-entry--conflict" : ""}${time || icon ? " tl-entry--pinned" : ""}`}
       id={domId}
       data-map-key={mapKey}
       {...(gone ? { inert: true, "aria-hidden": true } : {})}
@@ -149,7 +151,12 @@ export function TimelineTile({
                 {showWarn && <span className="tl-warn" role="img" aria-label="Needs attention" title="Needs attention" />}
               </span>
             )}
-            {time && <span className="tl-time" data-all-day={time === ALL_DAY ? "true" : undefined}>{time}</span>}
+            {time && (
+              <span className="tl-time" data-all-day={time === ALL_DAY ? "true" : undefined} title={conflict}>
+                {conflict && <span className="tl-clash" role="img" aria-label={conflict}>{"⚠\uFE0E "}</span>}
+                {time}
+              </span>
+            )}
             {participants}
           </span>
         )}
