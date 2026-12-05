@@ -19,8 +19,10 @@ import { MoveTray, MOVE_PREFIX } from "../kanban/components/MoveTray";
 import { CardDrawer } from "../kanban/components/CardDrawer";
 import { NewCardPane } from "../kanban/components/NewCardPane";
 import { NotifyMenu } from "../kanban/components/NotifyMenu";
+import { CategoryFilter } from "../kanban/components/CategoryFilter";
+import { useHiddenCategories } from "../kanban/useHiddenCategories";
 import { BOARD_COPY } from "../kanban/types";
-import { boardLanes, laneOf, swipeDirection, useDue, viewerSeat } from "../kanban/lib";
+import { applyShownMove, boardLanes, filterLanes, laneOf, swipeDirection, useDue, viewerSeat } from "../kanban/lib";
 import type { Board, LaneId, NewCardDraft } from "../kanban/types";
 import "../kanban/kanban.css";
 
@@ -78,6 +80,7 @@ export function KanbanPage() {
     actionError,
     clearActionError,
   } = useKanbanBoard(boardId as Id<"kanban_boards"> | undefined, { allDone });
+  const [hiddenCategories, setHiddenCategories] = useHiddenCategories(boardId);
   useRememberTab(authorized && board ? `/kanban/${boardId}` : null);
   // Phones show one lane at a time, picked from a row of tabs (same breakpoint
   // as styles/narrow.css).
@@ -196,6 +199,17 @@ export function KanbanPage() {
   const lanes = dragLanes ?? board.lanes;
   const displayBoard = dragLanes ? { ...board, lanes } : board;
   const unread = board.unreadOrder;
+  // The category filter changes only what the lanes draw. Everything that reads or saves the
+  // arrangement (the drawer, moves, drops) keeps using the full lanes.
+  const categorized = BOARD_COPY[board.type].categories.length > 0;
+  const filtered =
+    categorized && hiddenCategories.size > 0 ? filterLanes(lanes, board.cards, hiddenCategories, allDone) : null;
+  const shownLanes = filtered?.lanes ?? lanes;
+  const shownBoard = filtered ? { ...board, lanes: filtered.lanes } : displayBoard;
+  const dragged = (event: Parameters<typeof move>[1]) => {
+    const next = move(shownLanes, event);
+    return filtered ? applyShownMove(lanes, shownLanes, next, String(event.operation.source?.id ?? "")) : next;
+  };
   const laneList = boardLanes(board);
   const activeLane = laneList.some((l) => l.id === pickedLane) ? (pickedLane as LaneId) : laneList[0].id;
   // Switch the visible lane (phones), remembering the direction for the slide-in.
@@ -238,6 +252,9 @@ export function KanbanPage() {
     setSubmitError("");
     try {
       await addCard(lane, { ...rest, title: draft.title.trim(), note: draft.note.trim() }, images);
+      // A card just added must not vanish behind the filter.
+      const added = draft.category ?? "none";
+      if (hiddenCategories.has(added)) setHiddenCategories([...hiddenCategories].filter((x) => x !== added));
       setDraft(null);
       setPaneOpen(false);
     } catch (e) {
@@ -294,7 +311,7 @@ export function KanbanPage() {
           onDragOver={(event) => {
             // Over the move tray there is nothing to reorder; the drop decides.
             if (String(event.operation.target?.id ?? "").startsWith(MOVE_PREFIX)) return;
-            setDragLanes(move(lanes, event));
+            setDragLanes(dragged(event));
           }}
           onDragEnd={(event) => {
             if (event.canceled) {
@@ -313,7 +330,7 @@ export function KanbanPage() {
               }
               return;
             }
-            const next = move(lanes, event);
+            const next = dragged(event);
             // A drag that ends up outside any droppable (or hits some other
             // edge case in dnd-kit's collision detection) can hand back a
             // lanes object that's silently missing or duplicating a card.
@@ -349,6 +366,7 @@ export function KanbanPage() {
 
               <div className="top__tools">
                 <NotifyMenu boardId={boardId as Id<"kanban_boards">} />
+                {categorized && <CategoryFilter hidden={hiddenCategories} onChange={setHiddenCategories} />}
                 {unread.length > 0 && (
                   <button
                     className="nudge nudge--replies"
@@ -383,7 +401,7 @@ export function KanbanPage() {
               </p>
             )}
 
-            {narrow && <LaneTabs board={displayBoard} active={activeLane} onPick={goLane} />}
+            {narrow && <LaneTabs board={shownBoard} active={activeLane} onPick={goLane} older={filtered?.older} />}
 
             <main
               className="board"
@@ -398,7 +416,8 @@ export function KanbanPage() {
                   <Lane
                     key={l.id}
                     lane={l.id}
-                    board={displayBoard}
+                    board={shownBoard}
+                    older={filtered?.older}
                     onOpen={setOpenId}
                     onStartAdd={startAdd}
                     hasDraft={draft?.lane === l.id}
@@ -409,7 +428,7 @@ export function KanbanPage() {
                 ))}
             </main>
 
-            {narrow && <MoveTray board={displayBoard} onOverChange={setOverMove} />}
+            {narrow && <MoveTray board={shownBoard} onOverChange={setOverMove} />}
 
             {narrow && !openId && !paneOpen && (
               <button

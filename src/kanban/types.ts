@@ -19,6 +19,12 @@ export type Kind = 'appreciation' | 'feedback' | 'feature' | 'bug';
  */
 export type Weight = 'minor' | 'medium' | 'major';
 
+/** What part of the site a card is about (features boards only). The ids match the backend's kanbanCategory. */
+export type Category = 'trips' | 'board' | 'dating' | 'ai' | 'settings' | 'dev';
+
+/** What the board filter works in: a category, or 'none' for cards without one. */
+export type CategoryKey = Category | 'none';
+
 export type LaneId = 'raised' | 'talking' | 'doing' | 'followup' | 'settled';
 
 export interface ActionItem {
@@ -36,6 +42,8 @@ export interface Card {
   note: string;
   kind: Kind;
   weight: Weight;
+  /** At most one; absent (or null, in an edit that clears it) means uncategorised. */
+  category?: Category | null;
   /** Who raised it. */
   from: PersonId;
   /** Features boards only: name of whoever raised it (set by the server). */
@@ -131,6 +139,15 @@ export const WEIGHTS: { id: Weight; label: string; bars: number }[] = [
 
 export const PEOPLE: PersonId[] = ['a', 'b'];
 
+export const CATEGORIES: { id: Category; label: string }[] = [
+  { id: 'trips', label: 'Trips' },
+  { id: 'board', label: 'Board' },
+  { id: 'dating', label: 'Dating Sim' },
+  { id: 'ai', label: 'AI & Connector' },
+  { id: 'settings', label: 'Settings & Access' },
+  { id: 'dev', label: 'Dev' },
+];
+
 /** Everything that reads differently depending on what kind of board this is. */
 export const BOARD_COPY: Record<
   BoardType,
@@ -138,6 +155,8 @@ export const BOARD_COPY: Record<
     lanes: typeof LANES;
     kinds: typeof KINDS;
     weights: typeof WEIGHTS;
+    /** Empty on a board without categories, which hides the pickers and the filter. */
+    categories: typeof CATEGORIES;
     defaultKind: Kind;
     weightLabel: (raisedBy: string) => string;
     notePlaceholder: string;
@@ -148,6 +167,7 @@ export const BOARD_COPY: Record<
     lanes: LANES,
     kinds: KINDS,
     weights: WEIGHTS,
+    categories: [],
     defaultKind: 'feedback',
     weightLabel: (raisedBy) => `How much it weighs on ${raisedBy}`,
     notePlaceholder: 'What happened, and how it landed…',
@@ -171,6 +191,7 @@ export const BOARD_COPY: Record<
       { id: 'medium', label: 'Medium', bars: 2 },
       { id: 'major', label: 'High', bars: 3 },
     ],
+    categories: CATEGORIES,
     defaultKind: 'feature',
     weightLabel: (raisedBy) => `How much it matters to ${raisedBy}`,
     notePlaceholder: 'What you’d like, and why it would help…',
@@ -184,6 +205,7 @@ export interface QuickAddDraft {
   note: string;
   kind: Kind;
   weight: Weight;
+  category?: Category;
 }
 
 /** A card being written in the new-card pane, including its target column. */

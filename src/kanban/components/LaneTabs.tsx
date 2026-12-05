@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { Board, LaneId } from '../types';
 import { boardLanes } from '../lib';
 
-function Tab({ id, name, count, on, onPick }: { id: LaneId; name: string; count: number; on: boolean; onPick: (l: LaneId) => void }) {
+function Tab({ id, name, count, on, onPick }: { id: LaneId; name: string; count: number | string; on: boolean; onPick: (l: LaneId) => void }) {
   return (
     <button role="tab" className="lanetab" aria-selected={on} onClick={() => onPick(id)}>
       {name}
@@ -12,7 +12,18 @@ function Tab({ id, name, count, on, onPick }: { id: LaneId; name: string; count:
 }
 
 /** Phone layout: one tab per lane; tap to switch lanes. (Dragging a card uses MoveTray.) */
-export function LaneTabs({ board, active, onPick }: { board: Board; active: LaneId; onPick: (l: LaneId) => void }) {
+export function LaneTabs({
+  board,
+  active,
+  onPick,
+  older,
+}: {
+  board: Board;
+  active: LaneId;
+  onPick: (l: LaneId) => void;
+  /** Done cards a category filter hasn't looked at (see Lane). */
+  older?: number;
+}) {
   const strip = useRef<HTMLDivElement>(null);
   // A swipe can change the lane without a tab tap: keep the active tab in view in the strip.
   useEffect(() => {
@@ -24,7 +35,7 @@ export function LaneTabs({ board, active, onPick }: { board: Board; active: Lane
   return (
     <div className="lanetabs" role="tablist" aria-label="Lanes" ref={strip}>
       {boardLanes(board).map((l) => (
-        <Tab key={l.id} id={l.id} name={l.name} count={board.lanes[l.id].length} on={l.id === active} onPick={onPick} />
+        <Tab key={l.id} id={l.id} name={l.name} count={l.id === 'settled' && older ? `${board.lanes[l.id].length}+` : board.lanes[l.id].length} on={l.id === active} onPick={onPick} />
       ))}
     </div>
   );
