@@ -16,9 +16,13 @@
     "noEmit": true,
     "jsx": "react-jsx",
 
-    /* @convex alias -> symlinked backend generated API */
+    /* @convex alias -> the sibling backend's generated API. It must be the
+     * backend's own folder, not the src/_generated symlink: TypeScript resolves
+     * api.d.ts's "../trips.js" next to the path it was given, finds nothing next
+     * to the link, and (skipLibCheck) silently types every api.* call `any`.
+     * src/lib/apiTypes.check.ts fails if that happens again. */
     "paths": {
-      "@convex/*": ["./src/_generated/*"]
+      "@convex/*": ["../phamlab/convex/_generated/*"]
     },
 
     /* Linting */
