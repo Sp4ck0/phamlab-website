@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useConvexAuth, useQuery } from "convex/react";
 import { useAuthActions } from "@convex-dev/auth/react";
@@ -10,7 +10,7 @@ import { NotificationChannels } from "../components/NotificationChannels";
 import { useAccessCode } from "../hooks/useAccessCode";
 import { useSettings } from "../hooks/useSettings";
 import { loadFollowAi, saveFollowAi, subscribeFollowAi } from "../lib/followAi";
-import { clearLastTab } from "../lib/lastTab";
+import { clearLastTab, loadStartPage, saveStartPage } from "../lib/lastTab";
 
 const THEMES = [
   ["light", "Light"],
@@ -18,11 +18,18 @@ const THEMES = [
   ["system", "System"],
 ] as const;
 
+const START_PAGES = [
+  ["last", "Last"],
+  ["trips", "Trips"],
+  ["boards", "Boards"],
+] as const;
+
 export function SettingsPage() {
   const { code, clear } = useAccessCode();
   const { theme, setTheme, tempUnit, setTempUnit } = useSettings();
   const themeChoice = theme ?? "system";
   const followAi = useSyncExternalStore(subscribeFollowAi, loadFollowAi);
+  const [startPage, setStartPage] = useState(loadStartPage);
   const { isAuthenticated } = useConvexAuth();
   const { signOut } = useAuthActions();
   const navigate = useNavigate();
@@ -115,6 +122,36 @@ export function SettingsPage() {
               <span data-on={tempUnit === "F" ? "true" : undefined}>°F</span>
               <span data-on={tempUnit === "C" ? "true" : undefined}>°C</span>
             </button>
+          </div>
+          <div className="setting-row">
+            <div>
+              <div className="setting-label">Open the app at</div>
+              <div className="sdek">
+                Last is where you left off. Trips or Boards opens the one you
+                had open last. Applies to this browser only.
+              </div>
+            </div>
+            <div
+              className="unit-toggle theme-toggle"
+              role="radiogroup"
+              aria-label="Open the app at"
+              data-pos={START_PAGES.findIndex(([v]) => v === startPage)}
+            >
+              {START_PAGES.map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={startPage === value}
+                  onClick={() => {
+                    saveStartPage(value);
+                    setStartPage(value);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
           <div className="setting-row">
             <div>
