@@ -4,6 +4,7 @@ import { useConvexAuth, useQuery } from "convex/react";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { api } from "@convex/api";
 import { PageShell } from "../components/layout/PageShell";
+import { PageLoading } from "../components/layout/PageLoading";
 import { SettingsSection } from "../components/SettingsSection";
 import { McpTokens } from "../components/McpTokens";
 import { NotificationChannels } from "../components/NotificationChannels";
@@ -49,9 +50,7 @@ export function SettingsPage() {
   if (settings === undefined) {
     return (
       <PageShell>
-        <div style={{ padding: "80px 0", color: "var(--text-muted)" }}>
-          Loading…
-        </div>
+        <PageLoading />
       </PageShell>
     );
   }

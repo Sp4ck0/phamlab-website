@@ -4,6 +4,7 @@ import { useAction, useQuery } from "convex/react";
 import { api } from "@convex/api";
 import { DatingIntro } from "../components/dating/DatingIntro";
 import { PageShell } from "../components/layout/PageShell";
+import { PageLoading } from "../components/layout/PageLoading";
 import { useAccessCode } from "../hooks/useAccessCode";
 import { useRememberTab } from "../hooks/useRememberTab";
 import { serverMessage } from "../lib/serverError";
@@ -68,7 +69,7 @@ export function DatingSimulatorPage() {
   if (code && isAuthorized === undefined) {
     return (
       <PageShell>
-        <div style={{ padding: "80px 0", color: "var(--text-muted)" }}>Loading…</div>
+        <PageLoading />
       </PageShell>
     );
   }
@@ -236,7 +237,11 @@ function PersonaSelect({
         anytime for instant feedback on Warmth / Listening / Play / Clarity / Curiosity / Closing.
       </p>
       {error && <p style={{ color: "var(--danger)", fontSize: 13 }}>{error}</p>}
-      {personas === undefined && <p className="sdek">Loading…</p>}
+      {personas === undefined && (
+        <div className="sdek" role="status" aria-label="Loading">
+          <div className="boot-spinner boot-spinner--sm" />
+        </div>
+      )}
       <div style={{ display: "grid", gap: 12, marginTop: 14, maxWidth: 560 }}>
         {personas?.map((p) => (
           <button
@@ -590,11 +595,13 @@ function ReportView({
         <button className="btn" aria-pressed={tab === "coaching"} onClick={() => selectTab("coaching")}>
           Your coaching
         </button>
-        <button className="btn" aria-pressed={tab === "rubric"} onClick={() => selectTab("rubric")}>
-          {loadingTab === "rubric" ? "Loading…" : "Partner rubric"}
+        <button className="btn" aria-pressed={tab === "rubric"} onClick={() => selectTab("rubric")} aria-busy={loadingTab === "rubric"}>
+          Partner rubric
+          {loadingTab === "rubric" && <span className="boot-spinner boot-spinner--sm" aria-hidden="true" style={{ marginLeft: 8 }} />}
         </button>
-        <button className="btn" aria-pressed={tab === "flags"} onClick={() => selectTab("flags")}>
-          {loadingTab === "flags" ? "Loading…" : "Partner flags"}
+        <button className="btn" aria-pressed={tab === "flags"} onClick={() => selectTab("flags")} aria-busy={loadingTab === "flags"}>
+          Partner flags
+          {loadingTab === "flags" && <span className="boot-spinner boot-spinner--sm" aria-hidden="true" style={{ marginLeft: 8 }} />}
         </button>
       </div>
 

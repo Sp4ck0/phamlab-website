@@ -1,9 +1,8 @@
-/** A page waiting on its data: the site's spinner and a word on what for. */
-export function PageLoading({ label }: { label: string }) {
+/** A page waiting on its data: the site's spinner. */
+export function PageLoading() {
   return (
-    <div role="status" style={{ display: "grid", justifyItems: "center", gap: 12, padding: "80px 0", color: "var(--text-muted)" }}>
+    <div role="status" aria-label="Loading" style={{ display: "grid", justifyItems: "center", padding: "80px 0" }}>
       <div className="boot-spinner" />
-      <span>{label}</span>
     </div>
   );
 }
