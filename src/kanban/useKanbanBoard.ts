@@ -11,16 +11,18 @@ import type { Board, Card, LaneId, QuickAddDraft } from "./types";
 type ReplyImages = { id: Id<"_storage">; w: number; h: number }[];
 
 // The open card in full — note, replies, every image — for the drawer. The
-// board itself only carries tile-sized summaries. Null until loaded (the
-// drawer waits rather than show a truncated note it could then overwrite).
-export function useKanbanCard(boardId: Id<"kanban_boards"> | undefined, cardId: string | null): Card | null {
+// board itself only carries tile-sized summaries. Undefined while loading (the
+// drawer shows a spinner rather than a truncated note it could then overwrite),
+// null if there's no such card to show.
+export function useKanbanCard(boardId: Id<"kanban_boards"> | undefined, cardId: string | null): Card | null | undefined {
   const { code } = useAccessCode();
   const result = useQuery(
     api.kanban.getCard,
     code && boardId && cardId ? { code, boardId, cardId: cardId as Id<"kanban_cards"> } : "skip"
   );
   return useMemo(() => {
-    if (!result?.authorized || !result.card) return null;
+    if (!result) return undefined;
+    if (!result.authorized || !result.card) return null;
     const doc = result.card;
     const last = doc.log[doc.log.length - 1];
     return {

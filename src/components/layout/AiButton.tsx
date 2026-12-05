@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { useQuery } from "convex/react";
 import { api } from "@convex/api";
 import { useAccessCode } from "../../hooks/useAccessCode";
+import { useEditing } from "../../lib/editing";
 import {
   activityGlow,
   bubblePosition,
@@ -14,7 +15,8 @@ import {
 
 // Header shortcut for Settings → Follow AI edits (same per-browser setting, so the two stay in
 // sync), colored when on. It glows green while an AI connected to this access is working, with a
-// bubble under it saying what the AI is doing (Settings can turn the bubble off).
+// bubble under it saying what the AI is doing (Settings can turn the bubble off). It dims while
+// following waits for the reader to finish editing.
 export function AiButton() {
   const on = useSyncExternalStore(subscribeFollowAi, loadFollowAi);
   const { code } = useAccessCode();
@@ -45,7 +47,8 @@ export function AiButton() {
     if (showBubble && button.current) setAt(bubblePosition(button.current.getBoundingClientRect(), window.innerWidth));
   }, [showBubble, activity]);
 
-  const label = `Follow AI edits: ${on ? "on" : "off"}${working ? " (an AI is working now)" : ""}`;
+  const paused = useEditing() && on;
+  const label = `Follow AI edits: ${paused ? "paused while you edit" : on ? "on" : "off"}${working ? " (an AI is working now)" : ""}`;
   return (
     <>
       <button
@@ -56,6 +59,7 @@ export function AiButton() {
         aria-label="Follow AI edits"
         title={label}
         data-working={working ? "true" : undefined}
+        data-paused={paused ? "true" : undefined}
         onClick={() => saveFollowAi(!on)}
       >
         <span className="follow-ai-eyes" aria-hidden="true">

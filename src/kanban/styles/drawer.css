@@ -207,6 +207,22 @@
 .drawer__title:focus {
   outline: none;
 }
+/* The full card isn't here yet (or is gone). */
+div.drawer__title {
+  overflow: hidden;
+}
+.drawer__wait {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding-top: 40px;
+  text-align: center;
+  color: var(--ink-soft);
+}
+.drawer__wait p {
+  margin: 0;
+}
 
 .seg--weight button {
   display: inline-flex;

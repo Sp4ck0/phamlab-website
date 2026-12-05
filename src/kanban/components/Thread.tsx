@@ -190,7 +190,12 @@ export function Thread({ card, board, raisedBy, onReply, onRemoveReply, onRead }
         </ul>
       )}
 
-      <div className="thread__composer" data-drop={drop.dragging || undefined} {...drop.handlers}>
+      <div
+        className="thread__composer"
+        data-drop={drop.dragging || undefined}
+        data-editing={!!draft.trim() || files.length > 0 || undefined}
+        {...drop.handlers}
+      >
         <ImagePicker onPick={addFiles} disabled={sending || files.length >= MAX_REPLY_IMAGES} />
         <textarea
           ref={input}

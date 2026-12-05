@@ -236,6 +236,9 @@ a{color:inherit}
 }
 @keyframes ai-working{50%{box-shadow:0 0 0 1px color-mix(in srgb,var(--accent-3) 30%,transparent),0 0 4px var(--accent-3)}}
 @media(prefers-reduced-motion:reduce){.follow-ai-btn[data-working="true"]{animation:none}}
+/* Waiting for the reader to finish editing: dimmed, eyes still. */
+.follow-ai-btn[data-paused="true"]{opacity:.6}
+.follow-ai-btn[data-paused="true"] .follow-ai-eyes{animation:none}
 /* The "thinking" bubble under the AI button. Portaled to <body>; never takes a tap. */
 .ai-activity{
   position:fixed;z-index:60;display:flex;max-width:min(260px,calc(100vw - 16px));padding:5px 11px;pointer-events:none;
