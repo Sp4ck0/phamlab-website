@@ -28,9 +28,24 @@ const cspPlugin = {
   ],
 };
 
+// A stylesheet in <head> holds back all painting until it has downloaded, leaving
+// a slow connection on a blank screen. Below index.html's #splash it doesn't, and
+// the app's script still waits for it, so the app never shows unstyled.
+const splashFirstPlugin = {
+  name: 'splash-first',
+  transformIndexHtml: {
+    order: 'post' as const,
+    handler: (html: string) => {
+      if (!html.includes('id="splash"')) return html;
+      const links = html.match(/[ \t]*<link rel="stylesheet"[^>]*>\n/g) ?? [];
+      return links.reduce((out, link) => out.replace(link, '').replace('</body>', () => `${link}  </body>`), html);
+    },
+  },
+};
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), cspPlugin],
+  plugins: [react(), cspPlugin, splashFirstPlugin],
   base: '/phamlab-website/',
   // /pwa is a real page (the app itself uses HashRouter), so GitHub Pages can serve it.
   build: {
