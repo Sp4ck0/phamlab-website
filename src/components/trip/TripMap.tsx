@@ -2,48 +2,27 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useShowAiFocus } from "../../hooks/useAiFocus";
 import type { MapPointData, Place, ResolvedDay, Task } from "../../lib/types";
-import { CATEGORY_COLORS, CATEGORY_EMOJI, CATEGORY_LABELS, MAP_DAY_EVENT, deriveDayRoutes, MAP_FOCUS_EVENT, MAP_GLANCE_EVENT, deriveJumpTargets, markPulseLeft, marksToFit, googleMapsUrl, jumpTargetFor, placeKey, viewCorners } from "../../lib/mapPoints";
-import type { JumpTarget, MapMark, ViewSpot, WeatherStop } from "../../lib/mapPoints";
-import { assignLegColors, fmtShort } from "../../lib/tripLogic";
-import { summarizeStay, temp, weatherIcon, weatherText } from "../../lib/weather";
+import { CATEGORY_COLORS, CATEGORY_EMOJI, CATEGORY_LABELS, MAP_DAY_EVENT, deriveDayRoutes, MAP_FOCUS_EVENT, MAP_GLANCE_EVENT, deriveJumpTargets, markPulseLeft, marksToFit, googleMapsUrl, jumpTargetFor, placeKey, viewCorners, type JumpTarget, type MapMark, type ViewSpot, type WeatherStop } from "../../lib/mapPoints";
+import { assignLegColors } from "../../lib/tripLogic";
 import { markIconSvg } from "../../lib/markIcons";
 import { CLUSTER_MAX_ZOOM, clusterCenter, clusterPoints } from "../../lib/mapClusters";
 import { useGeocodedPoints } from "../../hooks/useGeocodedPoints";
 import { useDistancesOn, useMyLocation } from "../../lib/myLocation";
-import { useSettings, type TempUnit } from "../../hooks/useSettings";
+import { useSettings } from "../../hooks/useSettings";
 import { MAP_ID, loadGoogleMaps } from "../../lib/googleMaps";
 import { mapsAuthFailed, onMapsAuthFailure } from "../../lib/mapsAuth";
-import {
-  MAP_MIN_H,
-  MAP_MIN_W,
-  clampMapHeight,
-  clampMapWidth,
-  loadPinMapHeight,
-  loadPinMapWidth,
-  maxMapHeight,
-  maxMapWidth,
-  savePinMapHeight,
-  savePinMapWidth,
-} from "../../lib/pinMap";
+import { MAP_MIN_H, MAP_MIN_W, maxMapHeight, maxMapWidth } from "../../lib/pinMap";
+import { ARROW_SPACING_PX, flyTo, arrows, styleLine, cssColor, viewFor } from "./tripMap/camera";
+import { emojiIcon, pinElement, type Pin, makePin, pinClicks } from "./tripMap/pins";
+import { infoHtml, type InfoCard, createInfoCard } from "./tripMap/infoCard";
+import { MapHeader } from "./tripMap/MapHeader";
+import { MapLegend } from "./tripMap/MapLegend";
+import { useGhostPins } from "./tripMap/useGhostPins";
+import { useMapResize } from "./tripMap/useMapResize";
+import { useWeatherPills } from "./tripMap/useWeatherPills";
 
-const ARROW_SPACING_PX = 28;
 // From this zoom in (about one city on screen) each day's own route shows and the city-to-city line fades.
 const DAY_ROUTE_ZOOM = 11;
-// Weather pills float this far above their city pin (matches .map-weather-pill's transform);
-// the info window is lifted by the same amount plus the pill's height so it opens above the pill.
-const PILL_INFO_OFFSET_PX = 42;
-const PILL_LIFT_PX = 14; // gap between pill and pin; matches .map-weather-pill's transform
-const PILL_GAP_PX = 4; // minimum clear space between pills before one is hidden
-const COMPACT_ZOOM_MAX = 6; // at or below this zoom, pills show just emoji + high
-
-interface PillEntry {
-  el: HTMLElement;
-  overlay: google.maps.OverlayView;
-  position: google.maps.LatLngLiteral;
-  priority: number;
-  full: string;
-  compact: string;
-}
 
 interface Props {
   points: MapPointData[];
@@ -70,237 +49,6 @@ interface Props {
   onClearMarks?: () => void;
 }
 
-// A category's pin: its emoji on a white-rimmed disc in the category color.
-// Drawn on a canvas and centered from the glyph's measured bounds: SVG text
-// baselines (dominant-baseline) are not honored consistently on iOS Safari.
-const emojiIcons = new Map<string, string>();
-function emojiIcon(emoji: string, color: string): string {
-  const key = emoji + color;
-  const cached = emojiIcons.get(key);
-  if (cached) return cached;
-  const size = 30;
-  const scale = 3;
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = size * scale;
-  const ctx = canvas.getContext("2d")!;
-  ctx.scale(scale, scale);
-  ctx.beginPath();
-  ctx.arc(size / 2, size / 2, 13, 0, Math.PI * 2);
-  ctx.fillStyle = color;
-  ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = "#fff";
-  ctx.stroke();
-  ctx.font = "15px system-ui, sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "alphabetic";
-  const m = ctx.measureText(emoji);
-  const y = size / 2 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
-  ctx.fillText(emoji, size / 2, y);
-  const icon = canvas.toDataURL("image/png");
-  emojiIcons.set(key, icon);
-  return icon;
-}
-
-// A place not in the plan yet: its category's pin, faded, in a dashed rim of the category
-// color, with a badge: "?" while open, "✓" once chosen or done (but not yet added).
-const GHOST_SIZE = 34;
-const ghostIcons = new Map<string, string>();
-function ghostIcon(emoji: string, color: string, chosen: boolean): string {
-  const key = `${emoji}${color}${chosen}`;
-  const cached = ghostIcons.get(key);
-  if (cached) return cached;
-  const size = GHOST_SIZE;
-  const scale = 3;
-  const c = size / 2;
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = size * scale;
-  const ctx = canvas.getContext("2d")!;
-  ctx.scale(scale, scale);
-  ctx.globalAlpha = 0.5;
-  ctx.beginPath();
-  ctx.arc(c, c, 12, 0, Math.PI * 2);
-  ctx.fillStyle = color;
-  ctx.fill();
-  ctx.font = "15px system-ui, sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "alphabetic";
-  const m = ctx.measureText(emoji);
-  ctx.fillText(emoji, c, c + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
-  ctx.globalAlpha = 1;
-  ctx.beginPath();
-  ctx.arc(c, c, 13.5, 0, Math.PI * 2);
-  ctx.setLineDash([3.5, 2.5]);
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = color;
-  ctx.stroke();
-  ctx.setLineDash([]);
-  const b = size - 7;
-  ctx.beginPath();
-  ctx.arc(b, b, 6.5, 0, Math.PI * 2);
-  ctx.fillStyle = chosen ? "#1baf7a" : "#fff";
-  ctx.fill();
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = chosen ? "#fff" : color;
-  ctx.stroke();
-  ctx.fillStyle = chosen ? "#fff" : color;
-  ctx.font = "bold 9px system-ui, sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(chosen ? "✓" : "?", b, b + 0.5);
-  const icon = canvas.toDataURL("image/png");
-  ghostIcons.set(key, icon);
-  return icon;
-}
-
-// A pin's look as an element for an advanced marker: an image, or (no image) a
-// white-rimmed dot in `color`.
-function pinElement(size: number, url?: string, color?: string): HTMLElement {
-  const el = url ? Object.assign(document.createElement("img"), { src: url, alt: "" }) : document.createElement("div");
-  el.className = url ? "map-pin" : "map-pin map-pin-dot";
-  el.style.width = el.style.height = `${size}px`;
-  if (color) el.style.background = color;
-  return el;
-}
-
-type Pin = google.maps.marker.AdvancedMarkerElement;
-// Centered on its point, like the old icons (an advanced marker's default is bottom-center).
-function makePin(map: google.maps.Map, position: google.maps.LatLngLiteral, title: string, content: HTMLElement, onClick: () => void, zIndex?: number): Pin {
-  const pin = new google.maps.marker.AdvancedMarkerElement({ map, position, title, content, zIndex, anchorTop: "-50%", gmpClickable: true });
-  pin.addEventListener("gmp-click", onClick);
-  pinClicks.set(pin, onClick);
-  return pin;
-}
-// What a tap on each pin does, so "show on map" can do the same.
-const pinClicks = new WeakMap<Pin, () => void>();
-
-// Web Mercator in 0..1 world units, so a camera flight can interpolate between places.
-function toWorld(p: google.maps.LatLngLiteral) {
-  const sin = Math.sin((Math.max(-85, Math.min(85, p.lat)) * Math.PI) / 180);
-  return { x: (p.lng + 180) / 360, y: 0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI) };
-}
-function fromWorld(x: number, y: number): google.maps.LatLngLiteral {
-  const lat = ((2 * Math.atan(Math.exp((0.5 - y) * 2 * Math.PI)) - Math.PI / 2) * 180) / Math.PI;
-  return { lat, lng: ((((x * 360 - 180 + 180) % 360) + 360) % 360) - 180 };
-}
-
-// Smoothly flies the camera to a place, instead of the pan-then-snap-zoom the
-// Maps API does on its own (panTo only animates short hops, setZoom never does).
-// A nearby place gets a gentle glide and zoom; a far one zooms out part-way and
-// back in, so you see where it is relative to where you were (van Wijk & Nuij's
-// "smooth and efficient zooming and panning", as in Mapbox's flyTo). Dragging or
-// scrolling the map takes over; `onDone(false)` then. The returned function
-// stops the flight silently (a newer one is starting).
-function flyTo(
-  map: google.maps.Map,
-  to: google.maps.LatLngLiteral,
-  toZoom: number,
-  onDone: (completed: boolean) => void,
-): () => void {
-  const div = map.getDiv();
-  const z0 = map.getZoom() ?? toZoom;
-  const a = toWorld(map.getCenter()?.toJSON() ?? to);
-  const b = toWorld(to);
-  let dx = b.x - a.x;
-  dx -= Math.round(dx); // the short way round the globe
-  const dy = b.y - a.y;
-  const u1 = Math.hypot(dx, dy) * 256 * 2 ** z0; // distance in pixels at the start zoom
-  const w0 = Math.max(div.clientWidth, div.clientHeight, 1);
-  const w1 = w0 / 2 ** (toZoom - z0);
-  const rho = 1.42;
-  const rho2 = rho * rho;
-
-  // frac: how far along the line to the target; zoomAt: the zoom, both for flight progress s (0..S).
-  let S = Math.abs(toZoom - z0) / 1.2;
-  let frac = (s: number) => (S > 0 ? s / S : 1);
-  let zoomAt = (s: number) => z0 + (toZoom - z0) * frac(s);
-  if (u1 >= 1) {
-    const bb = (i: 0 | 1) => (w1 * w1 - w0 * w0 + (i ? -1 : 1) * rho2 * rho2 * u1 * u1) / (2 * (i ? w1 : w0) * rho2 * u1);
-    const r = (i: 0 | 1) => Math.log(Math.sqrt(bb(i) ** 2 + 1) - bb(i));
-    const r0 = r(0);
-    const total = (r(1) - r0) / rho;
-    if (Number.isFinite(total) && total > 0) {
-      S = total;
-      frac = (s) => (w0 * (Math.cosh(r0) * Math.tanh(r0 + rho * s) - Math.sinh(r0))) / rho2 / u1;
-      zoomAt = (s) => z0 + Math.log2(Math.cosh(r0 + rho * s) / Math.cosh(r0));
-    }
-  }
-  if (u1 < 1 && Math.abs(toZoom - z0) < 0.01) {
-    onDone(true);
-    return () => {};
-  }
-
-  // Raster maps only show in-between zooms when asked to; back to whole zooms afterwards.
-  map.setOptions({ isFractionalZoomEnabled: true });
-  const duration = Math.min(1800, Math.max(700, S * 400));
-  const start = performance.now();
-  let raf = 0;
-  let stopped = false;
-  const listeners: google.maps.MapsEventListener[] = [];
-  const stop = () => {
-    stopped = true;
-    cancelAnimationFrame(raf);
-    listeners.forEach((l) => l.remove());
-    div.removeEventListener("wheel", interrupt);
-    map.setOptions({ isFractionalZoomEnabled: false });
-  };
-  const interrupt = () => {
-    if (stopped) return;
-    stop();
-    onDone(false);
-  };
-  listeners.push(map.addListener("dragstart", interrupt));
-  div.addEventListener("wheel", interrupt, { passive: true });
-
-  const tick = (now: number) => {
-    if (stopped) return;
-    const t = Math.min(1, (now - start) / duration);
-    if (t >= 1) {
-      map.moveCamera({ center: to, zoom: toZoom });
-      stop();
-      onDone(true);
-      return;
-    }
-    const k = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2; // ease in-out
-    const s = k * S;
-    const f = frac(s);
-    map.moveCamera({ center: fromWorld(a.x + dx * f, a.y + dy * f), zoom: Math.max(2, zoomAt(s)) });
-    raf = requestAnimationFrame(tick);
-  };
-  raf = requestAnimationFrame(tick);
-  return () => {
-    if (!stopped) stop();
-  };
-}
-
-// A route line's arrowheads: open chevrons every ARROW_SPACING_PX.
-function arrows(color: string, opacity: number): google.maps.IconSequence[] {
-  return [{ icon: { path: google.maps.SymbolPath.FORWARD_OPEN_ARROW, scale: 2.5, strokeColor: color, strokeOpacity: opacity, strokeWeight: 2 }, offset: "0px", repeat: ARROW_SPACING_PX + "px" }];
-}
-// A line's look, keeping where its arrows have drifted to.
-function styleLine(line: google.maps.Polyline, lineOpacity: number, arrowOpacity: number) {
-  const icons = line.get("icons") as google.maps.IconSequence[] | undefined;
-  const icon = icons?.[0]?.icon;
-  line.setOptions({ strokeOpacity: lineOpacity, icons: icons && icon ? [{ ...icons[0], icon: { ...icon, strokeOpacity: arrowOpacity } }] : icons });
-}
-// A leg color is a CSS variable (it follows the theme); the map needs the color itself.
-function cssColor(color: string | undefined, el: Element): string {
-  const v = color ? /^var\((--[\w-]+)\)$/.exec(color) : null;
-  return (v ? getComputedStyle(el).getPropertyValue(v[1]).trim() : color) || CATEGORY_COLORS.city;
-}
-
-// The center and whole zoom that fit `points` in the map with `pad` pixels to spare, no closer than
-// `maxZoom` (one point, or several on one street, would otherwise zoom all the way in).
-function viewFor(map: google.maps.Map, points: google.maps.LatLngLiteral[], pad = 48, maxZoom = 15) {
-  const w = points.map(toWorld);
-  const xs = w.map((p) => p.x), ys = w.map((p) => p.y);
-  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-  const div = map.getDiv();
-  const fit = (room: number, span: number) => (span > 0 ? Math.max(room - 2 * pad, 64) / (span * 256) : Infinity);
-  const zoom = Math.log2(Math.min(fit(div.clientWidth, x1 - x0), fit(div.clientHeight, y1 - y0)));
-  return { center: fromWorld((x0 + x1) / 2, (y0 + y1) / 2), zoom: Math.max(2, Math.min(maxZoom, Math.floor(zoom))) };
-}
-
 export function TripMap({ points, days, route, weatherStops, candidates, proposedItems, pin, marks = [], fitMarks, onMarksFitted, view, onViewed, onClearMarks }: Props) {
   const { points: geocoded, status: geoStatus } = useGeocodedPoints(points);
   // Google refusing the key can come after the pins are found (they're cached); it then
@@ -319,10 +67,6 @@ export function TripMap({ points, days, route, weatherStops, candidates, propose
   proposedById.current = new Map(proposedItems.map((t) => [t.key.slice("item:".length), t]));
   const mapRef = useRef<HTMLDivElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
-  // Pinned: the height dragged to with the divider under the map (null: the stylesheet's).
-  const [mapHeight, setMapHeight] = useState(loadPinMapHeight);
-  // Pinned at the side: the width dragged to (null: the stylesheet's).
-  const [mapWidth, setMapWidth] = useState(loadPinMapWidth);
   // Pins by place key, so a "show on map" button elsewhere on the page can find its pin.
   const planPins = useRef(new Map<string, Pin>());
   const candidatePins = useRef(new Map<string, Pin>());
@@ -364,7 +108,6 @@ export function TripMap({ points, days, route, weatherStops, candidates, propose
   const styleCityLine = useRef<() => void>(() => {});
   const styleDayLines = useRef<() => void>(() => {});
   const glance = useRef<(key: string) => void>(() => {});
-  const weatherOverlays = useRef<google.maps.OverlayView[]>([]);
   const polyline = useRef<google.maps.Polyline | null>(null);
   // Zoomed in to about one city: each day's own route (in its leg color) instead of the city line.
   const [zoomedIn, setZoomedIn] = useState(false);
@@ -629,132 +372,12 @@ export function TripMap({ points, days, route, weatherStops, candidates, propose
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapReady, zoomedIn, dayRoutes, pinsDrawn]);
 
-  // Per-city weather pills. A separate effect from the pins so weather
-  // arriving or refreshing later doesn't re-fit the map under the viewer.
-  useEffect(() => {
-    const map = mapInstance.current;
-    if (!mapReady || !map) return;
+  useWeatherPills({ mapInstance, mapReady, geocodedWeather, weatherStops, tempUnit, openInfo });
 
-    weatherOverlays.current.forEach((o) => o.setMap(null));
-    weatherOverlays.current = [];
-
-    const entries: PillEntry[] = [];
-
-    // Zoomed out, full labels pile on top of each other. Use a compact label
-    // below COMPACT_ZOOM_MAX, then hide any pill that would collide with one
-    // already placed, longest stays first. Hidden cities still show their
-    // weather when you click the city pin.
-    function declutter() {
-      const projection = entries[0]?.overlay.getProjection();
-      if (!projection) return;
-      const compact = (map?.getZoom() ?? 0) <= COMPACT_ZOOM_MAX;
-      entries.forEach((e) => {
-        e.el.textContent = compact ? e.compact : e.full;
-      });
-      const placed: { l: number; r: number; t: number; b: number }[] = [];
-      [...entries]
-        .sort((a, b) => b.priority - a.priority)
-        .forEach((e) => {
-          const p = projection.fromLatLngToDivPixel(new google.maps.LatLng(e.position));
-          if (!p) return;
-          const w = e.el.offsetWidth;
-          const h = e.el.offsetHeight;
-          const box = {
-            l: p.x - w / 2 - PILL_GAP_PX,
-            r: p.x + w / 2 + PILL_GAP_PX,
-            t: p.y - PILL_LIFT_PX - h - PILL_GAP_PX,
-            b: p.y - PILL_LIFT_PX + PILL_GAP_PX,
-          };
-          const collides = placed.some((q) => box.l < q.r && box.r > q.l && box.t < q.b && box.b > q.t);
-          e.el.classList.toggle("is-hidden", collides);
-          if (!collides) placed.push(box);
-        });
-    }
-    let queued = false;
-    let disposed = false;
-    const scheduleDeclutter = () => {
-      if (queued) return;
-      queued = true;
-      requestAnimationFrame(() => {
-        queued = false;
-        if (!disposed) declutter();
-      });
-    };
-
-    const stopById = new Map(weatherStops.map((s) => [s.id, s]));
-    geocodedWeather.forEach((p) => {
-      const stop = stopById.get(p.id);
-      if (!stop) return;
-      const s = summarizeStay(stop.days.map((d) => d.weather));
-      const position = { lat: p.lat, lng: p.lng };
-      const range = `${temp(s.tMax, tempUnit)}°/${temp(s.tMin, tempUnit)}°`;
-      const pill = document.createElement("button");
-      pill.type = "button";
-      pill.className = `map-weather-pill${s.typical ? " is-typical" : ""}`;
-      pill.setAttribute("aria-label", `${stop.name} weather, ${s.count} ${s.count === 1 ? "day" : "days"}${s.typical ? ", includes historical averages" : ""}`);
-      pill.addEventListener("click", () => openInfo(map, infoHtml(stop.name, "", tempUnit, stop), position, PILL_INFO_OFFSET_PX));
-      const overlay = createPillOverlay(position, pill, scheduleDeclutter);
-      const entry: PillEntry = {
-        el: pill,
-        overlay,
-        position,
-        priority: s.count,
-        full: `${s.emoji} ${range}${s.count > 1 ? ` · ${s.count}d` : ""}`,
-        compact: `${s.emoji} ${temp(s.tMax, tempUnit)}°`,
-      };
-      pill.textContent = entry.full;
-      entries.push(entry);
-      overlay.setMap(map);
-      weatherOverlays.current.push(overlay);
-    });
-
-    return () => {
-      disposed = true;
-    };
-  }, [mapReady, geocodedWeather, weatherStops, tempUnit]);
-
-  // Ghost pins (not in the plan yet): their own layer, so a vote, a toggle or a new idea never
-  // rebuilds the planned pins or moves the view.
-  useEffect(() => {
-    const map = mapInstance.current;
-    if (!mapReady || !map || !showCandidates) return;
-    const made = geocodedCandidates.map((p) => {
-      const chosen = p.candidate === "chosen";
-      const title = `${p.name} (${chosen ? "chosen, not in the plan yet" : "not settled yet"})`;
-      const look = pinElement(GHOST_SIZE, ghostIcon(CATEGORY_EMOJI[p.category] ?? "📍", CATEGORY_COLORS[p.category], chosen));
-      const marker = makePin(map, { lat: p.lat, lng: p.lng }, title, look, () => {
-        const task = proposedById.current.get(p.id.split("|")[1] ?? "");
-        const live =
-          task?.kind === "proposed"
-            ? task.outcome === "chosen" ? "Chosen" : "Proposed"
-            : `To-do${task?.done ? " (done)" : ""}`;
-        const votes = task?.votes ? ` · 👍 ${task.votes.yes.length} · 👎 ${task.votes.no.length}` : "";
-        openInfo(map, infoHtml(p.name, `${live}${task ? `: ${task.title}` : ""}${votes}`, tempUnitRef.current, undefined, googleMapsUrl(p), jumpTargetFor(jumpTargets.current, p)), marker);
-      }, 1);
-      const key = placeKey(p);
-      if (key) candidatePins.current.set(key, marker);
-      if (p.dates) pinDates.current.set(marker, p.dates);
-      return marker;
-    });
-    candidateMarkers.current = made;
-    dimOtherDays.current();
-    const pins = candidatePins.current;
-    const dates = pinDates.current;
-    if (pendingFocus.current) {
-      const key = pendingFocus.current;
-      pendingFocus.current = null;
-      focusHandler.current(key);
-    }
-    return () => {
-      made.forEach((m) => {
-        m.map = null;
-        dates.delete(m);
-      });
-      candidateMarkers.current = [];
-      pins.clear();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mapReady, geocodedCandidates, showCandidates]);
+  useGhostPins({
+    mapInstance, mapReady, geocodedCandidates, showCandidates, candidateMarkers, candidatePins,
+    pinDates, proposedById, jumpTargets, tempUnitRef, pendingFocus, focusHandler, dimOtherDays, openInfo,
+  });
 
   // Zoomed out, plan and ghost pins that would overlap hide behind one bubble with their count;
   // zooming in splits it into smaller bubbles and then the pins (lib/mapClusters.ts). Tapping a
@@ -1028,138 +651,13 @@ export function TripMap({ points, days, route, weatherStops, candidates, propose
     infoWindow.current?.show(header, body);
   }
 
-  // At the side, the width is a variable on the page root, since the page's own column makes room
-  // for it too (.wrap:has(> .map-side)). Unset, the stylesheet's default applies.
-  useEffect(() => {
-    const root = document.documentElement;
-    if (!side || !mapWidth) return;
-    root.style.setProperty("--side-map-w", `${mapWidth}px`);
-    return () => {
-      root.style.removeProperty("--side-map-w");
-    };
-  }, [side, mapWidth]);
-
-  // The divider under the pinned map: drag it, or use the arrow keys, to make the map taller or
-  // shorter; double-click goes back to the default. While dragging, only the map's own style changes.
-  // At the side, it runs down the map's left edge and sets the width the same way.
-  function sizeMap(h: number | null) {
-    setMapHeight(h);
-    savePinMapHeight(h);
-  }
-  function widenMap(w: number | null) {
-    setMapWidth(w);
-    savePinMapWidth(w);
-  }
-  function startResize(e: React.PointerEvent<HTMLDivElement>) {
-    const el = mapRef.current;
-    if (!el || e.button !== 0) return;
-    if (side) return startWiden(e);
-    e.preventDefault();
-    const handle = e.currentTarget;
-    const startY = e.clientY;
-    const startH = el.offsetHeight;
-    let h = startH;
-    const move = (ev: PointerEvent) => {
-      h = clampMapHeight(startH + ev.clientY - startY, window.innerHeight);
-      el.style.height = `${h}px`;
-    };
-    const end = () => {
-      handle.removeEventListener("pointermove", move);
-      handle.removeEventListener("pointerup", end);
-      handle.removeEventListener("pointercancel", end);
-      handle.classList.remove("is-dragging");
-      if (h !== startH) sizeMap(h);
-    };
-    handle.setPointerCapture(e.pointerId);
-    handle.classList.add("is-dragging");
-    handle.addEventListener("pointermove", move);
-    handle.addEventListener("pointerup", end);
-    handle.addEventListener("pointercancel", end);
-  }
-  // The section is the map's column: dragging left widens it.
-  function startWiden(e: React.PointerEvent<HTMLDivElement>) {
-    const col = e.currentTarget.closest("section");
-    if (!col) return;
-    e.preventDefault();
-    const root = document.documentElement;
-    const handle = e.currentTarget;
-    const startX = e.clientX;
-    const startW = col.offsetWidth;
-    let w = startW;
-    const move = (ev: PointerEvent) => {
-      w = clampMapWidth(startW - (ev.clientX - startX), window.innerWidth);
-      root.style.setProperty("--side-map-w", `${w}px`);
-    };
-    const end = () => {
-      handle.removeEventListener("pointermove", move);
-      handle.removeEventListener("pointerup", end);
-      handle.removeEventListener("pointercancel", end);
-      handle.classList.remove("is-dragging");
-      if (w !== startW) widenMap(w);
-      else if (!mapWidth) root.style.removeProperty("--side-map-w");
-    };
-    handle.setPointerCapture(e.pointerId);
-    handle.classList.add("is-dragging");
-    handle.addEventListener("pointermove", move);
-    handle.addEventListener("pointerup", end);
-    handle.addEventListener("pointercancel", end);
-  }
-  function resizeByKey(e: React.KeyboardEvent<HTMLDivElement>) {
-    if (side) {
-      const step = e.key === "ArrowLeft" ? 24 : e.key === "ArrowRight" ? -24 : 0;
-      const col = e.currentTarget.closest("section");
-      if (!step || !col) return;
-      e.preventDefault();
-      widenMap(clampMapWidth(col.offsetWidth + step, window.innerWidth));
-      return;
-    }
-    const step = e.key === "ArrowUp" ? -24 : e.key === "ArrowDown" ? 24 : 0;
-    const el = mapRef.current;
-    if (!step || !el) return;
-    e.preventDefault();
-    sizeMap(clampMapHeight(el.offsetHeight + step, window.innerHeight));
-  }
+  const { mapHeight, mapWidth, sizeMap, widenMap, startResize, resizeByKey } = useMapResize(mapRef, side);
 
   if (points.length === 0) return null;
 
   return (
     <>
-      <div className="map-head">
-        <h2 className="section-title">Map</h2>
-        <div className="map-head-actions">
-          {onClearMarks && geocodedMarks.length > 0 && (
-            <button
-              type="button"
-              className="map-pin-toggle"
-              title="Remove the places the AI marked; the trip's own pins stay"
-              onClick={onClearMarks}
-            >
-              ✕ Clear marks ({geocodedMarks.length})
-            </button>
-          )}
-          {pinned && pin?.side && (
-            <button
-              type="button"
-              className="map-pin-toggle"
-              title={side ? "Put the map above the itinerary" : "Put the map beside the itinerary, filling the window's height"}
-              onClick={() => pin.side?.set(!side)}
-            >
-              {side ? "⬒ Map on top" : "◨ Map at the side"}
-            </button>
-          )}
-          {pin && (
-            <button
-              type="button"
-              className="map-pin-toggle"
-              aria-pressed={pin.on}
-              title={pin.on ? "Let the map scroll with the page" : "Keep the map on screen while you scroll; it follows the day you're looking at"}
-              onClick={() => pin.set(!pin.on)}
-            >
-              📌 {pin.on ? "Unpin map" : "Pin map"}
-            </button>
-          )}
-        </div>
-      </div>
+      <MapHeader pinned={pinned} side={side} pin={pin} geocodedMarks={geocodedMarks} onClearMarks={onClearMarks} />
       {status === "error" && (
         <div className="note">
           The map isn't available right now. Every place is still listed in its day below.
@@ -1194,132 +692,15 @@ export function TripMap({ points, days, route, weatherStops, candidates, propose
               onDoubleClick={() => (side ? widenMap(null) : sizeMap(null))}
             />
           )}
-          <div className="map-legend">
-            {Object.entries(CATEGORY_LABELS).map(([cat, label]) => {
-              const inUse = geocoded.some((p) => p.category === cat);
-              if (!inUse) return null;
-              return (
-                <span className="map-legend-item" key={cat}>
-                  <span className="dot" style={{ background: CATEGORY_COLORS[cat as keyof typeof CATEGORY_COLORS] }} />
-                  {CATEGORY_EMOJI[cat as keyof typeof CATEGORY_EMOJI] ?? ""} {label}
-                </span>
-              );
-            })}
-            {geocodedMarks.length > 0 && (
-              <span className="map-legend-item">
-                <span className="map-mark-swatch" />
-                Marked by the AI
-              </span>
-            )}
-            {geocodedCandidates.length > 0 && (
-              <button
-                type="button"
-                className="map-legend-item map-legend-toggle"
-                aria-pressed={showCandidates}
-                title={showCandidates ? "Hide places that aren't in the plan yet (ideas and to-dos)" : "Show places that aren't in the plan yet (ideas and to-dos)"}
-                onClick={() => setShowCandidates((v) => !v)}
-              >
-                <img className="ghost" src={ghostIcon("📍", CATEGORY_COLORS.other, false)} alt="" />
-                Not settled yet
-              </button>
-            )}
-          </div>
+          <MapLegend
+            geocoded={geocoded}
+            geocodedMarks={geocodedMarks}
+            geocodedCandidates={geocodedCandidates}
+            showCandidates={showCandidates}
+            setShowCandidates={setShowCandidates}
+          />
         </div>
       )}
     </>
   );
-}
-
-// Title, optional subtitle, and (for a city with weather) one line per day.
-function infoHtml(title: string, subtitle: string, unit: TempUnit, stop?: WeatherStop, mapsUrl?: string, jump?: { day?: string; item?: string }) {
-  const rows = (stop?.days ?? [])
-    .map(
-      (d) =>
-        `<div style="font:400 12px system-ui;color:#52514e">${escapeHtml(fmtShort(d.date))} ${weatherIcon(d.weather.code).emoji} ${escapeHtml(weatherText(d.weather, unit))}</div>`,
-    )
-    .join("");
-  // setHeaderContent takes a DOM node (a string is shown as literal text),
-  // unlike setContent, which accepts an HTML string.
-  const header = document.createElement("div");
-  header.style.cssText = "font:600 13px system-ui;color:#0b0b0b";
-  header.textContent = title;
-  return {
-    header,
-    body:
-      (subtitle ? `<div style="font:400 12px system-ui;color:#52514e">${escapeHtml(subtitle)}</div>` : "") +
-      (rows ? `<div style="margin-top:${subtitle ? 4 : 0}px">${rows}</div>` : "") +
-      (mapsUrl
-        ? `<div style="margin-top:6px;font:500 12px system-ui"><a style="color:#1a55c8;text-decoration:underline" href="${escapeHtml(mapsUrl)}" target="_blank" rel="noopener noreferrer">Open in Google Maps</a></div>`
-        : "") +
-      jumpButton("data-jump-day", jump?.day, "See in Itinerary") +
-      jumpButton("data-jump-item", jump?.item, "See in Action Items"),
-  };
-}
-
-// The details card for a clicked pin: a map control pinned bottom-left, so it
-// never covers the pins themselves.
-type InfoCard = { el: HTMLElement; show: (header: HTMLElement, body: string) => void; close: () => void };
-function createInfoCard(): InfoCard {
-  const el = document.createElement("div");
-  el.style.cssText =
-    "display:none;margin:0 0 10px 10px;max-width:min(260px,calc(100% - 80px));padding:10px 12px;background:#fff;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.3);position:relative";
-  const head = document.createElement("div");
-  head.style.cssText = "padding-right:22px";
-  const content = document.createElement("div");
-  const x = document.createElement("button");
-  x.type = "button";
-  x.textContent = "×";
-  x.setAttribute("aria-label", "Close");
-  x.style.cssText = "all:unset;cursor:pointer;position:absolute;top:6px;right:10px;font:400 18px/1 system-ui;color:#52514e";
-  x.addEventListener("click", () => close());
-  el.append(head, content, x);
-  google.maps.OverlayView.preventMapHitsAndGesturesFrom(el);
-  function close() {
-    el.style.display = "none";
-  }
-  return {
-    el,
-    close,
-    show(header, body) {
-      head.replaceChildren(header);
-      content.innerHTML = body;
-      el.style.display = "block";
-    },
-  };
-}
-
-function jumpButton(attr: string, value: string | undefined, label: string) {
-  return value
-    ? `<div style="margin-top:6px"><button type="button" ${attr}="${escapeHtml(value)}" style="all:unset;cursor:pointer;font:500 12px system-ui;color:#1a55c8;text-decoration:underline">${label}</button></div>`
-    : "";
-}
-
-// A real DOM element on the map (not a marker label), so it can receive clicks
-// and keyboard focus. Positioned above its lat/lng by CSS.
-function createPillOverlay(
-  position: google.maps.LatLngLiteral,
-  el: HTMLElement,
-  onDraw: () => void,
-): google.maps.OverlayView {
-  class PillOverlay extends google.maps.OverlayView {
-    onAdd() {
-      google.maps.OverlayView.preventMapHitsAndGesturesFrom(el);
-      this.getPanes()?.overlayMouseTarget.appendChild(el);
-    }
-    draw() {
-      const p = this.getProjection()?.fromLatLngToDivPixel(new google.maps.LatLng(position));
-      if (!p) return;
-      el.style.left = `${p.x}px`;
-      el.style.top = `${p.y}px`;
-      onDraw();
-    }
-    onRemove() {
-      el.remove();
-    }
-  }
-  return new PillOverlay();
-}
-
-function escapeHtml(s: string) {
-  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }
