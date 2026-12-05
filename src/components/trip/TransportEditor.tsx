@@ -162,7 +162,10 @@ export function TransportEditor({ groups, minDate, maxDate, row, date, route, st
           </div>
         </div>
       ))}
-      {form.hops.length < 20 && (
+      {/* Hops would hide legs stored the older way, which this form can't show. */}
+      {!start.hops.length && row?.legs?.length ? (
+        <p className="ai-time">This booking's legs are kept in an older form. Ask the AI connector to change them.</p>
+      ) : form.hops.length < 20 && (
         <button type="button" className="ai-chip" onClick={() => set("hops")([...form.hops, toHop({ from: form.hops.at(-1)?.to || undefined })])}>
           + Add hop
         </button>

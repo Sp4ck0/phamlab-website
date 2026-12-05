@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Group, HotelPrice, Status, Who } from "../../lib/types";
 import type { HotelChanges, StaySave } from "../../hooks/useEntryEdits";
-import { nextDay, type StoredStay } from "../../lib/entryEdit";
+import { nextDay, prevDay, type StoredStay } from "../../lib/entryEdit";
 import { EditSheet, type SheetDelete } from "./EditSheet";
 import { DateField, DetailsField, StatusField, TextField, TitleField, WhoField } from "./editFields";
 import { isTouch, sameIds, whoIds } from "./editText";
@@ -14,7 +14,8 @@ interface Props {
   stay?: StoredStay;
   date: string;
   /** Booked as the day shows it (a tick can say so before the entry does). */
-  status: Status;
+  /** "" when the stay's nights disagree. */
+  status: Status | "";
   onSave: (save: StaySave) => Promise<unknown>;
   onCancel: () => void;
   remove?: SheetDelete;
@@ -29,10 +30,12 @@ export function HotelEditor({ groups, minDate, maxDate, stay, date, status, onSa
   const [start] = useState(() => {
     const h = opened?.hotel;
     const [cancelDay = "", cancelTime = ""] = (h?.freeCancelUntil ?? "").split("T");
+    // Added from the last day, a stay is the night before it.
+    const checkIn = date >= maxDate && date > minDate ? prevDay(date) : date;
     return {
       name: h?.name ?? "",
-      from: opened?.start ?? date,
-      to: opened?.end ?? nextDay(date),
+      from: opened?.start ?? checkIn,
+      to: opened?.end ?? nextDay(checkIn),
       status,
       who: whoIds(h?.who),
       address: h?.address ?? "",
@@ -65,7 +68,10 @@ export function HotelEditor({ groups, minDate, maxDate, stay, date, status, onSa
     if (!opened || !sameIds(form.who, start.who)) out.who = toWho(form.who);
     if (!opened || form.status !== start.status) out.status = form.status;
     if (form.amount !== start.amount || form.currency !== start.currency || form.per !== start.per) {
-      if (!form.amount.trim()) out.price = null;
+      if (!form.amount.trim()) {
+        if (!start.amount) throw new Error("Add the price amount too, or clear the currency.");
+        out.price = null;
+      }
       else {
         const amount = Number(form.amount);
         if (!Number.isFinite(amount)) throw new Error("The price needs to be a number.");
@@ -73,6 +79,7 @@ export function HotelEditor({ groups, minDate, maxDate, stay, date, status, onSa
       }
     }
     if (form.cancelDay !== start.cancelDay || form.cancelTime !== start.cancelTime) {
+      if (form.cancelTime && !form.cancelDay) throw new Error("Pick the free cancellation day too, or clear the time.");
       out.freeCancelUntil = form.cancelDay ? (form.cancelTime ? `${form.cancelDay}T${form.cancelTime}` : form.cancelDay) : null;
     }
     return out as HotelChanges;
@@ -114,7 +121,7 @@ export function HotelEditor({ groups, minDate, maxDate, stay, date, status, onSa
       </div>
       <StatusField status={form.status} onChange={set("status")} />
       <WhoField groups={groups} who={form.who} setWho={(w) => setForm((f) => ({ ...f, who: typeof w === "function" ? w(f.who) : w }))} />
-      <TextField label="Address" value={form.address} maxLength={300} placeholder="Address, city, country" onChange={(v) => setForm((f) => ({ ...f, address: v, placeId: "" }))} />
+      <TextField label="Address" value={form.address} maxLength={300} placeholder="Address, city, country" onChange={(v) => setForm((f) => ({ ...f, address: v, placeId: v === start.address ? start.placeId : "" }))} />
       <div className="edit-section">
         <TextField label="Confirmation number" value={form.confirmation} maxLength={200} onChange={set("confirmation")} />
         <TextField label="Room" value={form.room} maxLength={200} placeholder="Twin, 2BR villa…" onChange={set("room")} />

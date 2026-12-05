@@ -194,7 +194,7 @@ export function DateField({ label, value, onChange, min, max, name }: {
   );
 }
 
-export function StatusField({ status, onChange }: { status: "booked" | "needed"; onChange: (v: "booked" | "needed") => void }) {
+export function StatusField({ status, onChange }: { status: "booked" | "needed" | ""; onChange: (v: "booked" | "needed") => void }) {
   return (
     <div className="ai-row">
       <span className="ai-label">Booking</span>

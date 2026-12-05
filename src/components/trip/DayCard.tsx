@@ -2,7 +2,7 @@ import { Fragment, type MouseEvent, useEffect, useLayoutEffect, useRef, useState
 import type { Act, ActionItem, Group, LegColor, Outcome, Place, ResolvedDay, Status, Task, Vote, ActTiming } from "../../lib/types";
 import { diffLines, pairRewrites, type Change } from "../../lib/changeDiff";
 import { MAPS_PIN_ICON, focusOnMap, glanceOnMap, googleMapsUrl, placeKey } from "../../lib/mapPoints";
-import { COUNTRY, DOW, MON, actParts, mergeFlightsByRoute, mergeHotelsByName } from "../../lib/tripLogic";
+import { COUNTRY, DOW, MON, actParts, flightTileKey, mergeFlightsByRoute, mergeHotelsByName } from "../../lib/tripLogic";
 import type { FlightGroup, HotelGroup } from "../../lib/tripLogic";
 import { TransportBody } from "./TransportBody";
 import { HotelBody } from "./HotelCard";
@@ -531,7 +531,7 @@ export function DayCard({
           now: !!live, progress: live?.progress,
           menu: [
             bookedItem(g.ids, s),
-            ...editEntry(g.ids, entryEditor?.editTransport),
+            ...editEntry(g.ids, entryEditor ? (id: string) => entryEditor.editTransport(id, flightTileKey(g)) : undefined),
             copyItem({ day: d.date, tile: g.ids[0] }),
             ...(ticket ? [{ label: "Ticket", icon: "ticket" as const, href: ticket }] : []),
             ...(search ? [{ label: "Search this route", icon: "search" as const, href: search }] : []),

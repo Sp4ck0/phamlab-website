@@ -260,6 +260,10 @@ export interface FlightGroup {
 const segmentsKey = (segs?: Segment[]) =>
   (segs ?? []).map((s) => `${s.airline ?? s.carrier ?? ""}${s.number ?? ""}@${s.depart ?? ""}`).join(",");
 
+/** What makes two transport rows the same tile. */
+export const flightTileKey = (f: Pick<Flight, "mode" | "route" | "detail" | "segments">) =>
+  `${f.mode || "flight"}|${f.route}|${f.detail || ""}|${segmentsKey(f.segments)}`;
+
 export function mergeFlightsByRoute(
   allFlights: Flight[],
   date: string,
@@ -273,7 +277,7 @@ export function mergeFlightsByRoute(
     const id = flightId(date, f);
     const ids = Array.isArray(f.who) ? f.who : [f.who];
     const status = statusOf(ticks, id, f.status);
-    const key = `${f.mode || "flight"}|${f.route}|${f.detail || ""}|${segmentsKey(f.segments)}`;
+    const key = flightTileKey(f);
     if (byKey.has(key)) {
       const g = byKey.get(key)!;
       g.who.push(...ids);

@@ -8,7 +8,8 @@ export interface EntryEditing {
   add: (kind: EntryKind, date: string, route?: string) => void;
   /** The hotel stay or transport row with this row id (a tile's `srcs` / `ids`). */
   editHotel: (src: string) => void;
-  editTransport: (id: string) => void;
+  /** `tile` is `flightTileKey` of what was shown. */
+  editTransport: (id: string, tile: string) => void;
   /** Told the days about to be written by the reader's own edit. */
   onWrite: (listener: (dates: string[]) => void) => () => void;
 }

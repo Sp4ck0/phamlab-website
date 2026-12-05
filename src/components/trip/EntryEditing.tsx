@@ -41,8 +41,8 @@ export function EntryEditingProvider({ days, groups, ticks, onAddActivity, onSav
     const stay = storedStay(live.current, src);
     if (stay) setOpen({ kind: "hotel", stay });
   }, []);
-  const editTransport = useCallback((id: string) => {
-    const flight = storedFlight(live.current, id);
+  const editTransport = useCallback((id: string, tile: string) => {
+    const flight = storedFlight(live.current, id, tile);
     if (flight) setOpen({ kind: "transport", flight });
   }, []);
   const onWrite = useCallback((listener: (dates: string[]) => void) => {
@@ -76,7 +76,9 @@ export function EntryEditingProvider({ days, groups, ticks, onAddActivity, onSav
     if (open.kind === "hotel") {
       const { stay } = open;
       const { date, name, who, start, end } = stay;
-      const status: Status = stay.rows.some((r) => (ticks[r.id] ?? r.hotel.status) === "needed") ? "needed" : "booked";
+      // Nights that disagree show neither choice, so either one can be picked for the whole stay.
+      const said = new Set(stay.rows.map((r) => ticks[r.id] ?? r.hotel.status));
+      const status: Status | "" = said.size === 1 ? [...said][0] : "";
       const fromItem = stay.rows.find((r) => r.hotel.fromItem)?.hotel.fromItem;
       return (
         <HotelEditor

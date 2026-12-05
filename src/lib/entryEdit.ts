@@ -1,6 +1,6 @@
 // Finding, in the stored days, the hotel stay or transport row a tile stands
 // for. The stay rules mirror convex/travel/stays.ts, which checks each write.
-import { flightId, hotelId } from "./tripLogic";
+import { flightId, flightTileKey, hotelId } from "./tripLogic";
 import type { Day, Flight, Hotel, Who } from "./types";
 
 const whoKey = (who: Who) => [...(Array.isArray(who) ? who : [who])].sort().join("+");
@@ -48,12 +48,16 @@ export function storedStay(days: Day[], src: string): StoredStay | null {
   return { date, name: booking.name, who: booking.who, start: days[first].date, end: days[last].date, hotel: merged as unknown as Hotel, rows };
 }
 
-/** The transport row a tile stands for, from its row id ("date|f|route|who"). */
-export function storedFlight(days: Day[], id: string): { date: string; row: Flight } | null {
+/**
+ * The transport row a tile stands for, from its row id ("date|f|route|who") and,
+ * since two bookings can share an id, what the tile shows (`flightTileKey`).
+ */
+export function storedFlight(days: Day[], id: string, tile?: string): { date: string; row: Flight } | null {
   const date = id.split("|")[0];
-  const row = days.find((d) => d.date === date)?.flights?.find((f) => flightId(date, f) === id);
+  const row = days.find((d) => d.date === date)?.flights?.find((f) => flightId(date, f) === id && (tile === undefined || flightTileKey(f) === tile));
   return row ? { date, row } : null;
 }
 
-/** The day after `date`. */
-export const nextDay = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) + 864e5).toISOString().slice(0, 10);
+const shift = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 864e5).toISOString().slice(0, 10);
+export const nextDay = (date: string) => shift(date, 1);
+export const prevDay = (date: string) => shift(date, -1);

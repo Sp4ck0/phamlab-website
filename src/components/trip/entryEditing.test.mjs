@@ -16,7 +16,8 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const { createRoot } = await import('react-dom/client');
 const { EntryEditingProvider } = await import('./EntryEditing.tsx');
 const { useEntryEditing } = await import('./entryEditingContext.ts');
-const { storedStay } = await import('../../lib/entryEdit.ts');
+const { storedFlight, storedStay } = await import('../../lib/entryEdit.ts');
+const { flightTileKey } = await import('../../lib/tripLogic.ts');
 const h = React.createElement;
 
 const [D1, D2, D3] = ['2040-03-01', '2040-03-02', '2040-03-03'];
@@ -136,4 +137,10 @@ test('adding from a day starts with that day and what is known', async () => {
     await click(button('Save'));
     assert.deepEqual(calls.pop(), ['activity', D2, { text: 'Synthetic walk' }]);
   } finally { done(); }
+});
+
+test('two bookings sharing a route: the tile opens its own', () => {
+  const pair = ['1', '2'].map((number) => ({ who: 'a', route: 'AAA → BBB', status: 'needed', segments: [{ airline: 'ZZ', number }] }));
+  const at = [{ date: D1, hotels: [], flights: pair, acts: [] }];
+  assert.equal(storedFlight(at, `${D1}|f|AAA → BBB|a`, flightTileKey(pair[1])).row, pair[1]);
 });
