@@ -285,12 +285,10 @@ a{color:inherit}
 .notif-chip:hover{color:var(--text-primary);border-color:var(--text-muted)}
 .notif-chip[aria-pressed="true"]{background:var(--accent-1-tint);border-color:var(--accent-1);color:var(--text-primary)}
 .catfilter{display:grid;gap:6px}
-.catfilter__row{display:flex;align-items:center;gap:8px}
 .catfilter button{font:inherit;font-size:12px;font-weight:600;min-height:34px;border-radius:999px;cursor:pointer;border:1px solid var(--border);background:var(--card);color:var(--text-muted)}
 .catfilter button:disabled{opacity:.5;cursor:default}
-.catfilter__chip{flex:1;text-align:left;padding:0 12px}
+.catfilter__chip{text-align:left;padding:0 12px}
 .catfilter .catfilter__chip[aria-pressed="true"]{background:var(--accent-1-tint);border-color:var(--accent-1);color:var(--text-primary)}
-.catfilter__only{padding:0 12px}
 .catfilter__all{margin-top:4px}
 .notif-chips .notify__note{font-size:12px;color:var(--text-muted);align-self:center}
 .notif-help{display:block;font-size:13px;color:var(--text-secondary)}
