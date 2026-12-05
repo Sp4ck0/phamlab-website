@@ -924,11 +924,11 @@ test('today\'s card marks "now" in the destination\'s time on the rail: a line b
 const timelineView = async (days, extra = {}) => {
   const { DetailedView } = await import('./DetailedView.tsx');
   const { Routes, Route } = await import('react-router-dom');
-  const { useShowAiFocus } = await import('../../hooks/useAiFocus.tsx');
+  const { useAiFocusFeed } = await import('../../hooks/useAiFocus.tsx');
   window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} }); // reduced motion: instant scrolls
   window.HTMLElement.prototype.scrollIntoView = () => {};
   const out = { show: null };
-  function Pointer() { out.show = useShowAiFocus(); return null; }
+  function Pointer() { out.show = useAiFocusFeed().enqueue; return null; } // pointers as the AI's arrive
   const shared = { days, legColors: days.map(() => props.legColor), weather: {}, groups: [], ticks: {}, onlyGaps: false, onOnlyGapsChange() {}, filterRef: { current: null }, onToggle() {}, actionItems: [], proposedItems: [], pendingVotes: {}, onVote() {}, actionItemsDone: {}, onToggleActionItem() {}, ...extra };
   const tree = (list) => React.createElement(DefaultRouter, { initialEntries: ['/trip/synthetic'] },
     React.createElement(Routes, null, React.createElement(Route, { path: '/trip/:slug', element: React.createElement(React.Fragment, null, React.createElement(DetailedView, { ...shared, days: list }), React.createElement(Pointer)) })));
@@ -1141,26 +1141,80 @@ test('the server filling in a place\'s Google id while an AI edit plays doesn\'t
   assert.equal(flashed, false);
 });
 
-test('a pointer at another day still ends an AI edit\'s playback', async () => {
+test('a pointer at another day waits for the playback to finish, then that day plays too, in order', async () => {
   localStorage.clear();
   const { resolveDays } = await import('../../lib/tripLogic.ts');
-  const other = { ...day, date: '2040-01-03', _d: new Date(2040, 0, 3), acts: ['Synthetic elsewhere'] };
-  const before = resolveDays({ days: [{ ...day, acts: ['Synthetic one oldword', 'Synthetic two oldtwo'] }, other] });
-  const after = resolveDays({ days: [{ ...day, acts: ['Synthetic one newword', 'Synthetic two newtwo'] }, other] });
+  const other = { ...day, date: '2040-01-03', _d: new Date(2040, 0, 3), acts: ['Synthetic elsewhere oldelse'] };
+  const before = resolveDays({ days: [{ ...day, acts: ['Synthetic one oldword'] }, other] });
+  const after = resolveDays({ days: [{ ...day, acts: ['Synthetic one newword'] }, { ...other, acts: ['Synthetic elsewhere newelse'] }] });
   const out = await timelineView(before);
   const restore = fakeLayout();
+  const rec = recordChanges(out.view.container);
   try {
-    const [section] = dayCards(out.view.container);
-    act(() => section.querySelector('.day-head-btn').click());
+    for (const b of out.view.container.querySelectorAll('.day-head-btn')) act(() => b.click());
     out.setDays(after);
     act(() => out.show({ slug: 'synthetic', target: { kind: 'day', date: day.date }, nonce: 'n1' }));
     await wait(600);
-    assert.ok(section.querySelector('.chg-inline')); // playing
     act(() => out.show({ slug: 'synthetic', target: { kind: 'day', date: other.date }, nonce: 'n2' }));
-    await wait(50);
-    assert.equal(section.querySelector('.chg-inline, .chg-new, .chg-gone'), null); // ended: the day as it really is
-    assert.match(section.textContent, /newtwo/);
-  } finally { restore(); out.view.close(); localStorage.clear(); }
+    await wait(9000);
+    assert.deepEqual(rec.seen.map(([, phase, words]) => `${phase} ${words}`), ['red oldword', 'green newword', 'red oldelse', 'green newelse']);
+  } finally { rec.stop(); restore(); out.view.close(); localStorage.clear(); }
+});
+
+test('a second AI edit to the day being played waits its turn, then plays from the first', async () => {
+  localStorage.clear();
+  const { resolveDays } = await import('../../lib/tripLogic.ts');
+  const { saveFollowAi } = await import('../../lib/followAi.ts');
+  const { claimActiveTab, releaseActiveTab } = await import('../../lib/activeTab.ts');
+  const version = (word) => resolveDays({ days: [{ ...day, acts: [`Synthetic one ${word}`] }] });
+  saveFollowAi(true); claimActiveTab(); // the page holds an edit until its pointer's turn
+  const out = await timelineView(version('first'));
+  const restore = fakeLayout();
+  const rec = recordChanges(out.view.container);
+  try {
+    act(() => dayCards(out.view.container)[0].querySelector('.day-head-btn').click());
+    out.setDays(version('second'));
+    act(() => out.show({ slug: 'synthetic', target: { kind: 'day', date: day.date }, nonce: 'n1' }));
+    await wait(600);
+    out.setDays(version('third'));
+    act(() => out.show({ slug: 'synthetic', target: { kind: 'day', date: day.date }, nonce: 'n2' }));
+    await wait(9500);
+    assert.deepEqual(rec.seen.map(([, phase, words]) => `${phase} ${words}`), ['red first', 'green second', 'red second', 'green third']);
+  } finally { rec.stop(); restore(); out.view.close(); releaseActiveTab(); saveFollowAi(false); localStorage.clear(); }
+});
+
+test('AI pointers queue in order; two waiting at one day merge; the reader\'s own goes first', async () => {
+  const { useAiFocusFeed, useShowAiFocus, useAiFocus, useQueuedAiFocus } = await import('../../hooks/useAiFocus.tsx');
+  const { Routes, Route } = await import('react-router-dom');
+  let api;
+  function Probe() {
+    api = { ...useAiFocusFeed(), show: useShowAiFocus(), day: useAiFocus('day'), clear: useAiFocus('clearMarks').focus, queued: useQueuedAiFocus() };
+    return null;
+  }
+  const view = mount(React.createElement(DefaultRouter, { initialEntries: ['/trip/synthetic'] },
+    React.createElement(Routes, null, React.createElement(Route, { path: '/trip/:slug', element: React.createElement(Probe) }))));
+  const at = (nonce, date) => ({ slug: 'synthetic', target: { kind: 'day', date }, nonce });
+  const order = () => api.queued.map((f) => f.nonce);
+  try {
+    act(() => api.enqueue(at('a', '2040-01-01')));
+    act(() => api.day.claim('a'));
+    act(() => { api.enqueue(at('b', '2040-01-02')); api.enqueue(at('c', '2040-01-03')); api.enqueue(at('d', '2040-01-02')); });
+    assert.deepEqual(order(), ['d', 'c']); // d took b's place
+    assert.equal(api.day.focus, null); // nothing else is offered while one plays
+    act(() => api.enqueue({ slug: 'synthetic', target: { kind: 'clearMarks' }, nonce: 'x' }));
+    assert.equal(api.clear.nonce, 'x'); // doesn't wait
+    act(() => api.day.consume('a'));
+    assert.equal(api.day.focus.nonce, 'd');
+    act(() => api.show(at('mine', '2040-01-09')));
+    assert.equal(api.day.focus.nonce, 'mine');
+    assert.deepEqual(order(), ['mine', 'd', 'c']);
+  } finally { view.close(); }
+});
+
+test('a playback is quicker the more waits behind it, and full length again with nothing waiting', async () => {
+  const { pacedMs } = await import('../../hooks/useChangeQueue.ts');
+  const lengths = [0, 1, 2, 3, 20].map((n) => pacedMs(3400, n));
+  assert.deepEqual(lengths, [3400, 2040, 1224, 734, 250]);
 });
 
 test('an AI edit nothing on screen shows (a booking\'s status), with a pointer at its tile: the tile still scrolls into view and blinks', async () => {
@@ -1185,28 +1239,26 @@ test('an AI edit nothing on screen shows (a booking\'s status), with a pointer a
   } finally { restore(); out.view.close(); localStorage.clear(); }
 });
 
-test('a pointer at a to-do, or the reader\'s own edit to the day, still ends an AI edit\'s playback', async () => {
+test('the reader\'s own edit to the day still ends an AI edit\'s playback', async () => {
+  localStorage.clear();
   const { resolveDays } = await import('../../lib/tripLogic.ts');
   const before = resolveDays({ days: [{ ...day, acts: ['Synthetic one oldword', 'Synthetic two oldtwo'] }] });
   const after = resolveDays({ days: [{ ...day, acts: ['Synthetic one newword', 'Synthetic two newtwo'] }] });
   const mine = resolveDays({ days: [{ ...day, acts: ['Synthetic one newword', 'Synthetic two mine'] }] });
-  for (const interrupt of ['todo', 'own edit']) {
-    localStorage.clear();
-    const out = await timelineView(before);
-    const restore = fakeLayout();
-    try {
-      const [section] = dayCards(out.view.container);
-      act(() => section.querySelector('.day-head-btn').click());
-      out.setDays(after);
-      act(() => out.show({ slug: 'synthetic', target: { kind: 'day', date: day.date }, nonce: 'n1' }));
-      await wait(600);
-      assert.ok(section.querySelector('.chg-inline'), interrupt); // playing
-      if (interrupt === 'todo') act(() => out.show({ slug: 'synthetic', target: { kind: 'actionItem', id: 'synthetic-item' }, nonce: 'n2' }));
-      else out.setDays(mine);
-      await wait(50);
-      assert.equal(section.querySelector('.chg-inline, .chg-new, .chg-gone'), null, interrupt); // ended: the day as it really is
-    } finally { restore(); out.view.close(); localStorage.clear(); }
-  }
+  const out = await timelineView(before);
+  const restore = fakeLayout();
+  try {
+    const [section] = dayCards(out.view.container);
+    act(() => section.querySelector('.day-head-btn').click());
+    out.setDays(after);
+    act(() => out.show({ slug: 'synthetic', target: { kind: 'day', date: day.date }, nonce: 'n1' }));
+    await wait(600);
+    assert.ok(section.querySelector('.chg-inline')); // playing
+    out.setDays(mine);
+    await wait(50);
+    assert.equal(section.querySelector('.chg-inline, .chg-new, .chg-gone'), null); // ended: the day as it really is
+    assert.match(section.textContent, /mine/);
+  } finally { restore(); out.view.close(); localStorage.clear(); }
 });
 
 test('InlineDiff: paused holds the old words; then old (red) → new (green) → plain; new texts start over; a short ms still shows both', async () => {
