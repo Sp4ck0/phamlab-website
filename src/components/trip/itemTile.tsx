@@ -15,6 +15,8 @@ export interface ItemTileArgs {
   item: DayItem;
   domId: string;
   time?: string;
+  // "Clashes with …": the itinerary entries at this proposal's time.
+  conflict?: string;
   // The day the tile sits on (a day card), or the day its draft is drawn against (the list).
   day?: { day: ResolvedDay; dayNumber: number };
   // A day card: "Add to itinerary" adds it to this day. The list: the reader picks one of `promoteDays`.
@@ -152,7 +154,7 @@ export function describeItemTile(a: ItemTileArgs): DescribedItem {
     defaultOpen: open,
     forceOpen: !!a.editor,
     tile: {
-      domId: a.domId, time: a.time, icon, title, warn: !proposed && open,
+      domId: a.domId, time: a.time, conflict: a.conflict, icon, title, warn: !proposed && open,
       menu: [...doneItem, ...chooseItem, ...a.menu],
       kind: proposed ? "Proposal" : "To-do",
       meta: [!proposed && done ? "Done" : undefined, what, range, who ? gapLabel(who, a.groups, start ?? date ?? "")?.label : undefined, priority ? `${PRIORITY_LABELS[priority]} priority` : undefined].filter(Boolean).join(" · "),
@@ -177,6 +179,7 @@ export function describeItemTile(a: ItemTileArgs): DescribedItem {
               {draftBody}
             </div>
           )}
+          {a.conflict && <p className="tl-clash-note">⚠&#xFE0E; {a.conflict}. Adding it keeps both.</p>}
           {proposed ? (
             <ProposedActions
               id={id}
