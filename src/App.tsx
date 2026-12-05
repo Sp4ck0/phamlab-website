@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { useConvexAuth, useQuery } from "convex/react";
 import { api } from "@convex/api";
@@ -20,6 +21,7 @@ import { RouteScrollPolicy } from "./components/trip/TripEntryBoundary";
 import { FollowAiEdits } from "./components/FollowAiEdits";
 import { AiFocusProvider } from "./hooks/useAiFocus";
 import { useOffline } from "./hooks/useOffline";
+import { setMapsEnabled } from "./lib/googleMaps";
 
 // Shown while the entry redirect waits on auth/access, instead of a blank page.
 function BootSpinner() {
@@ -75,11 +77,21 @@ function Home() {
   return <Navigate to={target ?? "/unlock"} replace />;
 }
 
+// Hands the live map switch to the Maps loader (ride links geocode outside the trip map).
+function MapsSwitch() {
+  const on = useQuery(api.appConfig.features)?.map;
+  useEffect(() => {
+    if (on !== undefined) setMapsEnabled(on);
+  }, [on]);
+  return null;
+}
+
 export default function App() {
   return (
     <AiFocusProvider>
     <RouteScrollPolicy />
     <FollowAiEdits />
+    <MapsSwitch />
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/unlock" element={<UnlockPage />} />
