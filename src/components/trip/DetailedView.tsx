@@ -71,6 +71,7 @@ interface Props {
   cityPhoto?: CityPhotoFetcher;
   // A photo of a place on a tile.
   placePhoto?: PlacePhotoFetcher;
+  canLookUpPlaces?: boolean;
 }
 
 // One change of an AI edit plays this long (the longest .chg-* animation), less
@@ -141,7 +142,7 @@ function CurrentDay({ rows, shownRows, todayId, todayOpen, setJumped, onJump, on
 
 // Unified itinerary; name retained to keep the detail renderer's consumer small.
 export function DetailedView({ days, legColors, weather, groups, ticks, onlyGaps, isGap, dayGaps, onOnlyGapsChange, filterRef, onDaysControl,
-  onToggle, actionItems, proposedItems, pendingVotes, onVote, actionItemsDone, onToggleActionItem, onEditActivity, onRemoveActivity, itemTasks, storedItems, onUpdateItem, onRemoveItem, onPromote, onUnpromote, onSetOutcome, cityPhoto, placePhoto }: Props) {
+  onToggle, actionItems, proposedItems, pendingVotes, onVote, actionItemsDone, onToggleActionItem, onEditActivity, onRemoveActivity, itemTasks, storedItems, onUpdateItem, onRemoveItem, onPromote, onUnpromote, onSetOutcome, cityPhoto, placePhoto, canLookUpPlaces }: Props) {
   const prefix = useId();
   const nowMs = useNow();
   // A day the AI just edited keeps showing its old content until the page is
@@ -578,7 +579,7 @@ export function DetailedView({ days, legColors, weather, groups, ticks, onlyGaps
             }} onToggle={onToggle} dayActionItems={actionItems.filter(item => item.date !== undefined && item.date <= d.date && d.date <= (item.endDate ?? item.date))}
             dayProposed={proposedItems.filter(t => t.scope.kind !== "trip" && coversDay(t.scope, d.date))}
             pendingVotes={pendingVotes} onVote={onVote}
-            actionItemsDone={actionItemsDone} onToggleActionItem={onToggleActionItem} onEditActivity={editActivity} onRemoveActivity={removeActivity} itemTasks={itemTasks} storedItems={storedItems} onUpdateItem={onUpdateItem} onRemoveItem={onRemoveItem} onPromote={onPromote} onUnpromote={onUnpromote} onSetOutcome={onSetOutcome} cityPhoto={cityPhoto} placePhoto={placePhoto} />
+            actionItemsDone={actionItemsDone} onToggleActionItem={onToggleActionItem} onEditActivity={editActivity} onRemoveActivity={removeActivity} itemTasks={itemTasks} storedItems={storedItems} onUpdateItem={onUpdateItem} onRemoveItem={onRemoveItem} onPromote={onPromote} onUnpromote={onUnpromote} onSetOutcome={onSetOutcome} cityPhoto={cityPhoto} placePhoto={placePhoto} canLookUpPlaces={canLookUpPlaces} />
           </Fragment>
         ))}
         {ghostAt === -1 && ghostDay}

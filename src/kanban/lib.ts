@@ -135,19 +135,56 @@ async function prepareImage(file: File): Promise<{ blob: Blob; w: number; h: num
   return { blob, w, h };
 }
 
-/** Upload images to Convex storage; returns the { id, w, h } the mutations take. */
-export async function uploadImages(files: File[], getUploadUrl: () => Promise<string>) {
+const THUMB_EDGE = 640; // long edge of a tile preview: a ~300px tile on a 2x screen
+
+/** A small copy for the board tile, or null when there is none to gain (a GIF would stop
+ *  moving; a small image, or a copy no smaller, saves nothing) or it can't be made. */
+async function makeThumb(blob: Blob, w: number, h: number): Promise<Blob | null> {
+  const scale = THUMB_EDGE / Math.max(w, h);
+  if (blob.type === "image/gif" || scale >= 1) return null;
+  try {
+    const bitmap = await createImageBitmap(blob);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(w * scale));
+    canvas.height = Math.max(1, Math.round(h * scale));
+    const ctx = canvas.getContext("2d")!;
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    const encode = (type: string) => new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.8));
+    let thumb = await encode("image/webp");
+    if (thumb?.type !== "image/webp") {
+      // A browser that can't write WebP (Safari): JPEG, on white where the image is see-through.
+      ctx.globalCompositeOperation = "destination-over";
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      thumb = await encode("image/jpeg");
+    }
+    return thumb && thumb.size < blob.size ? thumb : null;
+  } catch {
+    return null; // the tile shows the full image
+  }
+}
+
+async function uploadBlob(blob: Blob, getUploadUrl: () => Promise<string>) {
+  const res = await fetch(await getUploadUrl(), {
+    method: "POST",
+    headers: { "Content-Type": blob.type },
+    body: blob,
+  });
+  if (!res.ok) throw new Error("Upload failed");
+  const { storageId } = (await res.json()) as { storageId: string };
+  return storageId;
+}
+
+/** Upload images to Convex storage; returns the { id, w, h } the mutations take.
+ *  `thumbs`: also upload a small preview (`thumb`) of each, for images a tile can show. */
+export async function uploadImages(files: File[], getUploadUrl: () => Promise<string>, { thumbs = false } = {}) {
   return Promise.all(
     files.map(async (file) => {
       const { blob, w, h } = await prepareImage(file);
-      const res = await fetch(await getUploadUrl(), {
-        method: "POST",
-        headers: { "Content-Type": blob.type },
-        body: blob,
-      });
-      if (!res.ok) throw new Error("Upload failed");
-      const { storageId } = (await res.json()) as { storageId: string };
-      return { id: storageId, w, h };
+      const small = thumbs ? await makeThumb(blob, w, h) : null;
+      const id = await uploadBlob(blob, getUploadUrl);
+      return { id, w, h, ...(small ? { thumb: await uploadBlob(small, getUploadUrl) } : {}) };
     })
   );
 }
