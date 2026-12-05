@@ -1,13 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { forAccount, formatAmount, formatDay } from './transactions.ts';
-import { accessTokenFrom } from './tellerConnect.ts';
+import { institutionNameFrom, isOAuthReturn, parseLinkSession } from './plaidLink.ts';
 
 // All data here is made up.
-test('an amount keeps the sign the bank gave it', () => {
+test('a charge is negative and money in is positive', () => {
   assert.equal(formatAmount(12.5), '$12.50');
   assert.equal(formatAmount(-12.5), '-$12.50');
   assert.equal(formatAmount(0), '$0.00');
+});
+
+test('other currencies keep their own symbol, and an unknown code never throws', () => {
+  assert.equal(formatAmount(-12.5, 'EUR'), '-€12.50');
+  assert.equal(formatAmount(-12.5, 'USD'), '-$12.50');
+  assert.equal(formatAmount(12.5, 'not-a-code'), '12.50 not-a-code');
 });
 
 test('a day is shown without a year in the current year, with it otherwise', () => {
@@ -30,9 +36,27 @@ test('one account, or all of them', () => {
   assert.deepEqual(forAccount(rows, 'acc_9'), []);
 });
 
-test('the access token is found wherever Teller puts it', () => {
-  assert.equal(accessTokenFrom({ accessToken: 'token_a' }), 'token_a');
-  assert.equal(accessTokenFrom({ enrollment: { accessToken: 'token_b' } }), 'token_b');
-  assert.equal(accessTokenFrom({}), null);
-  assert.equal(accessTokenFrom(null), null);
+test('the bank name comes from what Link reports, trimmed, or nothing', () => {
+  assert.equal(institutionNameFrom({ institution: { name: ' Sample Bank ' } }), 'Sample Bank');
+  assert.equal(institutionNameFrom({ institution: { name: '  ' } }), undefined);
+  assert.equal(institutionNameFrom({ institution: null }), undefined);
+  assert.equal(institutionNameFrom({}), undefined);
+  assert.equal(institutionNameFrom(null), undefined);
+});
+
+test('a return from a bank is recognised by Plaid\'s oauth_state_id', () => {
+  assert.equal(isOAuthReturn('?oauth_state_id=abc-123'), true);
+  assert.equal(isOAuthReturn('?x=1&oauth_state_id=abc-123'), true);
+  assert.equal(isOAuthReturn(''), false);
+  assert.equal(isOAuthReturn('?other=1'), false);
+});
+
+test('a saved link session comes back only if it is whole', () => {
+  const session = { linkToken: 'link-sandbox-sample', reconnect: false };
+  assert.deepEqual(parseLinkSession(JSON.stringify(session)), session);
+  assert.deepEqual(parseLinkSession(JSON.stringify({ ...session, reconnect: true })), { ...session, reconnect: true });
+  for (const raw of [null, '', 'nope', 'null', '{}', JSON.stringify({ linkToken: '', reconnect: false }),
+    JSON.stringify({ linkToken: 'x' }), JSON.stringify({ linkToken: 1, reconnect: false })]) {
+    assert.equal(parseLinkSession(raw), null, String(raw));
+  }
 });
