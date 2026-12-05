@@ -2022,6 +2022,25 @@ test('editing an activity: the editor opens with the title and description apart
   } finally { view.close(); }
 });
 
+test('an activity ending after midnight has a calendar event ending the next day', async () => {
+  const { actUrl } = await import('../../lib/calendar.ts');
+  const url = actUrl({ text: 'Synthetic late show', time: '23:00', endTime: '01:00' }, { date: '2040-01-02', city: 'Synthetic City', country: 'JP', acts: [] }, 1);
+  assert.equal(new URL(url).searchParams.get('dates'), '20400102T230000/20400103T010000');
+});
+
+test('editing an activity that ends after midnight: marked next day, and it saves', async () => {
+  const synthetic = { ...day, country: 'TH', acts: [{ time: '23:00', endTime: '01:00', text: 'Synthetic late show' }] };
+  const edits = [];
+  const view = mount(React.createElement(Stateful, { ...props, day: synthetic, days: [synthetic], expanded: true, onEditActivity: async (...a) => { edits.push(a); } }));
+  try {
+    const edit = menuItem(openMenu(view.container.querySelector('.tl-tile')), 'Edit');
+    act(() => edit.click());
+    assert.equal(view.container.querySelector('.ai-editor .ai-nextday').textContent, 'next day');
+    await act(async () => { view.container.querySelector('.ai-editor button[type=submit]').click(); });
+    assert.equal(JSON.stringify(edits.pop()[5]), '{}'); // saved without complaint, timing untouched
+  } finally { view.close(); }
+});
+
 test('editing an activity: its time is in the editor; "No time" clears it, a text-only edit leaves it alone', async () => {
   // (Typing a new time is checked in a real browser: react-dom loads here before jsdom's document,
   // so it doesn't see input events and a typed change never reaches onChange.)
