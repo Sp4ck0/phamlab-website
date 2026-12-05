@@ -344,7 +344,7 @@ export function TripMap({ points, days, route, weatherStops, candidates, propose
   useEffect(() => {
     const map = mapInstance.current;
     if (!mapReady || !map || !myPos) return;
-    const content = Object.assign(document.createElement("div"), { className: "map-pin map-you" });
+    const content = Object.assign(document.createElement("div"), { className: "map-you" });
     const you = new google.maps.marker.AdvancedMarkerElement({ map, position: myPos, title: "You are here", content, anchorTop: "-50%", zIndex: 1000 });
     return () => {
       you.map = null;
