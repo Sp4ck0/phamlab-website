@@ -1,3 +1,7 @@
+// How long that blink lasts, and so how long a pointer that only blinks stays
+// before the next one takes the page.
+export const BLINK_MS = 1800;
+
 // Blink an element to show where the AI just pointed (.ai-focus-flash).
 export function flash(el: HTMLElement) {
   el.classList.remove("ai-focus-flash");

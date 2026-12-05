@@ -4,12 +4,12 @@ import { gapLabel } from "../../lib/tripLogic";
 import { dueLabel, dueState } from "../../lib/dueDates";
 import { kindLabel, PRIORITY_LABELS, priorityRank, scopeStart } from "../../lib/tasks";
 import type { ActionItemFields } from "../../hooks/useActionItemEdits";
-import { useAiFocus } from "../../hooks/useAiFocus";
+import { useAiFocus, useQueuedAiFocus } from "../../hooks/useAiFocus";
 import { useRecentChanges } from "../../hooks/useRecentChanges";
 import { useHoldForAi } from "../../hooks/useHoldForAi";
 import { sanitizeHtml } from "../../lib/sanitizeHtml";
 import { useUndoableDelete } from "../../hooks/useUndoableDelete";
-import { afterScroll, flash, scrollBehavior, SETTLE_MS } from "../../lib/flash";
+import { BLINK_MS, afterScroll, flash, scrollBehavior, SETTLE_MS } from "../../lib/flash";
 import { ActionItemEditor } from "./ActionItemEditor";
 import { ProposedItems } from "./ProposedItems";
 import { ShareLinkButton } from "./ShareLinkButton";
@@ -17,6 +17,9 @@ import { PencilIcon, PlaceLinks, ScopeLinks, TrashIcon } from "./taskParts";
 import { DueDateInput } from "./DueDateInput";
 import { TaskRow } from "./TaskRow";
 import { UndoBar } from "./UndoBar";
+
+// How long an item's change (or the ghost of a removed one) shows.
+const CHANGE_MS = 4200;
 
 interface Props {
   // Every task for the trip. High-priority ones are also listed in the panel at the top.
@@ -100,13 +103,14 @@ export function ActionItems({
   // The AI (mcpFocus.ts) or a shared link pointed at a task: scroll to it and
   // blink it. A done task sits in a collapsed list, so open that first; the task
   // may also not have arrived yet, so wait for it.
-  const { focus: itemFocus, consume } = useAiFocus("actionItem");
+  const { focus: itemFocus, claim, consume } = useAiFocus("actionItem");
   const { focus: taskFocus } = useAiFocus("task");
   const focus = itemFocus ?? taskFocus;
   // When the AI edited the item, show what changed instead of a plain blink: the
   // old wording stays above it, struck through, while the row glows. An item it
   // removed is shown the same way (useRecentChanges remembers the "before").
-  const recent = useRecentChanges(items, (i) => i.id, useHoldForAi());
+  const queuedItems = useQueuedAiFocus().flatMap((f) => (f.target.kind === "actionItem" ? [f.target.id] : []));
+  const recent = useRecentChanges(items, (i) => i.id, useHoldForAi(), queuedItems);
   // The reader's own edit shows at once; only the AI's is held for its focus signal.
   const updateItem: typeof onUpdateItem = (id, fields) => {
     recent.skip(id);
@@ -118,11 +122,14 @@ export function ActionItems({
     if (!diff && !ghost) return;
     if (ghost) document.getElementById("removed-item")?.scrollIntoView({ block: "center", behavior: scrollBehavior() });
     const t = setTimeout(() => {
-      if (diff) document.getElementById(`ai-row-${diff.id}`)?.classList.remove("chg-row");
       setDiff(null);
       setGhost(null);
-    }, 4200);
-    return () => clearTimeout(t);
+    }, CHANGE_MS);
+    return () => {
+      clearTimeout(t);
+      // Also when the next pointer's change replaces this one.
+      if (diff) document.getElementById(`ai-row-${diff.id}`)?.classList.remove("chg-row");
+    };
   }, [diff, ghost]);
   useEffect(() => {
     if (!focus) return;
@@ -132,7 +139,7 @@ export function ActionItems({
       const removed = focus.target.kind === "actionItem" ? focus.target.id : null;
       if (!removed || !recent.peek(removed)?.gone) return;
       const t = setTimeout(() => {
-        consume(focus.nonce);
+        consume(focus.nonce, CHANGE_MS);
         const prev = recent.take(removed)?.prev;
         if (prev) setGhost(prev);
       }, SETTLE_MS);
@@ -142,7 +149,7 @@ export function ActionItems({
     const t = setTimeout(() => {
       const el = document.getElementById(rowDomId(task));
       if (!el) return;
-      consume(focus.nonce);
+      claim(focus.nonce);
       const change = focus.target.kind === "actionItem" && task.editable && task.kind !== "proposed" ? recent.take(itemId(task)) : null;
       // An item the AI edited was held at its old text; once the page has
       // stopped scrolling, show the new text and play the change from the old.
@@ -152,11 +159,12 @@ export function ActionItems({
           setDiff({ id: itemId(task), prev: change.prev });
           document.getElementById(rowDomId(task))?.classList.add("chg-row");
         } else flash(el);
+        consume(focus.nonce, change?.prev && !change.gone ? CHANGE_MS : BLINK_MS);
       });
       el.scrollIntoView({ block: "center", behavior: scrollBehavior() });
     }, SETTLE_MS);
     return () => clearTimeout(t);
-  }, [focus, tasks, consume, recent]);
+  }, [focus, tasks, claim, consume, recent]);
 
   // What an item said before the AI changed it: struck through, then folded away.
   const ghostRow = (prev: ActionItem, id?: string) => (
