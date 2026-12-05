@@ -10,6 +10,7 @@ import { serverMessage } from "../lib/serverError";
 import { useKanbanBoard, useKanbanCard } from "../kanban/useKanbanBoard";
 import { useRememberTab } from "../hooks/useRememberTab";
 import { useAiCardFocus } from "../hooks/useAiFocus";
+import { BLINK_MS } from "../lib/flash";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { Lane } from "../kanban/components/Lane";
 import { LaneTabs } from "../kanban/components/LaneTabs";
@@ -134,7 +135,7 @@ export function KanbanPage() {
   useEffect(() => {
     if (!aiFocus) return;
     setOpenId(aiFocus.target.id);
-    consumeAiFocus(aiFocus.nonce);
+    consumeAiFocus(aiFocus.nonce, BLINK_MS);
   }, [aiFocus, consumeAiFocus]);
   const due = useDue(board);
   // While dragging, reordering happens against this local copy only — the
