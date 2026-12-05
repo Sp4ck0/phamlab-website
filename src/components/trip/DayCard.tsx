@@ -12,6 +12,8 @@ import { TileMenu, type TileMenuItem } from "./TileMenu";
 import { routeSearchUrl } from "../../lib/segments";
 import { RIDE_APPS, rideAppsFor, rideUrl } from "../../lib/rideHail";
 import { cachedLatLng, geocodePlace } from "../../hooks/useGeocodedPoints";
+import { useDayDistances } from "../../hooks/useDayDistances";
+import { DistancePill } from "./DistancePill";
 import { ALL_DAY, OWN_CLICK, TileStatePill, TimelineTile, type TimelineTileProps, type TileState } from "./TimelineTile";
 import { buildTimeline, timelineConflicts, timelineSpans, type ActRow, type DayItem, type TimelineEntry } from "../../lib/timeline";
 import type { TileOpen } from "../../hooks/useTileOpen";
@@ -104,6 +106,8 @@ interface Props {
   cityPhoto?: CityPhotoFetcher;
   // A photo of a place on a tile (a hotel, an activity's or an item's place with a Place ID).
   placePhoto?: PlacePhotoFetcher;
+  /** The site's map switch is on, so a place with no known position may be looked up for its distance. */
+  canLookUpPlaces?: boolean;
 }
 
 export function DayCard({
@@ -142,6 +146,7 @@ export function DayCard({
   onSetOutcome,
   cityPhoto,
   placePhoto,
+  canLookUpPlaces,
 }: Props) {
   const calendarApp = useCalendarApp();
   const [editingAct, setEditingAct] = useState<number | null>(null);
@@ -337,7 +342,14 @@ export function DayCard({
     return text && <p className="tl-clash-note">⚠&#xFE0E; {text}.</p>;
   };
   // Where the current time falls among the timed tiles (activities and timed transport).
-  const nowPos = isToday ? nowPosition(d, now, timelineSpans(entries, d)) : null;
+  const spans = isToday ? timelineSpans(entries, d) : [];
+  const nowPos = isToday ? nowPosition(d, now, spans) : null;
+  // Only gaps leaves the activities out, so distances between what is left would mislead.
+  const distances = useDayDistances(entries, { shown: expanded && !gapsOnly, canLookUp: !!canLookUpPlaces, nowPos, spans });
+  const distancePill = (key: string) => {
+    const chip = distances.get(key);
+    return chip ? <DistancePill chip={chip} /> : null;
+  };
   // The tile under way right now: a "Now" pill and a progress line along its header.
   const nowBits = (key: string) =>
     nowPos?.kind === "during" && nowPos.key === key
@@ -457,7 +469,12 @@ export function DayCard({
           ],
           className: `tl-hotel${unresolved ? " miss" : ""}`, nextUpLine: upText(g.srcs),
           photoPlaces: chosen ? photoPlacesOf([place]) : undefined,
-          headerEnd: <TileStatePill state={pill} label={pill === "needed" && !g.name ? "Not chosen" : undefined} />,
+          headerEnd: (
+            <>
+              {distancePill(entry.key)}
+              <TileStatePill state={pill} label={pill === "needed" && !g.name ? "Not chosen" : undefined} />
+            </>
+          ),
           children: (
             <>
               <HotelBody g={g} status={s} stay={stay} gapAfter={gapAfter} groups={groups} date={d.date} days={days} dayNumber={dayNumber} actions={false} showWho={false} />
@@ -578,7 +595,12 @@ export function DayCard({
           ...named.slice(1).flatMap((p) => [...mapsItem(p, `Open ${p.name} in Google Maps`), ...rideItems(p, true)]),
           ...onMapItems(named),
         ],
-        headerEnd: live?.pill,
+        headerEnd: (
+          <>
+            {live?.pill}
+            {distancePill(entry.key)}
+          </>
+        ),
         progress: live?.progress,
         photoPlaces: photoPlacesOf(named),
         children: editing ? (
@@ -785,6 +807,8 @@ export function DayCard({
                 }
                 const x = described[i]!;
                 const id = idOf(x.key);
+                const distance = e.kind === "item" ? distancePill(e.key) : null;
+                const tile = distance ? { ...x.tile, headerEnd: <>{distance}{x.tile.headerEnd}</> } : x.tile;
                 // A line at the current time sits between tiles; during a timed tile it is drawn inside that tile instead.
                 const lineBefore = nowPos &&
                   ((nowPos.kind === "before" || nowPos.kind === "between") ? nowPos.beforeKey === e.key : nowPos.kind === "untimed" && e.key === firstActKey);
@@ -792,7 +816,7 @@ export function DayCard({
                 return (
                   <Fragment key={e.key}>
                     {lineBefore && nowPos && nowPos.kind !== "during" && nowLine(nowPos, "now")}
-                    <TimelineTile {...x.tile} placePhoto={placePhoto} open={isOpenTile(x)} onToggle={() => tiles.toggle(id, x.defaultOpen)} onReveal={() => tiles.reveal(id)} />
+                    <TimelineTile {...tile} placePhoto={placePhoto} open={isOpenTile(x)} onToggle={() => tiles.toggle(id, x.defaultOpen)} onReveal={() => tiles.reveal(id)} />
                     {lineAfter && nowLine(nowPos, "now")}
                   </Fragment>
                 );

@@ -402,6 +402,7 @@ function TripPageEntry() {
 
           <Fragment key={trip._id}>
             <DetailedView
+              canLookUpPlaces={features?.map}
               days={resolvedDays}
               legColors={legColors}
               weather={weather}
