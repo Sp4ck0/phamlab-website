@@ -102,7 +102,7 @@ export function ActionItemEditor({ defaultKind, groups, minDate, maxDate, initia
   async function submit() {
     if (!title.trim() || !scopeOk || saving) return;
     if (kind === "proposed" && adds === "activity" && endTime && !(time && scope !== "trip")) return setError("Set a day and start time before an end time.");
-    if (kind === "proposed" && adds === "activity" && endTime && endTime <= time) return setError("End time must be after the start time.");
+    if (kind === "proposed" && adds === "activity" && endTime && endTime === time) return setError("End time can't be the same as the start time.");
     setSaving(true);
     setError("");
     try {
@@ -309,6 +309,7 @@ export function ActionItemEditor({ defaultKind, groups, minDate, maxDate, initia
                       <label className="ai-day">
                         Ends
                         <input type="time" className="due-input" value={endTime} onChange={(e) => setEndTime(e.target.value)} aria-label="End time (optional)" />
+                        {time && endTime && endTime < time && <span className="ai-nextday">next day</span>}
                       </label>
                       <label className="ai-field ai-act-text">
                         <span className="ai-label">As it reads on the day</span>

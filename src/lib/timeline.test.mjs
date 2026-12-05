@@ -179,6 +179,14 @@ test('inside an end time or a ride clashes, up to but not at its end', () => {
   assert.deepEqual(clashes({ ...ride, items: [proposal('p', '10:00')] })['item:p'], [`${DATE}|f|F1|a`]);
 });
 
+test('an end time earlier than the start runs into the next day', () => {
+  const late = { acts: acts({ text: 'x', time: '23:00', endTime: '01:00' }) };
+  assert.deepEqual(clashes({ ...late, items: [proposal('p', '23:30')] }), { 'item:p': ['act:0'], 'act:0': ['item:p'] }); // known end: not a maybe
+  assert.deepEqual(clashes({ ...late, items: [proposal('p', '22:00')] }), {});
+  const day = { date: DATE, acts: late.acts.map((r) => r.item) };
+  assert.equal(timelineSpans(build(late), day)[0].end, 25 * 60);
+});
+
 test('with no end time, starting inside the guessed length is a maybe', () => {
   const lunch = { acts: acts({ text: 'x', time: '13:00', tag: 'Food' }) };
   assert.deepEqual(clashes({ ...lunch, items: [proposal('p', '13:30')] }), { 'item:p': ['act:0?'], 'act:0': ['item:p?'] });

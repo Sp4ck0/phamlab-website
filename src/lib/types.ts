@@ -115,7 +115,8 @@ export type Tag = "" | "move" | "transit" | "event" | undefined;
 
 // An activity is either a plain string (legacy — no tag/time shown) or a
 // richer object with an optional tag pill and time prefix.
-// `endTime` (local HH:MM) is never displayed; it only sets the calendar link's end.
+// `endTime` (local HH:MM; earlier than `time` = the next day) isn't shown on the card: it
+// sets the calendar link's end, clash warnings and the Now line.
 // `allDay`: takes the whole day, like a hotel (no times; All day at the top of the day).
 // `text` is the title; `description` is an optional supporting line shown under it.
 // `who`: the group(s) joining; absent = everyone present that day.
