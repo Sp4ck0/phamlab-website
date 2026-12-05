@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { BOARD_COPY } from "./types";
-import type { Board, Card, Kind, LaneId, PersonId, Weight } from "./types";
+import type { Board, Card, CategoryKey, Kind, LaneId, PersonId, Weight } from "./types";
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
 
@@ -17,6 +17,52 @@ export function laneOf(board: Board, cardId: string): LaneId | null {
 /** The board type's lane wording, with any per-board overrides from the server applied. */
 export function boardLanes(board: Board) {
   return BOARD_COPY[board.type].lanes.map((l) => ({ ...l, ...board.laneLabels?.[l.id] }));
+}
+
+/**
+ * The lanes with the filtered-out cards left out. Done is cut to the cards the board has
+ * loaded (its newest DONE_PREVIEW until expanded) first: an older card's category isn't known
+ * until it is loaded, so `older` says how many weren't looked at.
+ */
+export function filterLanes(
+  lanes: Board["lanes"],
+  cards: Board["cards"],
+  hidden: ReadonlySet<CategoryKey>,
+  allDone: boolean
+) {
+  const looked = allDone ? lanes.settled : lanes.settled.slice(0, DONE_PREVIEW);
+  const keep = (ids: string[]) => ids.filter((id) => cards[id] && !hidden.has(cards[id].category ?? "none"));
+  return {
+    lanes: {
+      raised: keep(lanes.raised),
+      talking: keep(lanes.talking),
+      doing: keep(lanes.doing),
+      followup: keep(lanes.followup),
+      settled: keep(looked),
+    } as Board["lanes"],
+    older: lanes.settled.length - looked.length,
+  };
+}
+
+/**
+ * A drag happens among the visible cards only; this replays it on the full lanes. Only the
+ * dragged card moves, so the hidden ones keep their places: it goes before the visible card
+ * that now follows it, else after the one before it, else to the top of the lane.
+ */
+export function applyShownMove(full: Board["lanes"], shown: Board["lanes"], next: Board["lanes"], id: string) {
+  const ids = Object.keys(full) as LaneId[];
+  const from = ids.find((l) => shown[l].includes(id));
+  const to = ids.find((l) => next[l].includes(id));
+  if (!from || !to) return full;
+  const at = next[to].indexOf(id);
+  if (from === to && shown[from].indexOf(id) === at) return full;
+
+  const result = Object.fromEntries(ids.map((l) => [l, full[l].filter((x) => x !== id)])) as Board["lanes"];
+  const after = next[to][at + 1];
+  const before = next[to][at - 1];
+  const index = after ? result[to].indexOf(after) : before ? result[to].indexOf(before) + 1 : 0;
+  result[to].splice(index, 0, id);
+  return result;
 }
 
 /**
