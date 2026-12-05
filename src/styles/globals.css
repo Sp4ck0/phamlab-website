@@ -1020,6 +1020,20 @@ details.tour-box[open] summary::after{content:"Hide"}
 .tl-proposed-head{display:inline-flex;align-items:center;gap:8px}
 .tl-votes .vote-btn{padding:2px 9px;font-size:12.5px}
 .vote-btn:disabled{cursor:default;opacity:.6}
+/* A question: its heading, then its options. A pick is one button, marked round (pick one) or square (pick any). */
+.choice-block{margin:6px 0 18px;padding-left:12px;border-left:3px solid var(--proposal)}
+.choice-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.choice-question{margin:0;font-size:15px;overflow-wrap:anywhere}
+.choice-tools{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;margin-left:auto}
+.choice-block>.add-btn{margin-top:10px}
+.choice-block>.proposed-composer{margin-top:10px}
+.choice-form{display:grid;gap:10px}
+.ai-question{max-width:100%}
+.pick-mark{width:11px;height:11px;border:1.5px solid currentColor;border-radius:3px;flex:none}
+.pick-btn[data-pick="one"] .pick-mark{border-radius:50%}
+.pick-btn[aria-pressed="true"]{background:var(--good);border-color:var(--good);color:#fff}
+.pick-btn[aria-pressed="true"] .pick-mark{background:currentColor}
+.leading-pill{color:var(--good);border:1px solid var(--good)}
 .tl-proposed.tl-tile:has(.proposed-pill[data-outcome="dropped"]) .tl-title{text-decoration:line-through;text-decoration-color:var(--text-muted)}
 .vote-bar{display:flex;gap:6px}
 .vote-btn{font:inherit;font-size:13px;display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;border:1px solid var(--border);background:var(--card);color:var(--text-primary);cursor:pointer}

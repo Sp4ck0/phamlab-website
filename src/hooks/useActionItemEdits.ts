@@ -1,9 +1,9 @@
 import { useMutation } from "convex/react";
 import { api } from "@convex/api";
 import { useAccessCode } from "./useAccessCode";
-import type { ActionItem } from "../lib/types";
+import type { ActionItem, ChoicePick } from "../lib/types";
 
-export type ActionItemFields = Pick<ActionItem, "title" | "detail" | "date" | "endDate" | "who" | "kind" | "priority" | "places" | "time" | "proposes">;
+export type ActionItemFields = Pick<ActionItem, "title" | "detail" | "date" | "endDate" | "who" | "kind" | "priority" | "places" | "time" | "proposes" | "choiceId">;
 
 // Add / edit / remove a trip's custom Action Items (actionItems.ts). Anyone
 // with access to the trip can do this, same as check-offs and due dates. The
@@ -15,6 +15,10 @@ export function useActionItemEdits(slug: string) {
   const removeMut = useMutation(api.actionItems.removeActionItem);
   const promoteMut = useMutation(api.actionItems.promoteActionItem);
   const unpromoteMut = useMutation(api.actionItems.unpromoteActionItem);
+  // Questions that group proposed items (choices.ts).
+  const addChoiceMut = useMutation(api.choices.addChoice);
+  const updateChoiceMut = useMutation(api.choices.updateChoice);
+  const removeChoiceMut = useMutation(api.choices.removeChoice);
 
   return {
     // Pass `id` only to restore a deleted item under its original id.
@@ -25,5 +29,9 @@ export function useActionItemEdits(slug: string) {
     promoteItem: (id: string, date: string) => promoteMut({ slug, code, id, date }),
     // "Back to proposed": takes what was approved from the item back out and reopens it.
     unpromoteItem: (id: string) => unpromoteMut({ slug, code, id }),
+    addChoice: (question: string, pick: ChoicePick) => addChoiceMut({ slug, code, question, pick }),
+    updateChoice: (id: string, question: string, pick: ChoicePick) => updateChoiceMut({ slug, code, id, question, pick }),
+    // Its options stay, as stand-alone proposed items.
+    removeChoice: (id: string) => removeChoiceMut({ slug, code, id }),
   };
 }

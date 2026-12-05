@@ -20,14 +20,14 @@ import { useActivityEdits } from "../hooks/useActivityEdits";
 import { useTripWeather } from "../hooks/useTripWeather";
 import { todayISO } from "../lib/dueDates";
 import { assignLegColors } from "../lib/tripLogic";
-import { dayGaps, gapDates } from "../lib/tasks";
+import { dayGaps, gapDates, withChoices } from "../lib/tasks";
 import { MAP_FOCUS_EVENT, addMarks, deriveTaskPoints, derivePoints, deriveRouteAddresses, deriveWeatherStops, focusOnMapKey, type MapMark } from "../lib/mapPoints";
 import { TripTabs } from "../components/trip/TripTabs";
 import { tabFromHash, tripPanelId, tripTabId, withTab, type TripTab } from "../lib/tripTabs";
 import { useAiFocus, useRedirectAiFocus } from "../hooks/useAiFocus";
 import { BLINK_MS } from "../lib/flash";
 import { proposalInItinerary } from "../components/trip/itemTile";
-import type { Place } from "../lib/types";
+import type { Place, Vote } from "../lib/types";
 import { NotFoundOrDenied } from "./NotFoundOrDenied";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { api } from "@convex/api";
@@ -185,9 +185,10 @@ function TripPageEntry() {
   const legColors = assignLegColors(resolvedDays);
   const today = todayISO();
   const liveTasks = useTasks(slug || "", today);
-  const { tasks, loaded, ticks, done, pendingVotes } = liveTasks;
+  const { loaded, ticks, done, pendingVotes } = liveTasks;
+  const tasks = useMemo(() => withChoices(liveTasks.tasks, trip?.choices, pendingVotes), [liveTasks.tasks, trip?.choices, pendingVotes]);
   // Offline the trip is read-only: every edit below is refused (lib/offline.ts).
-  const { setDone, setDue, toggleTick: toggle, toggleActionItem, vote, setOutcome } = blockedWhileOffline(
+  const { setDone, setDue, toggleTick: toggle, toggleActionItem, vote: castVote, setOutcome } = blockedWhileOffline(
     {
       setDone: liveTasks.setDone,
       setDue: liveTasks.setDue,
@@ -198,6 +199,11 @@ function TripPageEntry() {
     },
     offline
   );
+  // A pick in a pick-one question takes the viewer's pick off its other options.
+  const vote = (itemId: string, value: Vote | null) => {
+    const choice = tasks.find((t) => t.key === `item:${itemId}`)?.choice;
+    castVote(itemId, value, value === "yes" && choice?.pick === "one" ? choice.otherPicks : []);
+  };
   useShareLinkFocus(slug, !!trip && loaded);
   // The AI edited a proposed item that has a place in the itinerary: show it there (its tile on its day, or
   // what it became), like its "Show in itinerary", rather than its row in the list.
@@ -227,7 +233,7 @@ function TripPageEntry() {
     return (day: { date: string }) => dates.has(day.date);
   }, [loaded, tasks]);
   const gapsByDate = useMemo(() => dayGaps(tasks), [tasks]);
-  const { addItem, updateItem, removeItem, promoteItem, unpromoteItem } = blockedWhileOffline(useActionItemEdits(slug || ""), offline);
+  const { addItem, updateItem, removeItem, promoteItem, unpromoteItem, addChoice, updateChoice, removeChoice } = blockedWhileOffline(useActionItemEdits(slug || ""), offline);
   // The admin's live switches. Unknown (loading, offline) leaves photos on: the server enforces
   // them, and photos already kept in this browser should still show offline.
   const features = useQuery(api.appConfig.features);
@@ -342,6 +348,10 @@ function TripPageEntry() {
     days={resolvedDays}
     onPromote={promoteItem}
     onUnpromote={unpromoteItem}
+    choices={trip.choices}
+    onAddChoice={addChoice}
+    onUpdateChoice={updateChoice}
+    onRemoveChoice={removeChoice}
   />
   );
   // On a phone, the agenda is a tab panel; on desktop it is just the page.

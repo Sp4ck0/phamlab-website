@@ -2282,3 +2282,31 @@ test('a night with no hotel shows a hotel tile, which says none is needed once t
   assert.equal(await tile({ done: true }, true), null); // not a gap
   assert.equal(await tile(undefined), null);
 });
+
+test('a question groups its options: one Pick button each in place of 👍/👎, and the leader is marked', async () => {
+  const { ProposedItems } = await import('./ProposedItems.tsx');
+  const { resolveDays } = await import('../../lib/tripLogic.ts');
+  const { withChoices } = await import('../../lib/tasks.ts');
+  const choices = [{ id: 'q', question: 'Synthetic question?', pick: 'one' }];
+  const tasks = withChoices([
+    proposedTask('a', { title: 'Synthetic A', choiceId: 'q', votes: { yes: ['Ann'], no: [], mine: null } }),
+    proposedTask('b', { title: 'Synthetic B', choiceId: 'q', votes: { yes: [], no: [], mine: null } }),
+  ], choices, {});
+  const items = ['a', 'b'].map((id) => ({ id, title: id, detail: '', kind: 'proposed', date: day.date, choiceId: 'q' }));
+  const votes = [];
+  const view = mount(React.createElement(ProposedItems, {
+    tasks, items, choices, groups: [], days: resolveDays({ days: [{ ...day, date: '2040-01-02' }] }), tripStart: '2040-01-02', tripEnd: '2040-01-02', editing: null, setEditing() {},
+    pendingVotes: {}, onVote: (...a) => votes.push(a), onSetOutcome() {}, onAddItem: async () => {}, onUpdateItem: async () => {}, onRemove() {},
+    settledOpen: false, onSettledOpenChange() {},
+  }));
+  try {
+    const block = view.container.querySelector('.choice-block');
+    assert.equal(block.querySelector('.choice-question').textContent, 'Synthetic question?');
+    const tiles = [...block.querySelectorAll('.tl-proposed')];
+    assert.equal(tiles.length, 2);
+    assert.equal(view.container.querySelectorAll('[data-vote]').length, 0);
+    assert.deepEqual(tiles.map((t) => !!t.querySelector('.leading-pill')), [true, false]);
+    act(() => tiles[1].querySelector('.pick-btn').click());
+    assert.deepEqual(votes, [['b', 'yes']]);
+  } finally { view.close(); }
+});
