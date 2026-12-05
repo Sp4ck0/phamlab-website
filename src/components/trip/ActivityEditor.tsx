@@ -1,3 +1,4 @@
+import { ConvexError } from "convex/values";
 import { useState } from "react";
 import type { Act, ActTiming, Group, Place, Who } from "../../lib/types";
 import { cleanPlaces } from "./PlacesEditor";
@@ -67,8 +68,8 @@ export function ActivityEditor({ title = "Edit activity", initial, initialDescri
 
   async function save() {
     // The same checks the server makes, said before a round trip.
-    if (!allDay && endTime && !time) throw new Error("Set a start time before an end time.");
-    if (!allDay && endTime && endTime === time) throw new Error("End time can't be the same as the start time.");
+    if (!allDay && endTime && !time) throw new ConvexError("Set a start time before an end time.");
+    if (!allDay && endTime && endTime === time) throw new ConvexError("End time can't be the same as the start time.");
     // Only what changed is sent: a text-only edit never moves the activity.
     const timing: ActTiming = {};
     if (allDay !== start.allDay) timing.allDay = allDay;

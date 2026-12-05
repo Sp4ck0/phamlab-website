@@ -1,3 +1,4 @@
+import { ConvexError } from "convex/values";
 import { Fragment, type MouseEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Act, ActionItem, Group, LegColor, Outcome, Place, ResolvedDay, Status, Task, Vote, ActTiming } from "../../lib/types";
 import { diffLines, pairRewrites, type Change } from "../../lib/changeDiff";
@@ -707,7 +708,7 @@ export function DayCard({
         onCancel={() => setEditingAct(null)}
         onSave={async (next, nextPlaces, timing) => {
           const now = openedNow();
-          if (!now.same) throw new Error("This activity changed or was removed while you were editing, so nothing was saved. Cancel and open it again.");
+          if (!now.same) throw new ConvexError("This activity changed or was removed while you were editing, so nothing was saved. Cancel and open it again.");
           await onEditActivity(d.date, now.row, text, next, nextPlaces, timing);
           setEditingAct(null);
         }}

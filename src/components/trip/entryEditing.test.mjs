@@ -1,4 +1,5 @@
 // Synthetic-only checks for adding to a day and editing hotel stays and transport.
+import { ConvexError } from 'convex/values';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createRequire } from 'node:module';
@@ -90,7 +91,7 @@ test('editing a hotel stay opens with the whole stay and sends only what changed
 
 test('deleting a stay asks first; a refused save stays open and says why', async () => {
   const calls = [];
-  const done = mount(calls, { onSaveStay: async () => { throw new Error('Synthetic refusal'); } });
+  const done = mount(calls, { onSaveStay: async () => { throw new ConvexError('Synthetic refusal'); } });
   try {
     await click(button('hotel'));
     type(field('Room'), 'Double');
