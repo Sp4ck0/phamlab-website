@@ -7,7 +7,14 @@ import { PageLoading } from "../components/layout/PageLoading";
 import { useAccessCode } from "../hooks/useAccessCode";
 import { useRememberTab } from "../hooks/useRememberTab";
 import { serverMessage } from "../lib/serverError";
-import { openTellerConnect } from "../lib/tellerConnect";
+import {
+  clearLinkSession,
+  isOAuthReturn,
+  loadLinkSession,
+  openPlaidLink,
+  saveLinkSession,
+  type LinkSession,
+} from "../lib/plaidLink";
 import {
   forAccount,
   formatAmount,
@@ -61,6 +68,7 @@ function Transactions({ code }: { code: string }) {
   const setup = useQuery(api.finance.getFinanceSetup, { code }) as FinanceSetup | undefined;
   const enrollments = useQuery(api.finance.listEnrollments, { code }) as Enrollment[] | undefined;
   const list = useAction(api.financeActions.listTransactions);
+  const createLinkToken = useAction(api.financeActions.createLinkToken);
   const connect = useAction(api.financeActions.connect);
   const disconnect = useAction(api.financeActions.disconnect);
 
@@ -106,30 +114,73 @@ function Transactions({ code }: { code: string }) {
     if (filter !== "all" && data && !data.accounts.some((a) => a.id === filter)) setFilter("all");
   }, [data, filter]);
 
-  async function link() {
-    if (!setup?.applicationId) return;
+  // Plaid Link returns a one-time token for a new link (the server swaps it for the real
+  // one and keeps it), or nothing to save when it was reconnecting a bank already linked.
+  const finishLink = useCallback(
+    async (session: LinkSession, publicToken: string, institutionName: string | undefined) => {
+      try {
+        if (session.reconnect) await refresh();
+        else await connect({ code, publicToken, institutionName });
+      } catch (err) {
+        setError(serverMessage(err, "Couldn't save that bank link. Try again."));
+      } finally {
+        clearLinkSession();
+        setLinking(false);
+      }
+    },
+    [connect, code, refresh]
+  );
+
+  const openLink = useCallback(
+    (session: LinkSession, receivedRedirectUri?: string) =>
+      openPlaidLink({
+        linkToken: session.linkToken,
+        receivedRedirectUri,
+        onSuccess: (publicToken, institutionName) => void finishLink(session, publicToken, institutionName),
+        onExit: () => {
+          clearLinkSession();
+          setLinking(false);
+        },
+      }),
+    [finishLink]
+  );
+
+  // A new link, or (with an enrollmentId) signing in again to a bank already linked.
+  async function startLink(enrollmentId?: string) {
     setLinking(true);
     setError(null);
     try {
-      await openTellerConnect({
-        applicationId: setup.applicationId,
-        environment: setup.environment,
-        onToken: async (accessToken) => {
-          try {
-            await connect({ code, accessToken });
-          } catch (err) {
-            setError(serverMessage(err, "Couldn't save that bank link. Try again."));
-          } finally {
-            setLinking(false);
-          }
-        },
-        onExit: () => setLinking(false),
-      });
-    } catch {
-      setError("Couldn't open Teller. Check your connection and try again.");
+      const { linkToken } = (await createLinkToken(enrollmentId ? { code, enrollmentId } : { code })) as {
+        linkToken: string;
+      };
+      // Some banks sign you in on their own site and send you back here, which reloads
+      // the page; Link has to be reopened with this same token then.
+      const session: LinkSession = { linkToken, reconnect: enrollmentId !== undefined };
+      saveLinkSession(session);
+      await openLink(session);
+    } catch (err) {
+      setError(serverMessage(err, "Couldn't open Plaid. Check your connection and try again."));
       setLinking(false);
     }
   }
+
+  // Back from a bank's own sign-in: finish where Link left off.
+  const resumed = useRef(false);
+  useEffect(() => {
+    if (resumed.current || !isOAuthReturn(window.location.search)) return;
+    resumed.current = true;
+    // Plaid wants the address the bank returned to (without our #/route).
+    const returnedTo = window.location.origin + window.location.pathname + window.location.search;
+    // Drop ?oauth_state_id=… so a refresh doesn't try to resume again.
+    window.history.replaceState(null, "", window.location.pathname + window.location.hash);
+    const session = loadLinkSession();
+    if (!session) return;
+    setLinking(true);
+    openLink(session, returnedTo).catch(() => {
+      setError("Couldn't reopen Plaid. Try connecting again.");
+      setLinking(false);
+    });
+  }, [openLink]);
 
   async function unlink(enrollmentId: string) {
     setRemoving(enrollmentId);
@@ -154,11 +205,11 @@ function Transactions({ code }: { code: string }) {
         Transactions
       </h2>
       <p className="sdek">
-        Link a bank or card through Teller to see its recent charges here. Only people using your access code can see
+        Link a bank or card through Plaid to see its recent charges here. Only people using your access code can see
         what you link.
       </p>
 
-      {setup && !setup.applicationId && (
+      {setup && !setup.configured && (
         <p className="note" role="status">
           Bank linking isn't set up on the server yet.
         </p>
@@ -205,7 +256,7 @@ function Transactions({ code }: { code: string }) {
         </ul>
       )}
       <div style={{ marginTop: 12 }}>
-        <button className="btn" onClick={link} disabled={linking || !setup?.applicationId} aria-busy={linking}>
+        <button className="btn" onClick={() => void startLink()} disabled={linking || !setup?.configured} aria-busy={linking}>
           {linking ? "Connecting…" : "Connect a bank"}
         </button>
       </div>
@@ -237,9 +288,19 @@ function Transactions({ code }: { code: string }) {
           </div>
 
           {data?.problems.map((p) => (
-            <p key={p.enrollmentId} className="note" role="status" style={{ marginTop: 10 }}>
-              {p.message}
-            </p>
+            <div
+              key={p.enrollmentId}
+              className="note"
+              role="status"
+              style={{ marginTop: 10, display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}
+            >
+              <span>{p.message}</span>
+              {p.kind === "reconnect" && (
+                <button className="btn" disabled={linking} onClick={() => void startLink(p.enrollmentId)}>
+                  Reconnect
+                </button>
+              )}
+            </div>
           ))}
 
           {loading && !data && <p className="sdek">Loading…</p>}
@@ -270,7 +331,7 @@ function Transactions({ code }: { code: string }) {
                         </td>
                         <td style={{ ...cell, color: "var(--text-secondary)" }}>{accountLabel.get(t.accountId)}</td>
                         <td style={{ ...cell, textAlign: "right", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
-                          {formatAmount(t.amount)}
+                          {formatAmount(t.amount, t.currency)}
                         </td>
                       </tr>
                     ))}
@@ -278,7 +339,7 @@ function Transactions({ code }: { code: string }) {
                 </table>
               </div>
               <p className="sdek" style={{ fontSize: 13 }}>
-                Amounts are shown as your bank reports them.
+                Charges show as negative, and money coming in as positive.
               </p>
             </>
           )}
