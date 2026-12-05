@@ -53,6 +53,8 @@ export function NewCardPane({ board, draft, open, onChange, onMinimize, onExpand
 
   return (
     <>
+      {/* A card being written, open or tucked away with something in it. */}
+      {draft && (open || !!draft.title.trim() || !!draft.note.trim() || draft.images.length > 0) && <span hidden data-editing />}
       <AnimatePresence>
         {draft && open && (
           <>

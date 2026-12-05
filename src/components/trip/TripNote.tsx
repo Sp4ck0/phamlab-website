@@ -48,7 +48,7 @@ export function TripNote({ slug, inline = false }: { slug: string; inline?: bool
   }
 
   return (
-    <section className={`trip-note${inline ? " trip-note--inline" : ""}`} aria-label="Trip notes" onKeyDown={onKeyDown}>
+    <section className={`trip-note${inline ? " trip-note--inline" : ""}`} aria-label="Trip notes" onKeyDown={onKeyDown} data-editing={!inline || note.dirty || undefined}>
       <header>
         <strong>Trip notes</strong>
         {!inline && (
