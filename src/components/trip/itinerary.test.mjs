@@ -2310,3 +2310,18 @@ test('a question groups its options: one Pick button each in place of 👍/👎,
     assert.deepEqual(votes, [['b', 'yes']]);
   } finally { view.close(); }
 });
+
+test('a planned item in a clash says in its card what it clashes with, even when it had nothing to open', () => {
+  const acts = [{ text: 'Synthetic museum', time: '13:00' }];
+  const dayProposed = [proposedTask('lunch', { title: 'Synthetic lunch', time: '13:00' })];
+  const planned = (container) => [...container.querySelectorAll('.tl-tile')].find((t) => !t.classList.contains('tl-proposed') && t.textContent.includes('Synthetic museum'));
+  localStorage.clear();
+  const view = mount(React.createElement(Stateful, { ...props, day: { ...day, acts }, dayProposed, expanded: true }));
+  try {
+    const tile = planned(view.container);
+    assert.equal(tile.querySelector('.tl-toggle').getAttribute('aria-expanded'), 'false');
+    assert.match(tile.querySelector('.tl-body .tl-clash-note').textContent, /Clashes with proposal 13:00 Synthetic lunch\./);
+    act(() => view.root.render(React.createElement(Stateful, { ...props, day: { ...day, acts }, expanded: true })));
+    assert.equal(planned(view.container).querySelector('.tl-toggle'), null);
+  } finally { view.close(); localStorage.clear(); }
+});
