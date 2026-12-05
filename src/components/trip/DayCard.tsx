@@ -7,7 +7,7 @@ import type { FlightGroup, HotelGroup } from "../../lib/tripLogic";
 import { TransportBody } from "./TransportBody";
 import { HotelBody } from "./HotelCard";
 import { hotelHeader, isPlaceholderHotel, segmentsOf, transportHeader } from "../../lib/tileHeaders";
-import { copyShareLink } from "../../lib/shareLink";
+import { copyShareLink, shareUrl } from "../../lib/shareLink";
 import { TileMenu, type TileMenuItem } from "./TileMenu";
 import { routeSearchUrl } from "../../lib/segments";
 import { RIDE_APPS, rideAppsFor, rideUrl } from "../../lib/rideHail";
@@ -443,12 +443,13 @@ export function DayCard({
     onSelect: () => onToggle(ids, s),
   });
   // Each hop's "Add to … Calendar" (the buttons that used to sit on the hop rows).
-  const transportCalendarItems = (g: FlightGroup): TileMenuItem[] => {
+  const transportCalendarItems = (g: FlightGroup, param: Record<string, string>): TileMenuItem[] => {
+    const link = shareUrl(slug, param);
     const { legs, segments } = segmentsOf(g);
     const name = (from?: string, to?: string) => (segments.length + legs.length > 1 && from && to ? `${from} → ${to}` : "");
     return [
-      ...segments.flatMap((seg, i) => calendarItem(segmentUrl(seg, g.mode, d, dayNumber, { first: i === 0, last: i === segments.length - 1 }), name(seg.from, seg.to))),
-      ...legs.flatMap((leg, i) => calendarItem(legUrl(leg, i, legs.length, g.mode, d, dayNumber, g.detail), legs.length > 1 ? leg.route : "")),
+      ...segments.flatMap((seg, i) => calendarItem(segmentUrl(seg, g.mode, d, dayNumber, { first: i === 0, last: i === segments.length - 1, link }), name(seg.from, seg.to))),
+      ...legs.flatMap((leg, i) => calendarItem(legUrl(leg, i, legs.length, g.mode, d, dayNumber, g.detail, link), legs.length > 1 ? leg.route : "")),
     ];
   };
   // The row the open editor sits on: wherever its activity has moved to.
@@ -481,7 +482,7 @@ export function DayCard({
             ...(chosen ? [...mapsItem(place), ...rideItems(place)] : []),
             copyItem({ day: d.date, tile: g.srcs[0] }),
             ...(g.phone ? [{ label: `Call ${g.phone}`, icon: "phone" as const, href: phoneHref(g.phone), sameTab: true }] : []),
-            ...calendarItem(days ? hotelUrl(g.name, g.address, days, dayNumber) : null),
+            ...calendarItem(days ? hotelUrl(g.name, g.address, days, dayNumber, shareUrl(slug, { day: d.date, tile: g.srcs[0] })) : null),
             ...(chosen ? onMapItems([place]) : []),
             ...(s === "needed" && !g.tentative && !chosen && g.area
               ? [{ label: "Search hotels here", icon: "search" as const, href: hotelSearchUrl(g.area, stay?.checkIn, stay?.checkOut) }]
@@ -524,7 +525,7 @@ export function DayCard({
             copyItem({ day: d.date, tile: g.ids[0] }),
             ...(ticket ? [{ label: "Ticket", icon: "ticket" as const, href: ticket }] : []),
             ...(search ? [{ label: "Search this route", icon: "search" as const, href: search }] : []),
-            ...transportCalendarItems(g),
+            ...transportCalendarItems(g, { day: d.date, tile: g.ids[0] }),
           ],
           headerEnd: (
             <>
@@ -608,7 +609,7 @@ export function DayCard({
           ...mapsItem(named[0], named.length > 1 ? `Open ${named[0]?.name} in Google Maps` : undefined),
           ...rideItems(named[0], named.length > 1),
           copyItem({ day: d.date, tile: `act:${ai}` }),
-          ...calendarItem(actUrl(a, d, dayNumber, ai)),
+          ...calendarItem(actUrl(a, d, dayNumber, ai, shareUrl(slug, { day: d.date, tile: `act:${ai}` }))),
           ...named.slice(1).flatMap((p) => [...mapsItem(p, `Open ${p.name} in Google Maps`), ...rideItems(p, true)]),
           ...onMapItems(named),
         ],
@@ -673,7 +674,7 @@ export function DayCard({
             return isPlaceholderHotel(proposes.entry) ? [] : [...mapsItem(place, `Open ${place.name} in Google Maps`), ...rideItems(place), ...onMapItems([place])];
           })()
         : proposes.type === "transport"
-          ? transportCalendarItems({ ...proposes.entry, who: [proposes.entry.who].flat(), ids: [`item:${id}`], statuses: [proposes.entry.status] })
+          ? transportCalendarItems({ ...proposes.entry, who: [proposes.entry.who].flat(), ids: [`item:${id}`], statuses: [proposes.entry.status] }, { task: `item:${id}` })
           : [];
     const places = task?.places ?? todo?.places;
     // A proposed item edits right in its tile; anything else (or no way to save) jumps to its list.

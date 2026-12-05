@@ -83,3 +83,15 @@ test('a night with no hotel marks only its open nights, and tells the day card e
   assert.deepEqual(gaps['2040-01-03'].lodging, { done: true });
   assert.equal(kindLabel(task), 'Hotel');
 });
+
+test('the stay\'s calendar event says its times, room and booking state, never its private fields', () => {
+  const secret = { confirmation: 'SYNTHCONF', phone: '+00 SYNTHPHONE', detail: 'SYNTHDOOR', price: { amount: 987, currency: 'USD' } };
+  const days = resolveDays({ days: [
+    stayDay('2040-01-02', [H({ status: 'needed', checkInTime: '15:00', checkOutTime: '11:00', room: 'Synthetic twin', ...secret })]),
+    stayDay('2040-01-03', [H()]),
+  ].map((d, i) => (i ? { ...d, hotels: 'same' } : d)).concat(stayDay('2040-01-04', [H()])) });
+  const url = hotelUrl('Synthetic Hotel', 'Synthetic street', days, 0, 'https://example.test/#/h');
+  const details = new URL(url).searchParams.get('details');
+  assert.match(details, /^Check-in: 15:00\nCheck-out: 11:00\nRoom: Synthetic twin\nNot booked yet\nMap: https:\/\/www\.google\.com\/maps\/search\/.*\n\nOpen in Pham Lab: https:\/\/example\.test\/#\/h\nPham Lab · Day 0$/);
+  assert.doesNotMatch(decodeURIComponent(url), /SYNTHCONF|SYNTHPHONE|SYNTHDOOR|987/);
+});
