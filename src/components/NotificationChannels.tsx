@@ -271,8 +271,11 @@ export function NotificationChannels() {
   }
 
   return (
-    <SettingsSection title="Notifications" description="Connect a channel, then choose what to be notified about on each board.">
-      <NotifyHelp boards={boards.length > 0} trips={!!trips && trips.length > 0} />
+    <SettingsSection
+      id="notifications"
+      title="Notifications"
+      description="Connect a channel, then choose what to be notified about on each board and trip."
+    >
       <PushDevice channelIds={(channels ?? []).map((c) => c._id)} />
       {(channels ?? []).map((c) => (
         <ChannelRow key={c._id} channel={c} />
@@ -337,8 +340,15 @@ export function NotificationChannels() {
               <NotifyChips kind="trip" targetId={t._id} />
             </div>
           ))}
+          {savedZone && (
+            <div className="sdek notif-zone">
+              Trip reminders arrive around 9am in your time zone: {savedZone.replace(/_/g, " ")}. It's taken from the
+              device you last opened Settings on.
+            </div>
+          )}
         </div>
       )}
+      <NotifyHelp boards={boards.length > 0} trips={!!trips && trips.length > 0} />
     </SettingsSection>
   );
 }

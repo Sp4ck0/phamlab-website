@@ -27,6 +27,20 @@ const START_PAGES = [
   ["boards", "Boards"],
 ] as const;
 
+// The jump links, in page order; each id is a SettingsSection below (or in NotificationChannels).
+const SECTIONS = [
+  ["display", "Display"],
+  ["units", "Units"],
+  ["trip-days", "Trip days"],
+  ["notifications", "Notifications"],
+  ["ai", "AI"],
+  ["account", "Account"],
+] as const;
+
+function DeviceTag() {
+  return <span className="setting-tag">This device</span>;
+}
+
 const LOCATION_STATUS: Record<MyLocation["status"], string> = {
   off: "",
   asking: "Waiting for your location…",
@@ -90,11 +104,23 @@ export function SettingsPage() {
 
   return (
     <PageShell>
-      <div style={{ padding: "40px 0" }}>
+      <div className="settings-page" style={{ padding: "40px 0" }}>
         <h2 className="shead" style={{ marginTop: 0 }}>
           Settings
         </h2>
-        <SettingsSection title="Preferences">
+        <p className="sdek">
+          Settings tagged <DeviceTag /> apply only to this browser. The rest are saved to your access, so they apply on
+          every device you use it on.
+        </p>
+        <nav className="settings-jump" aria-label="Settings sections">
+          {SECTIONS.map(([id, label]) => (
+            // Scrolls rather than links: the page's address is already the route's hash.
+            <button key={id} type="button" className="btn" onClick={() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth" })}>
+              {label}
+            </button>
+          ))}
+        </nav>
+        <SettingsSection id="display" title="Display">
           <div className="setting-row">
             <div>
               <div className="setting-label">Theme</div>
@@ -124,27 +150,12 @@ export function SettingsPage() {
           </div>
           <div className="setting-row">
             <div>
-              <div className="setting-label">Temperature</div>
-              <div className="sdek">Used for weather on days and the map.</div>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              className="unit-toggle"
-              aria-checked={tempUnit === "C"}
-              aria-label="Temperature unit, Celsius"
-              onClick={() => setTempUnit(tempUnit === "F" ? "C" : "F")}
-            >
-              <span data-on={tempUnit === "F" ? "true" : undefined}>°F</span>
-              <span data-on={tempUnit === "C" ? "true" : undefined}>°C</span>
-            </button>
-          </div>
-          <div className="setting-row">
-            <div>
-              <div className="setting-label">Open the app at</div>
+              <div className="setting-label">
+                Open the app at <DeviceTag />
+              </div>
               <div className="sdek">
                 Last is where you left off. Trips or Boards opens the one you
-                had open last. Applies to this browser only.
+                had open last.
               </div>
             </div>
             <div
@@ -169,34 +180,55 @@ export function SettingsPage() {
               ))}
             </div>
           </div>
+        </SettingsSection>
+        <SettingsSection id="units" title="Units">
           <div className="setting-row">
             <div>
-              <div className="setting-label">Calendar</div>
-              <div className="sdek">
-                Where the 📅 buttons add trip events. Choose Apple on an iPhone,
-                iPad or Mac. Applies to this browser only.
-              </div>
+              <div className="setting-label">Temperature</div>
+              <div className="sdek">Used for weather on days and the map.</div>
             </div>
             <button
               type="button"
               role="switch"
-              className="unit-toggle calendar-toggle"
-              aria-checked={calendarApp === "apple"}
-              aria-label="Add events to Apple Calendar"
-              onClick={() => saveCalendarApp(calendarApp === "apple" ? "google" : "apple")}
+              className="unit-toggle"
+              aria-checked={tempUnit === "C"}
+              aria-label="Temperature unit, Celsius"
+              onClick={() => setTempUnit(tempUnit === "F" ? "C" : "F")}
             >
-              <span data-on={calendarApp === "google" ? "true" : undefined}>Google</span>
-              <span data-on={calendarApp === "apple" ? "true" : undefined}>Apple</span>
+              <span data-on={tempUnit === "F" ? "true" : undefined}>°F</span>
+              <span data-on={tempUnit === "C" ? "true" : undefined}>°C</span>
             </button>
           </div>
           <div className="setting-row">
             <div>
-              <div className="setting-label">Distances</div>
+              <div className="setting-label">
+                Distance units <DeviceTag />
+              </div>
+              <div className="sdek">Used for distances on trip days.</div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              className="unit-toggle"
+              aria-checked={distanceUnit === "km"}
+              aria-label="Distance units, metric"
+              onClick={() => saveDistanceUnit(distanceUnit === "mi" ? "km" : "mi")}
+            >
+              <span data-on={distanceUnit === "mi" ? "true" : undefined}>mi</span>
+              <span data-on={distanceUnit === "km" ? "true" : undefined}>km</span>
+            </button>
+          </div>
+        </SettingsSection>
+        <SettingsSection id="trip-days" title="Trip days">
+          <div className="setting-row">
+            <div>
+              <div className="setting-label">
+                Distances <DeviceTag />
+              </div>
               <div className="sdek">
                 Trip days show how far the current and next places are from you,
                 and how far apart the others are, in a straight line. Your
-                location is never saved or sent to us. Applies to this browser
-                only.
+                location is never saved or sent to us.
               </div>
               <div className="sdek" role="status">{LOCATION_STATUS[location.status]}</div>
             </div>
@@ -214,29 +246,39 @@ export function SettingsPage() {
           </div>
           <div className="setting-row">
             <div>
-              <div className="setting-label">Distance units</div>
-              <div className="sdek">Used for distances on trip days. Applies to this browser only.</div>
+              <div className="setting-label">
+                Calendar <DeviceTag />
+              </div>
+              <div className="sdek">
+                Where the 📅 buttons add trip events. Choose Apple on an iPhone,
+                iPad or Mac.
+              </div>
             </div>
             <button
               type="button"
               role="switch"
-              className="unit-toggle"
-              aria-checked={distanceUnit === "km"}
-              aria-label="Distance units, metric"
-              onClick={() => saveDistanceUnit(distanceUnit === "mi" ? "km" : "mi")}
+              className="unit-toggle calendar-toggle"
+              aria-checked={calendarApp === "apple"}
+              aria-label="Add events to Apple Calendar"
+              onClick={() => saveCalendarApp(calendarApp === "apple" ? "google" : "apple")}
             >
-              <span data-on={distanceUnit === "mi" ? "true" : undefined}>mi</span>
-              <span data-on={distanceUnit === "km" ? "true" : undefined}>km</span>
+              <span data-on={calendarApp === "google" ? "true" : undefined}>Google</span>
+              <span data-on={calendarApp === "apple" ? "true" : undefined}>Apple</span>
             </button>
           </div>
+        </SettingsSection>
+        <NotificationChannels />
+        <SettingsSection id="ai" title="AI assistants">
+          <McpTokens />
           <div className="setting-row">
             <div>
-              <div className="setting-label">Follow AI edits</div>
+              <div className="setting-label">
+                Follow AI edits <DeviceTag />
+              </div>
               <div className="sdek">
                 When an AI assistant adds or changes something on a trip, or
                 points at part of it, this device opens the trip, scrolls there
-                and blinks it. Only the tab you used last moves. Applies to this
-                browser only. On or off, while an AI is working the 👀 button at
+                and blinks it. Only the tab you used last moves. On or off, while an AI is working the 👀 button at
                 the top glows green and the browser tab&apos;s icon blinks a green
                 dot.
               </div>
@@ -255,11 +297,12 @@ export function SettingsPage() {
           </div>
           <div className="setting-row">
             <div>
-              <div className="setting-label">Follow AI reads</div>
+              <div className="setting-label">
+                Follow AI reads <DeviceTag />
+              </div>
               <div className="sdek">
                 When an AI assistant reads a trip you have open, its day cards glow
-                amber for a few seconds. The page doesn&apos;t move. Applies to this
-                browser only.
+                amber for a few seconds. The page doesn&apos;t move.
               </div>
             </div>
             <button
@@ -276,11 +319,12 @@ export function SettingsPage() {
           </div>
           <div className="setting-row">
             <div>
-              <div className="setting-label">Show what the AI is doing</div>
+              <div className="setting-label">
+                Show what the AI is doing <DeviceTag />
+              </div>
               <div className="sdek">
                 While an AI assistant is working, a small note by the 👀
                 button says what it is doing. Off keeps only the green glow and the tab&apos;s dot.
-                Applies to this browser only.
               </div>
             </div>
             <button
@@ -296,12 +340,10 @@ export function SettingsPage() {
             </button>
           </div>
         </SettingsSection>
-        <NotificationChannels />
-        <McpTokens />
-        <SettingsSection title="Account">
+        <SettingsSection id="account" title="Account">
           <div className="setting-row">
             <div>
-              <div className="setting-label">Account</div>
+              <div className="setting-label">Log out</div>
               <div className="sdek">
                 Forget this device's access code and sign out.
               </div>
