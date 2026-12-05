@@ -11,11 +11,18 @@ interface PlaidHandler {
   destroy: () => void;
 }
 
+/** What Plaid reports when Link can't start or stops on an error (null if the person just closed it). */
+export interface PlaidExitError {
+  error_code?: string | null;
+  error_message?: string | null;
+  display_message?: string | null;
+}
+
 interface PlaidCreateOptions {
   token: string;
   receivedRedirectUri?: string;
   onSuccess: (publicToken: string, metadata: PlaidMetadata) => void;
-  onExit: () => void;
+  onExit: (error: PlaidExitError | null) => void;
 }
 
 declare global {
@@ -46,6 +53,15 @@ function loadPlaid(): Promise<NonNullable<Window["Plaid"]>> {
 /** The bank's name from what Link reports, if it gave one. Display only. */
 export function institutionNameFrom(metadata: PlaidMetadata | null | undefined): string | undefined {
   return metadata?.institution?.name?.trim() || undefined;
+}
+
+/** One line for the page when Link stopped on an error; null when the person just closed it. */
+export function linkErrorMessage(error: PlaidExitError | null | undefined): string | null {
+  if (!error) return null;
+  const text = error.display_message?.trim() || error.error_message?.trim();
+  const code = error.error_code?.trim();
+  if (!text && !code) return null;
+  return `Plaid couldn't open: ${text ?? "unknown problem"}${code ? ` (${code})` : ""}`;
 }
 
 /** Whether this page load is a bank sending the person back after they signed in on the
@@ -101,25 +117,27 @@ export function clearLinkSession() {
 }
 
 /** Opens Plaid Link. `onSuccess` gets the one-time public token and the bank's name;
- *  `onExit` runs if the person closes the window without finishing. Rejects only if Plaid
- *  Link can't load. `receivedRedirectUri` is only for resuming after a bank's own sign-in. */
+ *  `onExit` runs if the window closes without finishing, with Plaid's error when it
+ *  stopped on one. Rejects only if Plaid Link can't load. `receivedRedirectUri` is only
+ *  for resuming after a bank's own sign-in (Plaid wants it absent on a first open). */
 export async function openPlaidLink(opts: {
   linkToken: string;
   receivedRedirectUri?: string;
   onSuccess: (publicToken: string, institutionName: string | undefined) => void;
-  onExit: () => void;
+  onExit: (error: PlaidExitError | null) => void;
 }): Promise<void> {
   const plaid = await loadPlaid();
   const handler = plaid.create({
     token: opts.linkToken,
-    receivedRedirectUri: opts.receivedRedirectUri,
+    ...(opts.receivedRedirectUri ? { receivedRedirectUri: opts.receivedRedirectUri } : {}),
     onSuccess: (publicToken, metadata) => {
       handler.destroy();
       opts.onSuccess(publicToken, institutionNameFrom(metadata));
     },
-    onExit: () => {
+    onExit: (error) => {
       handler.destroy();
-      opts.onExit();
+      if (error) console.warn("Plaid Link exited with an error", error);
+      opts.onExit(error ?? null);
     },
   });
   handler.open();
