@@ -1,39 +1,15 @@
 import type { AiFocus, FocusTarget } from "../hooks/useAiFocus";
+import { storedSwitch } from "./storedChoice";
 
-const EVENT = "phamlab:followAi";
-
-// One of this browser's AI switches. Per browser: a shared access code means every device on
-// it is the same "user" to the backend, so each device makes its own choice. Only the choice
-// that isn't the default is stored. Storage can throw (private mode, blocked site data), which
-// leaves the switch at its default.
-function setting(key: string, byDefault: boolean) {
-  return {
-    load(): boolean {
-      try {
-        const stored = localStorage.getItem(key);
-        return byDefault ? stored !== "0" : stored === "1";
-      } catch {
-        return byDefault;
-      }
-    },
-    save(on: boolean) {
-      try {
-        if (on === byDefault) localStorage.removeItem(key);
-        else localStorage.setItem(key, on ? "1" : "0");
-      } catch {
-        // ignore
-      }
-      window.dispatchEvent(new Event(EVENT));
-    },
-  };
-}
+// This browser's AI switches. Per browser: a shared access code means every device on it is the
+// same "user" to the backend, so each device makes its own choice.
 
 // Follow AI edits: whether the page jumps to what the AI changes.
-export const { load: loadFollowAi, save: saveFollowAi } = setting("phamlab.followAi", false);
+export const { load: loadFollowAi, save: saveFollowAi } = storedSwitch("phamlab.followAi", false);
 // Whether the AI button also says what the AI is doing (the "thinking" bubble).
-export const { load: loadShowAiActivity, save: saveShowAiActivity } = setting("phamlab.showAiActivity", true);
+export const { load: loadShowAiActivity, save: saveShowAiActivity } = storedSwitch("phamlab.showAiActivity", true);
 // Follow AI reads: day cards glow while the AI reads the trip. It never moves the page.
-export const { load: loadFollowAiReads, save: saveFollowAiReads } = setting("phamlab.followAiReads", false);
+export const { load: loadFollowAiReads, save: saveFollowAiReads } = storedSwitch("phamlab.followAiReads", false);
 
 // One sweep of the reading glow; matches --read-glow-speed in globals.css.
 export const READ_SWEEP_MS = 2600;
@@ -44,15 +20,7 @@ export function readGlowUntil(startedAt: number, now: number): number {
   return startedAt + (Math.ceil((now - startedAt) / READ_SWEEP_MS) + 2) * READ_SWEEP_MS;
 }
 
-// For useSyncExternalStore: `storage` covers other tabs, EVENT this one.
-export function subscribeFollowAi(onChange: () => void) {
-  window.addEventListener("storage", onChange);
-  window.addEventListener(EVENT, onChange);
-  return () => {
-    window.removeEventListener("storage", onChange);
-    window.removeEventListener(EVENT, onChange);
-  };
-}
+export { subscribeStored as subscribeFollowAi } from "./storedChoice";
 
 // Whether a signal from the backend is one to act on, and the nonce to remember. `seen` is
 // undefined until the first value arrives, which is only a baseline: a signal left from before

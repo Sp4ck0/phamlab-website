@@ -73,7 +73,7 @@ function Authorize() {
 
   // Using a code changes the query args, which makes `info` undefined for a
   // moment. Keep showing the last loaded view meanwhile.
-  const last = useRef<typeof info>(undefined);
+  const last = useRef<NonNullable<typeof info>>(undefined);
   if (info) last.current = info;
   const view = info ?? last.current;
   const reloading = info === undefined && view !== undefined;

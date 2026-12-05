@@ -16,7 +16,7 @@ import { useAccessibleTrips } from "../hooks/useAccessibleTrips";
 type ChannelType = "email" | "slack" | "discord" | "push";
 // Email is switched off (the backend rejects it) until a sender is set up;
 // TYPE_COPY keeps its entry so any existing email channel still renders.
-const ADDABLE_TYPES: ChannelType[] = ["slack", "discord"];
+const ADDABLE_TYPES = ["slack", "discord"] as const;
 type Channel = {
   _id: Id<"notification_channels">;
   type: ChannelType;
@@ -230,7 +230,7 @@ export function NotificationChannels() {
   // each other, so Convex infers these results as `any`.
   const channels = useQuery(api.notifications.listChannels, args) as Channel[] | null | undefined;
   const add = useMutation(api.notifications.addChannel);
-  const [type, setType] = useState<ChannelType>("slack");
+  const [type, setType] = useState<(typeof ADDABLE_TYPES)[number]>("slack");
   const [target, setTarget] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);

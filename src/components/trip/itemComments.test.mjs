@@ -1,15 +1,9 @@
 // Synthetic-only checks for the comment thread on a proposed item.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createRequire } from 'node:module';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-const require = createRequire(import.meta.url);
-const { JSDOM } = require('jsdom');
-const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost' });
-globalThis.React = React;
-// sanitizeHtml parses titles with these.
-for (const name of ['window', 'document', 'DOMParser', 'Node', 'Element', 'NodeFilter', 'Text', 'Comment', 'DocumentFragment']) globalThis[name] = name === 'window' ? dom.window : dom.window[name];
+import '../../test/dom.mjs';
 const { describeItemTile } = await import('./itemTile.tsx');
 const { ItemComments, CommentsContext } = await import('./ItemComments.tsx');
 

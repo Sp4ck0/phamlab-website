@@ -1,14 +1,7 @@
 // The card pane keeps the phone keyboard out of the way: down on open, away on scroll.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-const { JSDOM } = require('jsdom');
-const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost' });
-globalThis.window = dom.window;
-globalThis.document = dom.window.document;
-globalThis.HTMLElement = dom.window.HTMLElement;
-globalThis.Node = dom.window.Node;
+import '../test/dom.mjs';
 const { guardPaneKeyboard, OPEN_GUARD_MS } = await import('./paneKeyboard.ts');
 
 function pane() {

@@ -1,43 +1,22 @@
 import { useSyncExternalStore } from "react";
 import { appleCalendarUrl } from "./calendar";
+import { readStored, subscribeStored, writeStored } from "./storedChoice";
 
 const KEY = "phamlab.calendarApp";
-const EVENT = "phamlab:calendarApp";
 
 export type CalendarApp = "google" | "apple";
 
 // Per browser, Google by default: the same person may want Apple on their phone and
-// Google on a laptop. Storage can throw (private mode, blocked site data) — that
-// just leaves it on Google.
+// Google on a laptop.
 export function loadCalendarApp(): CalendarApp {
-  try {
-    return localStorage.getItem(KEY) === "apple" ? "apple" : "google";
-  } catch {
-    return "google";
-  }
+  return readStored(KEY) === "apple" ? "apple" : "google";
 }
 
 export function saveCalendarApp(app: CalendarApp) {
-  try {
-    if (app === "apple") localStorage.setItem(KEY, app);
-    else localStorage.removeItem(KEY);
-  } catch {
-    // ignore
-  }
-  window.dispatchEvent(new Event(EVENT));
+  writeStored(KEY, app === "apple" ? app : null);
 }
 
-// `storage` covers other tabs, EVENT this one.
-function subscribe(onChange: () => void) {
-  window.addEventListener("storage", onChange);
-  window.addEventListener(EVENT, onChange);
-  return () => {
-    window.removeEventListener("storage", onChange);
-    window.removeEventListener(EVENT, onChange);
-  };
-}
-
-export const useCalendarApp = () => useSyncExternalStore(subscribe, loadCalendarApp, loadCalendarApp);
+export const useCalendarApp = () => useSyncExternalStore(subscribeStored, loadCalendarApp, loadCalendarApp);
 
 export const CALENDAR_NAMES: Record<CalendarApp, string> = { google: "Google Calendar", apple: "Apple Calendar" };
 

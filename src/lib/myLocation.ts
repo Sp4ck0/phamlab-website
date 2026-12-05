@@ -2,51 +2,23 @@
 // shared by several. The position itself is only held in memory, never saved or sent anywhere.
 import { useCallback, useSyncExternalStore } from "react";
 import type { DistanceUnit, LatLng } from "./distance";
+import { readStored, storedSwitch, subscribeStored, writeStored } from "./storedChoice";
 
 const KEY = "phamlab.distances";
 const UNIT_KEY = "phamlab.distanceUnit";
-const EVENT = "phamlab:distances";
 
-// Storage can throw (private mode, blocked site data) — that just leaves the defaults.
-function read(key: string): string | null {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-function write(key: string, value: string | null) {
-  try {
-    if (value === null) localStorage.removeItem(key);
-    else localStorage.setItem(key, value);
-  } catch {
-    // ignore
-  }
-  window.dispatchEvent(new Event(EVENT));
-}
-
-export const loadDistances = () => read(KEY) === "1";
-export const saveDistances = (on: boolean) => write(KEY, on ? "1" : null);
+export const { load: loadDistances, save: saveDistances } = storedSwitch(KEY, false);
 
 export function loadDistanceUnit(): DistanceUnit {
-  const saved = read(UNIT_KEY);
+  const saved = readStored(UNIT_KEY);
   if (saved === "mi" || saved === "km") return saved;
   return typeof navigator !== "undefined" && navigator.language === "en-US" ? "mi" : "km";
 }
-export const saveDistanceUnit = (unit: DistanceUnit) => write(UNIT_KEY, unit);
-
-function subscribeSettings(onChange: () => void) {
-  window.addEventListener("storage", onChange);
-  window.addEventListener(EVENT, onChange);
-  return () => {
-    window.removeEventListener("storage", onChange);
-    window.removeEventListener(EVENT, onChange);
-  };
-}
+export const saveDistanceUnit = (unit: DistanceUnit) => writeStored(UNIT_KEY, unit);
 
 // The server snapshots are for rendering outside a browser (the tests).
-export const useDistancesOn = () => useSyncExternalStore(subscribeSettings, loadDistances, () => false);
-export const useDistanceUnit = () => useSyncExternalStore(subscribeSettings, loadDistanceUnit, loadDistanceUnit);
+export const useDistancesOn = () => useSyncExternalStore(subscribeStored, loadDistances, () => false);
+export const useDistanceUnit = () => useSyncExternalStore(subscribeStored, loadDistanceUnit, loadDistanceUnit);
 
 export interface MyLocation {
   status: "off" | "asking" | "ok" | "denied" | "unavailable";
