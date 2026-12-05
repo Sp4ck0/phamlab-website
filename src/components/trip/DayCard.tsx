@@ -484,12 +484,8 @@ export function DayCard({
           ],
           className: `tl-hotel${unresolved ? " miss" : ""}`, nextUpLine: upText(g.srcs),
           photoPlaces: chosen ? photoPlacesOf([place]) : undefined,
-          headerEnd: (
-            <>
-              {distancePill(entry.key)}
-              <TileStatePill state={pill} label={pill === "needed" && !g.name ? "Not chosen" : undefined} />
-            </>
-          ),
+          distance: distancePill(entry.key),
+          headerEnd: <TileStatePill state={pill} label={pill === "needed" && !g.name ? "Not chosen" : undefined} />,
           children: (
             <>
               <HotelBody g={g} status={s} stay={stay} gapAfter={gapAfter} groups={groups} date={d.date} days={days} dayNumber={dayNumber} actions={false} showWho={false} />
@@ -611,12 +607,8 @@ export function DayCard({
           ...named.slice(1).flatMap((p) => [...mapsItem(p, `Open ${p.name} in Google Maps`), ...rideItems(p, true)]),
           ...onMapItems(named),
         ],
-        headerEnd: (
-          <>
-            {live?.pill}
-            {distancePill(entry.key)}
-          </>
-        ),
+        distance: distancePill(entry.key),
+        headerEnd: live?.pill,
         progress: live?.progress,
         photoPlaces: photoPlacesOf(named),
         children: editing ? (
@@ -827,8 +819,7 @@ export function DayCard({
                 }
                 const x = described[i]!;
                 const id = idOf(x.key);
-                const distance = e.kind === "item" ? distancePill(e.key) : null;
-                const tile = distance ? { ...x.tile, headerEnd: <>{distance}{x.tile.headerEnd}</> } : x.tile;
+                const tile = e.kind === "item" ? { ...x.tile, distance: distancePill(e.key) } : x.tile;
                 // A line at the current time sits between tiles; during a timed tile it is drawn inside that tile instead.
                 const lineBefore = nowPos &&
                   ((nowPos.kind === "before" || nowPos.kind === "between") ? nowPos.beforeKey === e.key : nowPos.kind === "untimed" && e.key === firstActKey);
