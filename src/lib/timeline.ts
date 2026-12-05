@@ -11,9 +11,9 @@
 import type { Change } from "./changeDiff";
 import { actWindow, parseTime } from "./calendar";
 import type { Span } from "./nowMarker";
-import { actParts } from "./tripLogic";
+import { actParts, participants } from "./tripLogic";
 import type { FlightGroup, HotelGroup } from "./tripLogic";
-import type { Act, ActionItem, ResolvedDay, Task } from "./types";
+import type { Act, ActionItem, Group, ResolvedDay, Task, Who } from "./types";
 
 /** An activity row as DayCard builds it: its diff state, its real index (-1 for a ghost) and, for a rewrite, the old wording. */
 export type ActRow = Change<Act> & { prev?: Act; ai: number };
@@ -163,20 +163,27 @@ export function timelineSpans(entries: TimelineEntry[], day: Pick<ResolvedDay, "
 // in the plan, when it starts at the same time or inside that entry's known span (an activity's
 // own end time, transport until it arrives). Starting inside the guessed length of an activity
 // with no end time (as actWindow has it) is only a `maybe`. Two proposals never clash: they are
-// options to vote between. Each clashing tile's key maps to the others'.
+// options to vote between. Nor do entries with nobody in common.
+// Each clashing tile's key maps to the others'.
 export interface Clash { key: string; maybe: boolean }
 
-export function timelineConflicts(entries: TimelineEntry[], day: Pick<ResolvedDay, "date" | "acts">): Map<string, Clash[]> {
-  const planned: { key: string; start: number; end: number; guessed?: boolean }[] = [];
+export function timelineConflicts(entries: TimelineEntry[], day: Pick<ResolvedDay, "date" | "acts">, groups: Group[]): Map<string, Clash[]> {
+  // False only when both sides name people on the day and no one is on both.
+  const shareSomeone = (a: Who | undefined, b: Who | undefined) => {
+    const x = participants(a, groups, day.date)?.people;
+    const y = participants(b, groups, day.date)?.people;
+    return !x?.length || !y?.length || x.some((g) => y.includes(g));
+  };
+  const planned: { key: string; start: number; end: number; guessed?: boolean; who?: Who }[] = [];
   for (const e of entries) {
     if (e.kind === "activity" && e.domKey && e.minutes !== undefined) {
       const a = e.row.item;
       if (typeof a !== "string" && a.allDay) continue;
       const end = typeof a === "string" ? null : parseTime(a.endTime);
       const guess = end ? null : actWindow(a, day, e.row.ai);
-      planned.push({ key: e.key, start: e.minutes, end: end ? end.h * 60 + end.m : e.minutes + (guess?.minutes ?? 0), guessed: !!guess });
+      planned.push({ key: e.key, start: e.minutes, end: end ? end.h * 60 + end.m : e.minutes + (guess?.minutes ?? 0), guessed: !!guess, who: typeof a === "string" ? undefined : a.who });
     } else if (e.kind === "transport" && e.domKey && e.minutes !== undefined) {
-      planned.push({ key: e.key, start: e.minutes, end: arrivalMinutes(e.change.item, day.date, e.minutes) });
+      planned.push({ key: e.key, start: e.minutes, end: arrivalMinutes(e.change.item, day.date, e.minutes), who: e.change.item.who });
     }
   }
   const out = new Map<string, Clash[]>();
@@ -185,8 +192,10 @@ export function timelineConflicts(entries: TimelineEntry[], day: Pick<ResolvedDa
     if (e.kind !== "item" || e.minutes === undefined) continue;
     const { task } = e.item;
     if (!task || task.done || task.outcome) continue;
+    // Who the entry it would add names, else who the proposal itself is for.
+    const who = task.proposes?.entry.who ?? task.who;
     for (const p of planned) {
-      if (e.minutes === p.start || (e.minutes > p.start && e.minutes < p.end)) {
+      if ((e.minutes === p.start || (e.minutes > p.start && e.minutes < p.end)) && shareSomeone(who, p.who)) {
         const maybe = !!p.guessed && e.minutes !== p.start;
         add(e.key, p.key, maybe);
         add(p.key, e.key, maybe);

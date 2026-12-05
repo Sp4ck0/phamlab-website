@@ -162,8 +162,8 @@ test('all-day activities come right after the hotels, before untimed transport, 
 
 const proposal = (id, time, task = {}) => ({ id, time, task: { done: false, ...task } });
 // Each clashing key's others; a likely-only clash is marked with a trailing "?".
-const clashes = (input) => Object.fromEntries(
-  [...timelineConflicts(build(input), { date: DATE, acts: (input.acts ?? []).map((r) => r.item) })]
+const clashes = (input, groups = []) => Object.fromEntries(
+  [...timelineConflicts(build(input), { date: DATE, acts: (input.acts ?? []).map((r) => r.item) }, groups)]
     .map(([key, others]) => [key, others.map((o) => o.key + (o.maybe ? '?' : ''))]),
 );
 
@@ -206,4 +206,33 @@ test('proposals do not clash with each other, and settled ones not at all', () =
   const planned = { acts: acts({ text: 'x', time: '13:00' }) };
   for (const task of [{ outcome: 'dropped' }, { outcome: 'chosen' }, { done: true }])
     assert.deepEqual(clashes({ ...planned, items: [proposal('p', '13:00', task)] }), {});
+});
+
+const people = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }];
+const clashing = (planned, task) => 'item:p' in clashes({ ...planned, items: [proposal('p', '13:00', task)] }, people);
+const activity = (who) => ({ acts: acts({ text: 'x', time: '13:00', who }) });
+const draft = (who) => ({ type: 'activity', entry: { text: 'y', who } });
+
+test('entirely different people do not clash; one person in common does', () => {
+  assert.equal(clashing(activity('a'), { who: 'b' }), false);
+  assert.equal(clashing(activity(['a', 'b']), { who: ['b', 'c'] }), true);
+});
+
+test('either side being for everyone still clashes', () => {
+  assert.equal(clashing(activity('a'), {}), true);
+  assert.equal(clashing(activity(undefined), { who: 'b' }), true);
+  assert.equal(clashing(activity('a'), { who: 'all' }), true);
+  assert.equal(clashing({ acts: acts({ text: 'x', time: '13:00' }) }, { who: 'b' }), true);
+});
+
+test('who the draft entry names wins over who the proposal is for', () => {
+  assert.equal(clashing(activity('a'), { who: 'a', proposes: draft('b') }), false);
+  assert.equal(clashing(activity('a'), { who: 'b', proposes: draft('a') }), true);
+  assert.equal(clashing(activity('a'), { who: 'b', proposes: draft(undefined) }), false);
+});
+
+test('transport counts everyone on its merged rows', () => {
+  const ride = { flights: [flight('F1', `${DATE}T13:00`, { who: ['a', 'b'] })] };
+  assert.equal(clashing(ride, { who: 'c' }), false);
+  assert.equal(clashing(ride, { who: 'b' }), true);
 });
