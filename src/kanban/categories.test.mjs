@@ -51,7 +51,7 @@ test('a drag among the visible cards keeps every hidden card where it was', () =
   assert.equal(applyShownMove(full, shown, lanes({ raised: ['b'], talking: ['c'] }), 'a'), full);
 });
 
-test('the menu hides a category, shows only one, and shows all again', () => {
+test('the menu hides a category and shows all again, with no Only buttons', () => {
   window.HTMLElement.prototype.getBoundingClientRect = () => ({ top: 0, bottom: 0, left: 0 });
   window.innerWidth = 800;
   const changes = [];
@@ -67,8 +67,7 @@ test('the menu hides a category, shows only one, and shows all again', () => {
     click('Categories');
     click('Dating Sim');
     assert.deepEqual(changes.pop(), ['dating']);
-    click('Show only Trips');
-    assert.deepEqual(changes.pop(), ['board', 'dating', 'ai', 'settings', 'dev', 'none']);
+    assert.equal(button('Show only Trips'), undefined);
     render(['dating']);
     assert.equal(button('Dating Sim').getAttribute('aria-pressed'), 'false');
     assert.ok(button('Categories · 1 hidden'));
