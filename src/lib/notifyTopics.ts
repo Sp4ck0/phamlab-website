@@ -25,6 +25,7 @@ export const TOPIC_EVENTS: Record<NotifyKind, { id: string; label: string; short
       short: "Votes",
       help: "Someone casts or changes a yes/no vote on a suggestion. Repeating or clearing a vote doesn't count.",
     },
+    { id: "comment_added", label: "Comments on suggestions", short: "Comments", help: "Someone comments on a suggestion." },
     { id: "note_changed", label: "Trip notes changed", short: "Notes", help: "Someone saves the trip's notes." },
     {
       id: "itinerary_changed",

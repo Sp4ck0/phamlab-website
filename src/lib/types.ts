@@ -217,6 +217,8 @@ export interface Task {
   places?: Place[];
   outcome?: Outcome;
   votes?: { yes: string[]; no: string[]; mine: Vote | null };
+  // Proposed only: its thread, oldest first.
+  comments?: ItemComment[];
   // An option of a question. `choice` is added here from the trip (lib/tasks.ts withChoices):
   // whether it has the most picks, and the other open options the viewer has picked.
   choiceId?: string;
@@ -224,6 +226,14 @@ export interface Task {
   // Stored items only: a time of day and a draft entry (see ActionItem).
   time?: string;
   proposes?: Proposal;
+}
+
+export interface ItemComment {
+  id: string;
+  by: string;
+  text: string;
+  at: number;
+  mine: boolean;
 }
 
 export interface HighlightStat {

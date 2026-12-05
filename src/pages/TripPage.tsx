@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { PageShell } from "../components/layout/PageShell";
 import { PageLoading } from "../components/layout/PageLoading";
@@ -37,6 +37,7 @@ import { useMediaQuery } from "../hooks/useMediaQuery";
 import { usePinMap, usePinMapSide } from "../lib/pinMap";
 import { useScrollLinkedBars } from "../lib/hideBars";
 import { blockedWhileOffline, savedLabel } from "../lib/offline";
+import { CommentsContext } from "../components/trip/ItemComments";
 
 // Where "Show on the trip map" scrolls to on desktop, where the map sits above the day picker.
 const TRIP_MAP_ID = "trip-map";
@@ -199,6 +200,7 @@ function TripPageEntry() {
     },
     offline
   );
+  const comments = blockedWhileOffline({ add: liveTasks.addComment, remove: liveTasks.removeComment }, offline);
   // A pick in a pick-one question takes the viewer's pick off its other options.
   const vote = (itemId: string, value: Vote | null) => {
     const choice = tasks.find((t) => t.key === `item:${itemId}`)?.choice;
@@ -329,6 +331,7 @@ function TripPageEntry() {
   />
   );
   const taskLists = (
+  <CommentsContext.Provider value={comments}>
   <ActionItems
     tasks={tasks}
     items={trip.actionItems || []}
@@ -353,6 +356,7 @@ function TripPageEntry() {
     onUpdateChoice={updateChoice}
     onRemoveChoice={removeChoice}
   />
+  </CommentsContext.Provider>
   );
   // On a phone, the agenda is a tab panel; on desktop it is just the page.
   const agendaPanel = desktop
@@ -400,7 +404,7 @@ function TripPageEntry() {
             </section>
           )}
 
-          <Fragment key={trip._id}>
+          <CommentsContext.Provider key={trip._id} value={comments}>
             <DetailedView
               canLookUpPlaces={features?.map}
               days={resolvedDays}
@@ -433,7 +437,7 @@ function TripPageEntry() {
               cityPhoto={features?.cityPhotos === false ? undefined : cityPhoto}
               placePhoto={features?.placePhotos === false ? undefined : placePhoto}
             />
-          </Fragment>
+          </CommentsContext.Provider>
 
           {desktop && taskLists}
 

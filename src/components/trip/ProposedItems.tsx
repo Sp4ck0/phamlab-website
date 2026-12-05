@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import type { ActionItem, Choice, ChoicePick, Group, Outcome, ResolvedDay, Task, Vote } from "../../lib/types";
 import { priorityRank, scopeStart } from "../../lib/tasks";
 import { googleMapsUrl } from "../../lib/mapPoints";
 import { copyShareLink } from "../../lib/shareLink";
-import { useShowAiFocus } from "../../hooks/useAiFocus";
+import { useAiFocus, useShowAiFocus } from "../../hooks/useAiFocus";
 import type { ActionItemFields } from "../../hooks/useActionItemEdits";
 import { ActionItemEditor } from "./ActionItemEditor";
 import { TimelineTile } from "./TimelineTile";
@@ -95,6 +95,12 @@ export function ProposedItems({
   const { slug } = useParams<{ slug: string }>();
   const showFocus = useShowAiFocus();
   const [opened, setOpened] = useState<Record<string, boolean>>({});
+  // A link to an item (a comment's notification) opens it, so a settled one shows its thread too.
+  const { focus } = useAiFocus("task");
+  const focused = focus?.target.key.startsWith("item:") ? focus.target.key.slice("item:".length) : undefined;
+  useEffect(() => {
+    if (focused) setOpened((o) => ({ ...o, [focused]: true }));
+  }, [focused, focus?.nonce]);
   const editorProps = { groups, choices, minDate: tripStart, maxDate: tripEnd, onCancel: () => setEditing(null) };
   const linkedOn = linkedItems(days);
 
