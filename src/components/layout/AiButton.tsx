@@ -1,16 +1,19 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
+import { useAiFocusFeed } from "../../hooks/useAiFocus";
 import { useAiWorking } from "../../hooks/useAiWorking";
 import { useEditing } from "../../lib/editing";
-import { bubblePosition, loadFollowAi, loadShowAiActivity, saveFollowAi, subscribeFollowAi } from "../../lib/followAi";
+import { activityFocus, bubblePosition, loadFollowAi, loadShowAiActivity, saveFollowAi, subscribeFollowAi } from "../../lib/followAi";
 
 // Header shortcut for Settings → Follow AI edits (same per-browser setting, so the two stay in
 // sync), colored when on. It glows green while an AI connected to this access is working, with a
 // bubble under it saying what the AI is doing (Settings can turn the bubble off). It dims while
-// following waits for the reader to finish editing.
+// following waits for the reader to finish editing. Turning following on here while an AI is
+// working also goes to what it is working on.
 export function AiButton() {
   const on = useSyncExternalStore(subscribeFollowAi, loadFollowAi);
   const { working, activity } = useAiWorking();
+  const { enqueue } = useAiFocusFeed();
 
   // The bubble stays in the page once placed, so it can fade out with the glow.
   const showSetting = useSyncExternalStore(subscribeFollowAi, loadShowAiActivity);
@@ -23,6 +26,11 @@ export function AiButton() {
 
   const paused = useEditing() && on;
   const label = `Follow AI edits: ${paused ? "paused while you edit" : on ? "on" : "off"}${working ? " (an AI is working now)" : ""}`;
+  const toggle = () => {
+    saveFollowAi(!on);
+    const focus = !on && working ? activityFocus(activity, Date.now()) : null;
+    if (focus) enqueue(focus);
+  };
   return (
     <>
       <button
@@ -34,7 +42,7 @@ export function AiButton() {
         title={label}
         data-working={working ? "true" : undefined}
         data-paused={paused ? "true" : undefined}
-        onClick={() => saveFollowAi(!on)}
+        onClick={toggle}
       >
         <span className="follow-ai-eyes" aria-hidden="true">
           👀

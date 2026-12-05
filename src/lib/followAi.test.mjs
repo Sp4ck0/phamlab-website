@@ -2,7 +2,7 @@
 // jumps are never replayed after a reload.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { activityGlow, bubblePosition, GLOW_AFTER_MS, GLOW_MAX_MS, loadShowAiActivity, newSignal, READ_SWEEP_MS, readGlowUntil } from './followAi.ts';
+import { activityFocus, activityGlow, bubblePosition, GLOW_AFTER_MS, GLOW_MAX_MS, loadShowAiActivity, newSignal, READ_SWEEP_MS, readGlowUntil } from './followAi.ts';
 
 test('the first signal after a page load is only a baseline, so a reload does not bring marks back', () => {
   assert.deepEqual(newSignal(undefined, 'n1'), { seen: 'n1', act: false });
@@ -52,4 +52,15 @@ test('the reading glow lasts at least two sweeps and always ends between sweeps'
   assert.equal(readGlowUntil(1000, 1000), 1000 + 2 * READ_SWEEP_MS);
   // Another read partway through extends it, still to a whole number of sweeps.
   assert.equal(readGlowUntil(1000, 1000 + READ_SWEEP_MS / 2), 1000 + 3 * READ_SWEEP_MS);
+});
+
+test('turning following on from the button goes where the AI is working, afresh each tap', () => {
+  const activity = { startedAt: 100, endedAt: null, slug: 'a-trip', target: { kind: 'day', date: '2030-01-02' } };
+  assert.deepEqual(activityFocus(activity, 5), { slug: 'a-trip', target: activity.target, nonce: 'activity:100:5' });
+  assert.notEqual(activityFocus(activity, 6).nonce, activityFocus(activity, 5).nonce);
+  // Nowhere in particular, an older backend, or no call at all: nothing to go to.
+  assert.equal(activityFocus({ startedAt: 100, endedAt: null, slug: null, target: null }, 5), null);
+  assert.equal(activityFocus({ startedAt: 100, endedAt: null }, 5), null);
+  assert.equal(activityFocus(null, 5), null);
+  assert.equal(activityFocus(undefined, 5), null);
 });
