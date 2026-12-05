@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout phamlab-website
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           path: phamlab-website
 
@@ -19,14 +19,14 @@ jobs:
       # (src/_generated -> ../../phamlab/convex/_generated), so the private
       # backend is checked out as a sibling, exactly as deploy.yml does.
       - name: Checkout phamlab (backend)
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: Sp4ck0/phamlab
           token: ${{ secrets.PHAMLAB_BACKEND_TOKEN }}
           persist-credentials: false
           path: phamlab
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
 
