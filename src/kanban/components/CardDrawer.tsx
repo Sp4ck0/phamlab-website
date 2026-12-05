@@ -52,13 +52,12 @@ function CardPlaceholder({ title, missing, onClose }: { title?: string; missing:
           ✕
         </button>
       </header>
-      <div className="drawer__wait" role="status">
+      <div className="drawer__wait" role="status" aria-label={missing ? undefined : "Loading card"}>
         {missing ? (
           <p>This card isn’t on the board any more.</p>
         ) : (
           <>
             <div className="boot-spinner" />
-            <p>Loading card…</p>
             {slow && <p>Your connection seems slow — it’ll appear when it arrives.</p>}
           </>
         )}

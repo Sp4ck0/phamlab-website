@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "@convex/api";
 import { PageShell } from "../components/layout/PageShell";
+import { PageLoading } from "../components/layout/PageLoading";
 import { useAccessCode } from "../hooks/useAccessCode";
 import { serverMessage } from "../lib/serverError";
 
@@ -54,7 +55,7 @@ export function OAuthAuthorizePage() {
 
   let body;
   if (view === undefined && requestId) {
-    body = <div style={{ color: "var(--text-muted)" }}>Loading…</div>;
+    body = <PageLoading />;
   } else if (!requestId || info === null || view === undefined) {
     body = (
       <>
