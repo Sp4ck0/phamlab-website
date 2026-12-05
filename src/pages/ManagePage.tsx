@@ -29,6 +29,7 @@ interface CodeRow {
   boardIds: string[];
   datingAccess: boolean;
   accentAccess: boolean;
+  financeAccess: boolean;
   mcpAccess: "read" | "write" | null;
 }
 
@@ -254,7 +255,7 @@ function WhoHasAccess({
   const upsert = useMutation(api.management.upsertAccessCode);
   const { busy, error, run } = useGuardedAction();
 
-  async function toggleFlag(row: CodeRow, flag: "datingAccess") {
+  async function toggleFlag(row: CodeRow, flag: "datingAccess" | "financeAccess") {
     await run(() =>
       upsert({
         code,
@@ -264,6 +265,7 @@ function WhoHasAccess({
         boardIds: row.boardIds as any,
         datingAccess: flag === "datingAccess" ? !row.datingAccess : row.datingAccess,
         accentAccess: row.accentAccess,
+        financeAccess: flag === "financeAccess" ? !row.financeAccess : row.financeAccess,
         name: row.name,
         active: row.active,
       })
@@ -390,6 +392,26 @@ function WhoHasAccess({
                     onClick={() => toggleFlag(c, "datingAccess")}
                   >
                     {c.datingAccess ? "✓" : "–"}
+                  </button>
+                </td>
+              ))}
+            </tr>
+            <tr>
+              <th scope="row" style={{ ...cellStyle, textAlign: "left", fontWeight: 500, whiteSpace: "nowrap", position: "sticky", left: 0, background: "var(--card)" }}>
+                Transactions
+              </th>
+              {codes.map((c) => (
+                <td key={c._id} style={{ ...cellStyle, textAlign: "center", opacity: c.active ? 1 : 0.5 }}>
+                  <button
+                    type="button"
+                    className="chip"
+                    aria-pressed={c.financeAccess}
+                    aria-label={`${c.name}: Transactions`}
+                    disabled={busy}
+                    style={{ minWidth: 32, justifyContent: "center" }}
+                    onClick={() => toggleFlag(c, "financeAccess")}
+                  >
+                    {c.financeAccess ? "✓" : "–"}
                   </button>
                 </td>
               ))}
