@@ -1,3 +1,5 @@
+import type { AiFocus, FocusTarget } from "../hooks/useAiFocus";
+
 const KEY = "phamlab.followAi";
 const EVENT = "phamlab:followAi";
 
@@ -72,7 +74,21 @@ export function newSignal(seen: string | null | undefined, nonce: string | null)
 export const GLOW_AFTER_MS = 4000;
 export const GLOW_MAX_MS = 60000;
 
-export type AiActivity = { startedAt: number; endedAt: number | null; label?: string | null } | null;
+export type AiActivity = {
+  startedAt: number;
+  endedAt: number | null;
+  label?: string | null;
+  // Where the call is (a trip's slug or a board's id, and what in it); unset if nowhere in particular.
+  slug?: string | null;
+  target?: FocusTarget | null;
+} | null;
+
+// The pointer for what the bubble is talking about, for the header button to go to when it turns
+// following on (Settings doesn't). The nonce is new per tap, so tapping again goes there again.
+export function activityFocus(activity: AiActivity | undefined, now: number): AiFocus | null {
+  if (!activity?.slug || !activity.target) return null;
+  return { slug: activity.slug, target: activity.target, nonce: `activity:${activity.startedAt}:${now}` };
+}
 
 export function activityGlow(
   seen: string | undefined,
