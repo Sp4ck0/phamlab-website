@@ -161,7 +161,11 @@ test('all-day activities come right after the hotels, before untimed transport, 
 
 
 const proposal = (id, time, task = {}) => ({ id, time, task: { done: false, ...task } });
-const clashes = (input, groups = []) => Object.fromEntries(timelineConflicts(build(input), DATE, groups));
+// Each clashing key's others; a likely-only clash is marked with a trailing "?".
+const clashes = (input, groups = []) => Object.fromEntries(
+  [...timelineConflicts(build(input), { date: DATE, acts: (input.acts ?? []).map((r) => r.item) }, groups)]
+    .map(([key, others]) => [key, others.map((o) => o.key + (o.maybe ? '?' : ''))]),
+);
 
 test('a proposal at the same time as an activity flags both', () => {
   assert.deepEqual(clashes({ acts: acts({ text: 'x', time: '13:00' }), items: [proposal('p', '13:00')] }), { 'item:p': ['act:0'], 'act:0': ['item:p'] });
@@ -175,8 +179,23 @@ test('inside an end time or a ride clashes, up to but not at its end', () => {
   assert.deepEqual(clashes({ ...ride, items: [proposal('p', '10:00')] })['item:p'], [`${DATE}|f|F1|a`]);
 });
 
-test('a guessed length, all-day and removed entries never clash', () => {
-  assert.deepEqual(clashes({ acts: acts({ text: 'x', time: '13:00', tag: 'Food' }), items: [proposal('p', '13:30')] }), {});
+test('with no end time, starting inside the guessed length is a maybe', () => {
+  const lunch = { acts: acts({ text: 'x', time: '13:00', tag: 'Food' }) };
+  assert.deepEqual(clashes({ ...lunch, items: [proposal('p', '13:30')] }), { 'item:p': ['act:0?'], 'act:0': ['item:p?'] });
+  assert.deepEqual(clashes({ ...lunch, items: [proposal('p', '14:30')] }), {}); // a meal is guessed at 90 minutes
+  const untagged = { acts: acts({ text: 'x', time: '13:00' }) };
+  assert.deepEqual(clashes({ ...untagged, items: [proposal('p', '13:59')] })['item:p'], ['act:0?']);
+  assert.deepEqual(clashes({ ...untagged, items: [proposal('p', '14:00')] }), {});
+});
+
+test('the guess stops at the next timed activity, and an end time replaces it', () => {
+  const next = acts({ text: 'x', time: '13:00', tag: 'Food' }, { text: 'y', time: '13:45', endTime: '14:00' });
+  assert.deepEqual(clashes({ acts: next, items: [proposal('p', '13:50')] })['item:p'], ['act:1']);
+  const short = acts({ text: 'x', time: '13:00', endTime: '13:15', tag: 'Food' });
+  assert.deepEqual(clashes({ acts: short, items: [proposal('p', '13:30')] }), {});
+});
+
+test('all-day and removed entries never clash', () => {
   assert.deepEqual(clashes({ acts: acts({ text: 'x', time: '13:00', allDay: true }), items: [proposal('p', '13:00')] }), {});
   const gone = [{ item: { text: 'x', time: '13:00' }, state: 'gone', ai: -1 }];
   assert.deepEqual(clashes({ acts: gone, items: [proposal('p', '13:00')] }), {});

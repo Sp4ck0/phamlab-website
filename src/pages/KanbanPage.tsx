@@ -362,11 +362,11 @@ export function KanbanPage() {
                     {board.people.b.name}
                   </span>
                 )}
+                {categorized && <CategoryFilter hidden={hiddenCategories} onChange={setHiddenCategories} />}
               </div>
 
               <div className="top__tools">
                 <NotifyMenu boardId={boardId as Id<"kanban_boards">} />
-                {categorized && <CategoryFilter hidden={hiddenCategories} onChange={setHiddenCategories} />}
                 {unread.length > 0 && (
                   <button
                     className="nudge nudge--replies"
