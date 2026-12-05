@@ -155,7 +155,7 @@ export function describeItemTile(a: ItemTileArgs): DescribedItem {
       domId: a.domId, time: a.time, icon, title, warn: !proposed && open,
       menu: [...doneItem, ...chooseItem, ...a.menu],
       kind: proposed ? "Proposal" : "To-do",
-      meta: [!proposed && done ? "Done" : undefined, what, range, who ? gapLabel(who, a.groups, start ?? date ?? "")?.label : undefined, priority ? `${PRIORITY_LABELS[priority]} priority` : undefined].filter(Boolean).join(" · "),
+      meta: [!proposed && done ? "Done" : undefined, a.showDay ? undefined : task?.choice?.question, what, range, who ? gapLabel(who, a.groups, start ?? date ?? "")?.label : undefined, priority ? `${PRIORITY_LABELS[priority]} priority` : undefined].filter(Boolean).join(" · "),
       className: `tl-item${proposed ? " tl-proposed" : ""}${done ? " is-done" : ""}`,
       headerEnd: proposed ? (
         <span className="tl-proposed-head">
@@ -199,10 +199,23 @@ export function describeItemTile(a: ItemTileArgs): DescribedItem {
 }
 
 // 👍 / 👎 in a proposed item's header: a tap votes, a second tap takes it back. Voting is over once it is settled.
+// An option of a question has one Pick button instead (a pick is a yes vote), round for pick one, square for pick any.
 export function VoteButtons({ id, title, task, pending, onVote }: { id: string; title: string; task: Task; pending: Vote | null | undefined; onVote: (itemId: string, vote: Vote | null) => void }) {
   const { mine, yes, no } = voteTally(task, pending);
   const over = !!task.outcome;
   const pick = (v: Vote) => onVote(id, mine === v ? null : v);
+  if (task.choice) {
+    const picked = mine === "yes";
+    return (
+      <span className="vote-bar tl-votes" role="group" aria-label={`Pick ${title}`}>
+        {task.choice.leading && <span className="proposed-pill leading-pill">Leading</span>}
+        <button type="button" className="vote-btn pick-btn" data-pick={task.choice.pick} aria-pressed={picked} disabled={over} aria-label={`${picked ? "Take back my pick" : "Pick this"} (${yes} picked)`} onClick={() => pick("yes")}>
+          <span className="pick-mark" aria-hidden="true" />
+          {picked ? "Picked" : "Pick"} <b>{yes}</b>
+        </button>
+      </span>
+    );
+  }
   return (
     <span className="vote-bar tl-votes" role="group" aria-label={`Vote on ${title}`}>
       <button type="button" className="vote-btn" data-vote="yes" aria-pressed={mine === "yes"} disabled={over} aria-label={`${mine === "yes" ? "Take back my yes vote" : "Vote yes"} (${yes} yes)`} onClick={() => pick("yes")}>
@@ -248,10 +261,10 @@ function ProposedActions({ id, task, pending, linkedOn, days, hotel, onPromote, 
   const canAdd = !!onPromote && !linkedOn && task.outcome !== "dropped" && (hotel || !!pickDay);
   return (
     <>
-      {(votes.yes.length > 0 || votes.no.length > 0) && (
+      {(votes.yes.length > 0 || (!task.choice && votes.no.length > 0)) && (
         <div className="vote-names">
-          {votes.yes.length > 0 && <span>👍 {votes.yes.join(", ")}</span>}
-          {votes.no.length > 0 && <span>👎 {votes.no.join(", ")}</span>}
+          {votes.yes.length > 0 && <span>{task.choice ? "Picked by" : "👍"} {votes.yes.join(", ")}</span>}
+          {!task.choice && votes.no.length > 0 && <span>👎 {votes.no.join(", ")}</span>}
         </div>
       )}
       <div className="proposed-actions">

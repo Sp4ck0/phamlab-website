@@ -1,5 +1,5 @@
 // Helpers for the backend's task list (convex/travel/tasks.ts).
-import type { Priority, Status, Task, TaskScope, Vote } from "./types";
+import type { Choice, Priority, Status, Task, TaskScope, Vote } from "./types";
 
 import { fmtDow, modeLabel } from "./tripLogic";
 
@@ -10,6 +10,32 @@ export function voteTally(task: Task, pending: Vote | null | undefined) {
   const mine = pending !== undefined ? pending : votes.mine;
   const count = (v: Vote) => votes[v].length - (votes.mine === v ? 1 : 0) + (mine === v ? 1 : 0);
   return { mine, yes: count("yes"), no: count("no"), votes };
+}
+
+// Each option of a question gets its `choice`. The options with the most picks (dropped ones
+// aside) are leading; `pending` votes count, so the marks move as soon as the viewer taps.
+export function withChoices(tasks: Task[], choices: Choice[] | undefined, pending: Record<string, Vote | null>): Task[] {
+  if (!choices?.length) return tasks;
+  const byId = new Map(choices.map((c) => [c.id, c]));
+  const id = (t: Task) => t.key.slice("item:".length);
+  const options = tasks
+    .filter((t) => t.choiceId && byId.has(t.choiceId))
+    .map((t) => ({ task: t, ...voteTally(t, pending[id(t)]) }));
+  return tasks.map((t) => {
+    const choice = t.choiceId ? byId.get(t.choiceId) : undefined;
+    if (!choice) return t;
+    const peers = options.filter((o) => o.task.choiceId === choice.id && o.task.outcome !== "dropped");
+    const most = Math.max(0, ...peers.map((o) => o.yes));
+    return {
+      ...t,
+      choice: {
+        question: choice.question,
+        pick: choice.pick,
+        leading: most > 0 && peers.some((o) => o.task.key === t.key && o.yes === most),
+        otherPicks: peers.filter((o) => o.task.key !== t.key && !o.task.outcome && o.mine === "yes").map((o) => id(o.task)),
+      },
+    };
+  });
 }
 
 export const dow = (iso: string) => fmtDow(new Date(iso + "T00:00:00"));
