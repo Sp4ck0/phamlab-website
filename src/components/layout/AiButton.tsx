@@ -2,10 +2,12 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useQuery } from "convex/react";
 import { api } from "@convex/api";
 import { useAccessCode } from "../../hooks/useAccessCode";
+import { useEditing } from "../../lib/editing";
 import { activityGlow, loadFollowAi, saveFollowAi, subscribeFollowAi } from "../../lib/followAi";
 
 // Header shortcut for Settings → Follow AI edits (same per-browser setting, so the two stay in
-// sync), colored when on. It glows green while an AI connected to this access is working.
+// sync), colored when on. It glows green while an AI connected to this access is working, and
+// dims while following waits for the reader to finish editing.
 export function AiButton() {
   const on = useSyncExternalStore(subscribeFollowAi, loadFollowAi);
   const { code } = useAccessCode();
@@ -27,7 +29,8 @@ export function AiButton() {
     return () => clearTimeout(t);
   }, [working, glowUntil]);
 
-  const label = `Follow AI edits: ${on ? "on" : "off"}${working ? " (an AI is working now)" : ""}`;
+  const paused = useEditing() && on;
+  const label = `Follow AI edits: ${paused ? "paused while you edit" : on ? "on" : "off"}${working ? " (an AI is working now)" : ""}`;
   return (
     <button
       type="button"
@@ -36,6 +39,7 @@ export function AiButton() {
       aria-label="Follow AI edits"
       title={label}
       data-working={working ? "true" : undefined}
+      data-paused={paused ? "true" : undefined}
       onClick={() => saveFollowAi(!on)}
     >
       <span className="follow-ai-eyes" aria-hidden="true">

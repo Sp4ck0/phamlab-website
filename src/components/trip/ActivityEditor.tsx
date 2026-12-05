@@ -105,6 +105,7 @@ export function ActivityEditor({ initial, initialDescription, initialPlaces, ini
   return (
     <form
       className="ai-editor"
+      data-editing
       onSubmit={(e) => {
         e.preventDefault();
         void submit();

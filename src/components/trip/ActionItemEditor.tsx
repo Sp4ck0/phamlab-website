@@ -177,6 +177,7 @@ export function ActionItemEditor({ defaultKind, groups, minDate, maxDate, initia
   return (
     <form
       className="ai-editor"
+      data-editing
       onSubmit={(e) => {
         e.preventDefault();
         void submit();

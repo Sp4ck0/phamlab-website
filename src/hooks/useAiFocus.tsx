@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useParams } from "react-router-dom";
 import { pacedMs } from "./useChangeQueue";
+import { useEditing } from "../lib/editing";
 import type { Place } from "../lib/types";
 
 export type FocusTarget =
@@ -35,6 +36,8 @@ export interface AiFocus {
 // The one at the head is offered to the page (useAiFocus); the page `claim`s it
 // while it plays, and `consume`s it when done, saying how long it should stay
 // on screen first (shortened while others wait; see pacedMs).
+// While the reader is editing something (lib/editing), the AI's pointers are not
+// offered: they wait in line and are shown once the reader is done.
 
 // The signal and the trip data arrive on separate subscriptions, so the signal
 // can land before the day or item it points at; it waits this long for it.
@@ -78,15 +81,19 @@ export function AiFocusProvider({ children }: { children: ReactNode }) {
   const [queue, setQueue] = useState<Entry[]>([]);
   const [clear, setClear] = useState<AiFocus | null>(null);
 
+  const editing = useEditing();
+
   const head = queue[0];
+  // The AI's next pointer waits for the reader to finish; their own links don't.
+  const held = editing && head?.ai === true && head.state === "new";
   const waiting = head?.state === "leaving" ? queue.length - 1 : 0;
   useEffect(() => {
-    // A page that took it says when it is done.
-    if (!head || head.state === "playing") return;
+    // A page that took it says when it is done. One that is waiting for the reader doesn't run out.
+    if (!head || head.state === "playing" || held) return;
     const ms = head.state === "new" ? FOCUS_TTL_MS : pacedMs(head.linger, waiting) - (Date.now() - head.since);
     const t = setTimeout(() => setQueue((q) => q.filter((e) => e !== head)), Math.max(0, ms));
     return () => clearTimeout(t);
-  }, [head, waiting]);
+  }, [head, waiting, held]);
   useEffect(() => {
     if (!clear) return;
     const t = setTimeout(() => setClear(null), FOCUS_TTL_MS);
@@ -131,7 +138,7 @@ export function AiFocusProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(() => {
-    const offered = queue[0]?.state === "new" ? queue[0] : null;
+    const offered = queue[0]?.state === "new" && !held ? queue[0] : null;
     return {
       focus: offered?.focus ?? null,
       aiFocus: offered?.ai ? offered.focus : null,
@@ -144,7 +151,7 @@ export function AiFocusProvider({ children }: { children: ReactNode }) {
       redirect,
       dropAi,
     };
-  }, [queue, clear, show, enqueue, claim, consume, redirect, dropAi]);
+  }, [queue, held, clear, show, enqueue, claim, consume, redirect, dropAi]);
   return <FocusCtx.Provider value={value}>{children}</FocusCtx.Provider>;
 }
 

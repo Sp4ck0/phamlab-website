@@ -236,6 +236,9 @@ a{color:inherit}
 }
 @keyframes ai-working{50%{box-shadow:0 0 0 1px color-mix(in srgb,var(--accent-3) 30%,transparent),0 0 4px var(--accent-3)}}
 @media(prefers-reduced-motion:reduce){.follow-ai-btn[data-working="true"]{animation:none}}
+/* Waiting for the reader to finish editing: dimmed, eyes still. */
+.follow-ai-btn[data-paused="true"]{opacity:.6}
+.follow-ai-btn[data-paused="true"] .follow-ai-eyes{animation:none}
 .setting-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 0;border-top:1px solid var(--gridline)}
 .setting-label{font-size:14px;font-weight:600;color:var(--text-primary)}
 .settings-section{margin-top:32px}
