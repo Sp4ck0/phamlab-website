@@ -1,4 +1,5 @@
 // Synthetic-only developer checks. See implementation handoff for invocation.
+import { ConvexError } from 'convex/values';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import React, { act } from 'react';
@@ -1614,7 +1615,7 @@ test('a proposed item edits in its day tile; Delete there asks first, and a fail
   const voted = proposedTask('lunch', { votes: { yes: ['Ann'], no: [], mine: null } });
   const view = mount(React.createElement(ItemEditingProvider, { tasks: [voted], items: [item], groups: [], days: [day], tripStart: day.date, tripEnd: day.date, defaultDue: day.date,
     onAddItem: async () => {}, onUpdateItem: async () => {}, onSetDone() {}, onSetDue() {},
-    onRemoveItem: async (id) => { if (fail) throw new Error('Synthetic refusal'); removed.push(id); } },
+    onRemoveItem: async (id) => { if (fail) throw new ConvexError('Synthetic refusal'); removed.push(id); } },
     React.createElement(DayCard, { ...props, day, days: [day], expanded: true, dayProposed: [voted] })));
   try {
     const tile = view.container.querySelector('.tl-proposed');
