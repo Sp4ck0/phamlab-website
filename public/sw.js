@@ -4,7 +4,8 @@
 // Only this site's pages and its built files (assets/, named by content hash)
 // are kept; requests to Convex, Google or anywhere else are never touched, and
 // the trip data itself is kept by the page (src/lib/offline.ts). A page is
-// fetched fresh whenever there is a network, so a deploy shows up at once.
+// fetched fresh whenever there is a network, so a deploy shows up at once; on a
+// slow one the kept page opens and the fresh one is kept for next time.
 
 // Take over right away. Without this an installed app that is never fully
 // closed keeps running the previous worker, so updates (like the badge) would
@@ -28,29 +29,57 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin || !url.pathname.startsWith(SCOPE)) return;
-  if (req.mode === "navigate") event.respondWith(page(req, url));
+  if (req.mode === "navigate") event.respondWith(page(event, req, url));
   else if (url.pathname.startsWith(`${SCOPE}assets/`)) event.respondWith(asset(req));
   // The site's icons (logo, app icon): kept, but fetched fresh while online since their names don't change.
-  else if (url.pathname.startsWith(`${SCOPE}icons/`)) event.respondWith(page(req, url));
+  else if (url.pathname.startsWith(`${SCOPE}icons/`)) event.respondWith(page(event, req, url));
 });
 
 // "/x/" and "/x/index.html" are one page; the query string doesn't change it (the site routes by "#").
 const pageKey = (url) => `${url.origin}${url.pathname.replace(/index\.html$/, "")}`;
 
-// Network first, so a deploy is picked up; the kept copy only when there is no network.
-async function page(req, url) {
+// Network first, so a deploy is picked up; the kept copy when there is no network,
+// or when it takes too long to answer.
+const SLOW_MS = 3000;
+
+async function page(event, req, url) {
   const cache = await caches.open(SHELL);
+  const key = pageKey(url);
+  const kept = await cache.match(key);
+  const network = fetch(req);
+  let timer;
   try {
-    const res = await fetch(req);
+    const slow = new Promise((resolve) => (timer = setTimeout(resolve, SLOW_MS)));
+    const res = await (kept ? Promise.race([network, slow]) : network);
+    if (!res) {
+      event.waitUntil(network.then((late) => late.ok && keepLate(cache, key, late)).catch(() => {}));
+      return kept;
+    }
     if (res.ok) {
-      await cache.put(pageKey(url), res.clone());
+      await cache.put(key, res.clone());
       await prune(cache);
     }
     return res;
   } catch {
-    return (await cache.match(pageKey(url))) || Response.error();
+    return kept || Response.error();
+  } finally {
+    clearTimeout(timer);
   }
 }
+
+// The older kept page is on screen by now, so the new one's files won't be asked
+// for: fetch them before keeping it, or it couldn't open with no connection.
+// No pruning here, so the page on screen keeps its files.
+async function keepLate(cache, key, res) {
+  if ((res.headers.get("content-type") || "").includes("html")) {
+    const files = assetPaths(await res.clone().text());
+    const got = await Promise.all(files.map(asset));
+    if (!got.every((r) => r.ok)) return;
+  }
+  await cache.put(key, res);
+}
+
+const assetPaths = (html) => [...html.matchAll(/assets\/[^"'\s)]+/g)].map((m) => `${SCOPE}${m[0]}`);
 
 // Built files never change under one name, so a kept one is always right.
 async function asset(req) {
@@ -71,8 +100,7 @@ async function prune(cache) {
   for (const p of keys.filter((r) => !isAsset(r))) {
     const res = await cache.match(p);
     if (!(res.headers.get("content-type") || "").includes("html")) continue;
-    const html = await res.text();
-    for (const m of html.matchAll(/assets\/[^"'\s)]+/g)) used.add(`${SCOPE}${m[0]}`);
+    for (const path of assetPaths(await res.text())) used.add(path);
   }
   await Promise.all(keys.filter((r) => isAsset(r) && !used.has(new URL(r.url).pathname)).map((r) => cache.delete(r)));
 }
