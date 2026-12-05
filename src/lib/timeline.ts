@@ -130,6 +130,15 @@ export function buildTimeline({ date, hotels, flights, acts, gaps, tour, items =
 
 const ARRIVES = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})/;
 
+// When transport leaving at `start` on `date` is over: the last hop's arrival that day, the end
+// of the day when it lands on a later one, `start` itself when no arrival is known.
+function arrivalMinutes(g: Pick<FlightGroup, "segments">, date: string, start: number): number {
+  const segs = g.segments ?? [];
+  const hit = ARRIVES.exec(segs[segs.length - 1]?.arrive ?? "");
+  const end = !hit ? start : hit[1] === date ? +hit[2] * 60 + +hit[3] : hit[1] > date ? 24 * 60 : start;
+  return Math.max(end, start);
+}
+
 // The timed tiles of a day as spans, for placing "now" among them. An activity lasts as
 // actWindow says. Transport runs from its departure to the last hop's arrival that day
 // (to the end of the day when it lands on a later one; a moment when no arrival is known).
@@ -142,12 +151,41 @@ export function timelineSpans(entries: TimelineEntry[], day: Pick<ResolvedDay, "
       const w = actWindow(e.row.item, day, e.row.ai);
       if (w) out.push({ key: e.key, start: e.minutes, end: w.end ? w.end.h * 60 + w.end.m : e.minutes + w.minutes });
     } else if (e.kind === "transport" && e.domKey && e.minutes !== undefined) {
-      const segs = e.change.item.segments ?? [];
-      const hit = ARRIVES.exec(segs[segs.length - 1]?.arrive ?? "");
-      const end = !hit ? e.minutes : hit[1] === day.date ? +hit[2] * 60 + +hit[3] : hit[1] > day.date ? 24 * 60 : e.minutes;
-      out.push({ key: e.key, start: e.minutes, end: Math.max(end, e.minutes) });
+      out.push({ key: e.key, start: e.minutes, end: arrivalMinutes(e.change.item, day.date, e.minutes) });
     } else if (e.kind === "item" && e.minutes !== undefined) {
       out.push({ key: e.key, start: e.minutes, end: e.minutes });
+    }
+  }
+  return out;
+}
+
+// Which tiles clash: an open proposed item with a time against an activity or transport already
+// in the plan, when it starts at the same time or inside that entry's known span (an activity's
+// own end time, transport until it arrives). A guessed length never counts, and two proposals
+// never clash: they are options to vote between. Each clashing tile's key maps to the others'.
+export function timelineConflicts(entries: TimelineEntry[], date: string): Map<string, string[]> {
+  const planned: { key: string; start: number; end: number }[] = [];
+  for (const e of entries) {
+    if (e.kind === "activity" && e.domKey && e.minutes !== undefined) {
+      const a = e.row.item;
+      if (typeof a !== "string" && a.allDay) continue;
+      const end = typeof a === "string" ? null : parseTime(a.endTime);
+      planned.push({ key: e.key, start: e.minutes, end: end ? end.h * 60 + end.m : e.minutes });
+    } else if (e.kind === "transport" && e.domKey && e.minutes !== undefined) {
+      planned.push({ key: e.key, start: e.minutes, end: arrivalMinutes(e.change.item, date, e.minutes) });
+    }
+  }
+  const out = new Map<string, string[]>();
+  const add = (key: string, other: string) => out.set(key, [...(out.get(key) ?? []), other]);
+  for (const e of entries) {
+    if (e.kind !== "item" || e.minutes === undefined) continue;
+    const { task } = e.item;
+    if (!task || task.done || task.outcome) continue;
+    for (const p of planned) {
+      if (e.minutes === p.start || (e.minutes > p.start && e.minutes < p.end)) {
+        add(e.key, p.key);
+        add(p.key, e.key);
+      }
     }
   }
   return out;

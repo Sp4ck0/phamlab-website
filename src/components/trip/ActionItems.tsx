@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState, type ReactNode } from "react";
-import type { ActionItem, Group, Outcome, Priority, ResolvedDay, Task, Vote } from "../../lib/types";
+import type { ActionItem, Group, Outcome, Priority, ResolvedDay, Task, Vote, Choice, ChoicePick } from "../../lib/types";
 import { gapLabel } from "../../lib/tripLogic";
 import { dueLabel, dueState } from "../../lib/dueDates";
 import { kindLabel, PRIORITY_LABELS, priorityRank, scopeStart } from "../../lib/tasks";
@@ -46,6 +46,11 @@ interface Props {
   days: ResolvedDay[];
   onPromote?: (id: string, date: string) => Promise<unknown>;
   onUnpromote?: (id: string) => Promise<unknown>;
+  // The questions grouping proposed items (ProposedItems.tsx).
+  choices?: Choice[];
+  onAddChoice?: (question: string, pick: ChoicePick) => Promise<unknown>;
+  onUpdateChoice?: (id: string, question: string, pick: ChoicePick) => Promise<unknown>;
+  onRemoveChoice?: (id: string) => Promise<unknown>;
 }
 
 interface Row {
@@ -92,6 +97,10 @@ export function ActionItems({
   days,
   onPromote,
   onUnpromote,
+  choices,
+  onAddChoice,
+  onUpdateChoice,
+  onRemoveChoice,
 }: Props) {
   // "new" = the composer is open; "new-proposed" = the proposed items composer;
   // an id = that item's row is being edited.
@@ -359,6 +368,10 @@ export function ActionItems({
         days={days}
         onPromote={onPromote}
         onUnpromote={onUnpromote}
+        choices={choices}
+        onAddChoice={onAddChoice}
+        onUpdateChoice={onUpdateChoice}
+        onRemoveChoice={onRemoveChoice}
         onAddItem={onAddItem}
         onUpdateItem={updateItem}
         onRemove={remove}

@@ -15,7 +15,7 @@ import { cachedLatLng, geocodePlace } from "../../hooks/useGeocodedPoints";
 import { useDayDistances } from "../../hooks/useDayDistances";
 import { DistancePill } from "./DistancePill";
 import { ALL_DAY, OWN_CLICK, TileStatePill, TimelineTile, type TimelineTileProps, type TileState } from "./TimelineTile";
-import { buildTimeline, timelineSpans, type ActRow, type DayItem, type TimelineEntry } from "../../lib/timeline";
+import { buildTimeline, timelineConflicts, timelineSpans, type ActRow, type DayItem, type TimelineEntry } from "../../lib/timeline";
 import type { TileOpen } from "../../hooks/useTileOpen";
 import { countdownText, nextUp } from "../../lib/nextUp";
 import { useNow } from "../../lib/useNow";
@@ -299,7 +299,8 @@ export function DayCard({
           {t.detail && <div className="cmeta" dangerouslySetInnerHTML={{ __html: sanitizeHtml(t.detail) }} />}
           {t.kind === "proposed" && (
             <div className="cmeta">
-              👍 {yes}{t.votes?.yes.length ? ` (${t.votes.yes.join(", ")})` : ""} · 👎 {no}{t.votes?.no.length ? ` (${t.votes.no.join(", ")})` : ""}
+              {t.choice ? "Picks: " : "👍 "}{yes}{t.votes?.yes.length ? ` (${t.votes.yes.join(", ")})` : ""}
+              {t.choice ? "" : ` · 👎 ${no}${t.votes?.no.length ? ` (${t.votes.no.join(", ")})` : ""}`}
               {t.outcome === "chosen" ? " · Chosen" : ""}
             </div>
           )}
@@ -324,6 +325,17 @@ export function DayCard({
     // A night ticked as needing no lodging is not a gap, so Only gaps leaves it out.
     lodging: gapsOnly && gaps?.lodging?.done ? undefined : gaps?.lodging,
   });
+  // Proposals that clash with the plan, and what each clashing tile says it clashes with.
+  const conflicts = timelineConflicts(entries, d.date);
+  const clashName = (e: TimelineEntry) =>
+    e.kind === "activity" ? `${e.time} ${plain(actParts(e.row.item).text)}`
+    : e.kind === "transport" ? `${e.time} ${e.change.item.route}`
+    : e.kind === "item" ? `proposal ${e.time} ${plain(sanitizeHtml(e.item.task!.title))}`
+    : "";
+  const clashText = (key: string) => {
+    const others = conflicts.get(key);
+    return others && `Clashes with ${others.map((o) => clashName(entries.find((e) => e.key === o)!)).join(", ")}`;
+  };
   // Where the current time falls among the timed tiles (activities and timed transport).
   const spans = isToday ? timelineSpans(entries, d) : [];
   const nowPos = isToday ? nowPosition(d, now, spans) : null;
@@ -482,7 +494,7 @@ export function DayCard({
       return {
         key: entry.key, ghost: state === "gone", defaultOpen: unresolved,
         tile: {
-          domId: entry.domKey && tileDomId(rowId, entry.domKey), time: entry.time, icon, title, meta, change: state, warn: unresolved,
+          domId: entry.domKey && tileDomId(rowId, entry.domKey), time: entry.time, conflict: clashText(entry.key), icon, title, meta, change: state, warn: unresolved,
           participants: state !== "gone" && <ParticipantPill who={g.who} groups={groups} date={d.date} />,
           className: `tl-transport${s === "needed" && !g.tentative ? " miss" : ""}${g.tentative ? " maybe" : ""}`, nextUpLine: upText(g.ids),
           now: !!live, progress: live?.progress,
@@ -559,6 +571,7 @@ export function DayCard({
       tile: {
         // An all-day activity reads All day, like a hotel.
         domId: entry.domKey && tileDomId(rowId, entry.domKey), time: typeof a !== "string" && a.allDay ? ALL_DAY : entry.time,
+        conflict: clashText(entry.key),
         participants: !gone && <ParticipantPill who={typeof a === "string" ? undefined : a.who} groups={groups} date={d.date} />,
         mapKey: named.map(placeKey).find(Boolean),
         // The tag (Food, Sightsee…) is the icon; its name is the icon's tooltip, not a second line.
@@ -641,7 +654,7 @@ export function DayCard({
     // A proposed item edits right in its tile; anything else (or no way to save) jumps to its list.
     const stored = task && onUpdateItem ? storedItems?.find((i) => i.id === id) : undefined;
     const x = describeItemTile({
-      item: entry.item, domId: tileDomId(rowId, entry.domKey), time: entry.time, day: { day: d, dayNumber }, onDay: d.date,
+      item: entry.item, domId: tileDomId(rowId, entry.domKey), time: entry.time, conflict: clashText(entry.key), day: { day: d, dayNumber }, onDay: d.date,
       groups, pendingVotes, onVote, done: !!actionItemsDone[id], linkedOn: linkedOn.get(id), promoteDays: [d.date],
       onToggleActionItem, onPromote, onUnpromote, onSetOutcome,
       menu: [

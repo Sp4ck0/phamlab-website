@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useParams } from "react-router-dom";
-import type { ActionItem, Group, Outcome, ResolvedDay, Task, Vote } from "../../lib/types";
+import type { ActionItem, Choice, ChoicePick, Group, Outcome, ResolvedDay, Task, Vote } from "../../lib/types";
 import { priorityRank, scopeStart } from "../../lib/tasks";
 import { googleMapsUrl } from "../../lib/mapPoints";
 import { copyShareLink } from "../../lib/shareLink";
@@ -8,6 +8,7 @@ import { useShowAiFocus } from "../../hooks/useAiFocus";
 import type { ActionItemFields } from "../../hooks/useActionItemEdits";
 import { ActionItemEditor } from "./ActionItemEditor";
 import { TimelineTile } from "./TimelineTile";
+import { ChoiceForm, ChoiceHead } from "./Choices";
 import { describeItemTile, itineraryTarget, linkedItems } from "./itemTile";
 
 interface Props {
@@ -19,7 +20,8 @@ interface Props {
   days: ResolvedDay[];
   tripStart: string;
   tripEnd: string;
-  // "new-proposed" = the composer is open; an id = that item is being edited.
+  // "new-proposed" = the composer is open; "new-choice" = asking a question; "option:<id>" = adding an
+  // option to that question; "choice:<id>" = editing it; an id = that item is being edited.
   editing: string | null;
   setEditing: (v: string | null) => void;
   pendingVotes: Record<string, Vote | null>;
@@ -34,6 +36,11 @@ interface Props {
   onUnpromote?: (id: string) => Promise<unknown>;
   settledOpen: boolean;
   onSettledOpenChange: (open: boolean) => void;
+  // The questions grouping proposed items. Without the handlers they are shown but can't be changed.
+  choices?: Choice[];
+  onAddChoice?: (question: string, pick: ChoicePick) => Promise<unknown>;
+  onUpdateChoice?: (id: string, question: string, pick: ChoicePick) => Promise<unknown>;
+  onRemoveChoice?: (id: string) => Promise<unknown>;
 }
 
 const itemId = (task: Task) => task.key.slice("item:".length);
@@ -80,11 +87,15 @@ export function ProposedItems({
   onUnpromote,
   settledOpen,
   onSettledOpenChange,
+  choices = [],
+  onAddChoice,
+  onUpdateChoice,
+  onRemoveChoice,
 }: Props) {
   const { slug } = useParams<{ slug: string }>();
   const showFocus = useShowAiFocus();
   const [opened, setOpened] = useState<Record<string, boolean>>({});
-  const editorProps = { groups, minDate: tripStart, maxDate: tripEnd, onCancel: () => setEditing(null) };
+  const editorProps = { groups, choices, minDate: tripStart, maxDate: tripEnd, onCancel: () => setEditing(null) };
   const linkedOn = linkedItems(days);
 
   const tile = (task: Task) => {
@@ -152,36 +163,95 @@ export function ProposedItems({
   const sorted = [...tasks].sort(byDate);
   const open = sorted.filter((t) => !t.outcome);
   const settled = sorted.filter((t) => t.outcome);
+  // Open options sit under their question; the rest are listed on their own.
+  const asked = new Set(choices.map((c) => c.id));
+  const loose = open.filter((t) => !t.choiceId || !asked.has(t.choiceId));
+
+  const composer = (choiceId?: string) => (
+    <div className="proposed-composer">
+      <ActionItemEditor
+        {...editorProps}
+        defaultKind="proposed"
+        defaultChoiceId={choiceId}
+        onSave={async (fields) => {
+          await onAddItem(fields);
+          setEditing(null);
+        }}
+      />
+    </div>
+  );
+
+  const question = (c: Choice) => {
+    const options = open.filter((t) => t.choiceId === c.id);
+    return (
+      <section key={c.id} className="choice-block" aria-label={c.question}>
+        {editing === `choice:${c.id}` && onUpdateChoice ? (
+          <ChoiceForm
+            initial={c}
+            onSave={async (q, pick) => {
+              await onUpdateChoice(c.id, q, pick);
+              setEditing(null);
+            }}
+            onCancel={() => setEditing(null)}
+          />
+        ) : (
+          <ChoiceHead
+            choice={c}
+            onEdit={onUpdateChoice && (() => setEditing(`choice:${c.id}`))}
+            onRemove={onRemoveChoice && (() => onRemoveChoice(c.id))}
+          />
+        )}
+        {options.length > 0 ? (
+          <ol className="tl proposed-list">{options.map(tile)}</ol>
+        ) : (
+          <p className="cmeta">{settled.some((t) => t.choiceId === c.id) ? "No open options." : "No options yet."}</p>
+        )}
+        {editing === `option:${c.id}` ? (
+          composer(c.id)
+        ) : (
+          <button type="button" className="add-btn" onClick={() => setEditing(`option:${c.id}`)}>
+            + Add option
+          </button>
+        )}
+      </section>
+    );
+  };
 
   return (
     <>
       <div className="section-head-row">
         <h2 className="section-title">Proposed items</h2>
         <div className="head-actions">
+          {onAddChoice && (
+            <button type="button" className="add-btn" onClick={() => setEditing("new-choice")}>
+              + Ask a question
+            </button>
+          )}
           <button type="button" className="add-btn" onClick={() => setEditing("new-proposed")}>
             + Propose
           </button>
         </div>
       </div>
       <p className="section-sub">
-        Not finalized: possible additions to the itinerary. Vote 👍 or 👎 (one vote each), then add the winner to the itinerary or drop it.
+        Not finalized: possible additions to the itinerary. Vote 👍 or 👎, or pick among a question’s options, then add the winner to the itinerary or drop it.
       </p>
-      {editing === "new-proposed" && (
+      {editing === "new-choice" && onAddChoice && (
         <div className="proposed-composer">
-          <ActionItemEditor
-            {...editorProps}
-            defaultKind="proposed"
-            onSave={async (fields) => {
-              await onAddItem(fields);
+          <ChoiceForm
+            onSave={async (q, pick) => {
+              await onAddChoice(q, pick);
               setEditing(null);
             }}
+            onCancel={() => setEditing(null)}
           />
         </div>
       )}
-      {open.length > 0 ? (
-        <ol className="tl proposed-list">{open.map(tile)}</ol>
+      {editing === "new-proposed" && composer()}
+      {choices.map(question)}
+      {loose.length > 0 ? (
+        <ol className="tl proposed-list">{loose.map(tile)}</ol>
       ) : (
-        editing !== "new-proposed" && <div className="action-items action-items-empty">No proposed items.</div>
+        editing !== "new-proposed" && editing !== "new-choice" && choices.length === 0 && <div className="action-items action-items-empty">No proposed items.</div>
       )}
       {settled.length > 0 && (
         <details className="action-completed" open={settledOpen} onToggle={(e) => onSettledOpenChange(e.currentTarget.open)}>
