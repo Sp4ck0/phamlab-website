@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { BOARD_COPY } from "./types";
-import type { Board, Card, Kind, LaneId, PersonId, Weight } from "./types";
+import type { Board, Card, CategoryKey, Kind, LaneId, PersonId, Weight } from "./types";
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
 
@@ -17,6 +17,52 @@ export function laneOf(board: Board, cardId: string): LaneId | null {
 /** The board type's lane wording, with any per-board overrides from the server applied. */
 export function boardLanes(board: Board) {
   return BOARD_COPY[board.type].lanes.map((l) => ({ ...l, ...board.laneLabels?.[l.id] }));
+}
+
+/**
+ * The lanes with the filtered-out cards left out. Done is cut to the cards the board has
+ * loaded (its newest DONE_PREVIEW until expanded) first: an older card's category isn't known
+ * until it is loaded, so `older` says how many weren't looked at.
+ */
+export function filterLanes(
+  lanes: Board["lanes"],
+  cards: Board["cards"],
+  hidden: ReadonlySet<CategoryKey>,
+  allDone: boolean
+) {
+  const looked = allDone ? lanes.settled : lanes.settled.slice(0, DONE_PREVIEW);
+  const keep = (ids: string[]) => ids.filter((id) => cards[id] && !hidden.has(cards[id].category ?? "none"));
+  return {
+    lanes: {
+      raised: keep(lanes.raised),
+      talking: keep(lanes.talking),
+      doing: keep(lanes.doing),
+      followup: keep(lanes.followup),
+      settled: keep(looked),
+    } as Board["lanes"],
+    older: lanes.settled.length - looked.length,
+  };
+}
+
+/**
+ * A drag happens among the visible cards only; this replays it on the full lanes. Only the
+ * dragged card moves, so the hidden ones keep their places: it goes before the visible card
+ * that now follows it, else after the one before it, else to the top of the lane.
+ */
+export function applyShownMove(full: Board["lanes"], shown: Board["lanes"], next: Board["lanes"], id: string) {
+  const ids = Object.keys(full) as LaneId[];
+  const from = ids.find((l) => shown[l].includes(id));
+  const to = ids.find((l) => next[l].includes(id));
+  if (!from || !to) return full;
+  const at = next[to].indexOf(id);
+  if (from === to && shown[from].indexOf(id) === at) return full;
+
+  const result = Object.fromEntries(ids.map((l) => [l, full[l].filter((x) => x !== id)])) as Board["lanes"];
+  const after = next[to][at + 1];
+  const before = next[to][at - 1];
+  const index = after ? result[to].indexOf(after) : before ? result[to].indexOf(before) + 1 : 0;
+  result[to].splice(index, 0, id);
+  return result;
 }
 
 /**
@@ -89,19 +135,56 @@ async function prepareImage(file: File): Promise<{ blob: Blob; w: number; h: num
   return { blob, w, h };
 }
 
-/** Upload images to Convex storage; returns the { id, w, h } the mutations take. */
-export async function uploadImages(files: File[], getUploadUrl: () => Promise<string>) {
+const THUMB_EDGE = 640; // long edge of a tile preview: a ~300px tile on a 2x screen
+
+/** A small copy for the board tile, or null when there is none to gain (a GIF would stop
+ *  moving; a small image, or a copy no smaller, saves nothing) or it can't be made. */
+async function makeThumb(blob: Blob, w: number, h: number): Promise<Blob | null> {
+  const scale = THUMB_EDGE / Math.max(w, h);
+  if (blob.type === "image/gif" || scale >= 1) return null;
+  try {
+    const bitmap = await createImageBitmap(blob);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(w * scale));
+    canvas.height = Math.max(1, Math.round(h * scale));
+    const ctx = canvas.getContext("2d")!;
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    const encode = (type: string) => new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.8));
+    let thumb = await encode("image/webp");
+    if (thumb?.type !== "image/webp") {
+      // A browser that can't write WebP (Safari): JPEG, on white where the image is see-through.
+      ctx.globalCompositeOperation = "destination-over";
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      thumb = await encode("image/jpeg");
+    }
+    return thumb && thumb.size < blob.size ? thumb : null;
+  } catch {
+    return null; // the tile shows the full image
+  }
+}
+
+async function uploadBlob(blob: Blob, getUploadUrl: () => Promise<string>) {
+  const res = await fetch(await getUploadUrl(), {
+    method: "POST",
+    headers: { "Content-Type": blob.type },
+    body: blob,
+  });
+  if (!res.ok) throw new Error("Upload failed");
+  const { storageId } = (await res.json()) as { storageId: string };
+  return storageId;
+}
+
+/** Upload images to Convex storage; returns the { id, w, h } the mutations take.
+ *  `thumbs`: also upload a small preview (`thumb`) of each, for images a tile can show. */
+export async function uploadImages(files: File[], getUploadUrl: () => Promise<string>, { thumbs = false } = {}) {
   return Promise.all(
     files.map(async (file) => {
       const { blob, w, h } = await prepareImage(file);
-      const res = await fetch(await getUploadUrl(), {
-        method: "POST",
-        headers: { "Content-Type": blob.type },
-        body: blob,
-      });
-      if (!res.ok) throw new Error("Upload failed");
-      const { storageId } = (await res.json()) as { storageId: string };
-      return { id: storageId, w, h };
+      const small = thumbs ? await makeThumb(blob, w, h) : null;
+      const id = await uploadBlob(blob, getUploadUrl);
+      return { id, w, h, ...(small ? { thumb: await uploadBlob(small, getUploadUrl) } : {}) };
     })
   );
 }

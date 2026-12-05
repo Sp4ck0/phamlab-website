@@ -35,6 +35,7 @@ export function CardTile({ card, index, lane, board, onOpen }: Props) {
   const weights = BOARD_COPY[board.type].weights;
   const weight = weights.find((w) => w.id === card.weight) ?? weights[1];
   const isPair = board.type === 'pair';
+  const category = BOARD_COPY[board.type].categories.find((c) => c.id === card.category);
   const today = new Date().toISOString().slice(0, 10);
   const due = card.followUp ? card.followUp <= today : false;
   const from = isPair ? board.people[card.from].name : (card.fromName ?? 'Someone');
@@ -93,6 +94,7 @@ export function CardTile({ card, index, lane, board, onOpen }: Props) {
             <i key={n} data-on={n <= weight.bars || undefined} />
           ))}
         </span>
+        {category && <span className="card__category" title={category.label}>{category.label}</span>}
         <span className="card__spacer" />
         <span className="card__created">{prettyDate(card.createdAt.slice(0, 10))}</span>
         {card.followUp && (

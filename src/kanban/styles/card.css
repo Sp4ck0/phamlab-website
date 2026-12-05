@@ -102,6 +102,17 @@
   border-radius: 6px;
 }
 
+/* What part of the site it's about; gives way first on a narrow tile. */
+.card__category {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
 /* Weight meter — three rising bars, filled to how heavy this one is. */
 .weight {
   display: inline-flex;

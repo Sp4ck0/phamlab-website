@@ -42,6 +42,23 @@ export function cachedLatLng(p: Findable): LatLng | undefined {
   return lookup ? loadCache()[lookup] : undefined;
 }
 
+// One request per place at a time, so the map and the distance chips don't both pay for it.
+const inFlight = new Map<string, Promise<LatLng | null>>();
+function request(google: Awaited<ReturnType<typeof loadGoogleMaps>>, lookup: string, p: Findable): Promise<LatLng | null> {
+  let pending = inFlight.get(lookup);
+  if (!pending) {
+    pending = new google.maps.Geocoder()
+      .geocode(p.placeId ? { placeId: p.placeId } : { address: p.address })
+      .then((res) => {
+        const loc = res.results[0]?.geometry?.location;
+        return loc ? { lat: loc.lat(), lng: loc.lng() } : null;
+      })
+      .finally(() => inFlight.delete(lookup));
+    inFlight.set(lookup, pending);
+  }
+  return pending;
+}
+
 /** Looks one place up now (and caches it like the trip map does); null when it can't be found. */
 export async function geocodePlace(p: Findable): Promise<LatLng | null> {
   const lookup = lookupKey(p);
@@ -49,11 +66,8 @@ export async function geocodePlace(p: Findable): Promise<LatLng | null> {
   const cached = loadCache()[lookup];
   if (cached) return cached;
   try {
-    const google = await loadGoogleMaps();
-    const res = await new google.maps.Geocoder().geocode(p.placeId ? { placeId: p.placeId } : { address: p.address });
-    const loc = res.results[0]?.geometry?.location;
-    if (!loc) return null;
-    const latLng = { lat: loc.lat(), lng: loc.lng() };
+    const latLng = await request(await loadGoogleMaps(), lookup, p);
+    if (!latLng) return null;
     try {
       saveCache({ ...loadCache(), [lookup]: latLng });
     } catch {
@@ -86,7 +100,6 @@ export function useGeocodedPoints(points: MapPointData[]) {
       try {
         const google = await loadGoogleMaps();
         const cache = loadCache();
-        const geocoder = new google.maps.Geocoder();
         const out: GeocodedPoint[] = [];
 
         for (const p of points) {
@@ -99,10 +112,8 @@ export function useGeocodedPoints(points: MapPointData[]) {
             continue;
           }
           try {
-            const res = await geocoder.geocode(p.placeId ? { placeId: p.placeId } : { address: p.address });
-            const loc = res.results[0]?.geometry?.location;
-            if (loc) {
-              const latLng = { lat: loc.lat(), lng: loc.lng() };
+            const latLng = await request(google, lookup, p);
+            if (latLng) {
               cache[lookup] = latLng;
               out.push({ ...p, ...latLng });
             }
@@ -110,7 +121,7 @@ export function useGeocodedPoints(points: MapPointData[]) {
             // skip points that fail to geocode rather than failing the whole map
           }
         }
-        saveCache(cache);
+        saveCache({ ...loadCache(), ...cache });
         if (!cancelled) {
           setResolved(out);
           setStatus("ready");
