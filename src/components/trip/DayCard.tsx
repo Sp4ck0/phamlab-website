@@ -294,7 +294,8 @@ export function DayCard({
           {t.detail && <div className="cmeta" dangerouslySetInnerHTML={{ __html: sanitizeHtml(t.detail) }} />}
           {t.kind === "proposed" && (
             <div className="cmeta">
-              👍 {yes}{t.votes?.yes.length ? ` (${t.votes.yes.join(", ")})` : ""} · 👎 {no}{t.votes?.no.length ? ` (${t.votes.no.join(", ")})` : ""}
+              {t.choice ? "Picks: " : "👍 "}{yes}{t.votes?.yes.length ? ` (${t.votes.yes.join(", ")})` : ""}
+              {t.choice ? "" : ` · 👎 ${no}${t.votes?.no.length ? ` (${t.votes.no.join(", ")})` : ""}`}
               {t.outcome === "chosen" ? " · Chosen" : ""}
             </div>
           )}

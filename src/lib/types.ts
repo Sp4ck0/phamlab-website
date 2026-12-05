@@ -164,6 +164,16 @@ export interface ActionItem {
   time?: string;
   // What it would add to the itinerary once approved (convex/travel/validators.ts).
   proposes?: Proposal;
+  // Proposed only: the question (Trip.choices) it is an option of.
+  choiceId?: string;
+}
+
+// A question the group is choosing on: proposed items join it with `choiceId`, and a pick is a yes vote.
+export type ChoicePick = "one" | "many";
+export interface Choice {
+  id: string;
+  question: string;
+  pick: ChoicePick;
 }
 
 // A draft entry an item proposes, in the shape the day stores it.
@@ -207,6 +217,10 @@ export interface Task {
   places?: Place[];
   outcome?: Outcome;
   votes?: { yes: string[]; no: string[]; mine: Vote | null };
+  // An option of a question. `choice` is added here from the trip (lib/tasks.ts withChoices):
+  // whether it has the most picks, and the other open options the viewer has picked.
+  choiceId?: string;
+  choice?: { question: string; pick: ChoicePick; leading: boolean; otherPicks: string[] };
   // Stored items only: a time of day and a draft entry (see ActionItem).
   time?: string;
   proposes?: Proposal;
@@ -244,6 +258,7 @@ export interface Trip {
   conflicts: Conflict[];
   days: Day[];
   actionItems?: ActionItem[];
+  choices?: Choice[];
   highlightStat?: HighlightStat;
 }
 
