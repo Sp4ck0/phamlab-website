@@ -5,14 +5,14 @@ import type { Act, ActionItem, Group, LegColor, Outcome, Place, ResolvedDay, Sta
 import type { ActionItemFields } from "../../hooks/useActionItemEdits";
 import { coversDay } from "../../lib/tasks";
 import type { DayGaps } from "../../lib/tasks";
-import { useAiFocus } from "../../hooks/useAiFocus";
+import { useAiFocus, useQueuedAiFocus } from "../../hooks/useAiFocus";
 import { useRecentChanges } from "../../hooks/useRecentChanges";
 import { useTileOpen } from "../../hooks/useTileOpen";
 import { useHoldForAi } from "../../hooks/useHoldForAi";
 import { DOW, MON } from "../../lib/tripLogic";
-import { afterScroll, flash, scrollBehavior, SETTLE_MS } from "../../lib/flash";
+import { afterScroll, BLINK_MS, flash, scrollBehavior, SETTLE_MS } from "../../lib/flash";
 import { changeVersions } from "../../lib/changeSteps";
-import { useChangeQueue } from "../../hooks/useChangeQueue";
+import { pacedMs, useChangeQueue } from "../../hooks/useChangeQueue";
 import { tileDomId } from "../../lib/tileId";
 import { reconcileRows } from "../../lib/itineraryState";
 import { DayNav } from "./DayNav";
@@ -73,10 +73,14 @@ interface Props {
   placePhoto?: PlacePhotoFetcher;
 }
 
-// One change of an AI edit plays this long (the longest .chg-* animation), or
-// FAST_MS while a long queue catches up (useChangeQueue).
+// One change of an AI edit plays this long (the longest .chg-* animation), less
+// while pointers wait behind it, or more than CALM_STEPS changes are left (pacedMs).
 const STEP_MS = 3400;
-const FAST_MS = 200;
+const CALM_STEPS = 3;
+// A step shorter than this scrolls to its change at once.
+const QUICK_MS = 1000;
+// The ghost of a removed day.
+const GHOST_MS = 4200;
 const withoutPlaceIds = (d: ResolvedDay) => JSON.stringify(d, (key, value) => (key === "placeId" ? undefined : value));
 
 type DayRow = { id: string; day: ResolvedDay };
@@ -142,7 +146,9 @@ export function DetailedView({ days, legColors, weather, groups, ticks, onlyGaps
   const nowMs = useNow();
   // A day the AI just edited keeps showing its old content until the page is
   // pointed at it (see useRecentChanges), so the change can be played from the old text.
-  const recent = useRecentChanges(days, d => d.date, useHoldForAi());
+  const queued = useQueuedAiFocus();
+  const queuedDates = queued.flatMap(f => (f.target.kind === "day" || f.target.kind === "tile" ? [f.target.date] : []));
+  const recent = useRecentChanges(days, d => d.date, useHoldForAi(), queuedDates);
   const heldVersion = recent.version();
   const shown = useMemo(() => days.map(d => recent.held(d.date) ?? d),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -315,7 +321,7 @@ export function DetailedView({ days, legColors, weather, groups, ticks, onlyGaps
   // page goes straight to each change in turn and plays it (DayCard's
   // changedFrom, one change at a time; see the queue below), and a day it
   // removed is shown as a ghost where it was.
-  const { focus: dayFocus, consume } = useAiFocus("day");
+  const { focus: dayFocus, claim, consume } = useAiFocus("day");
   const { focus: tileFocus } = useAiFocus("tile");
   const focus = dayFocus ?? tileFocus;
   // The AI pointing at a task or to-do: the list or its tile scrolls there, so today mustn't.
@@ -327,7 +333,7 @@ export function DetailedView({ days, legColors, weather, groups, ticks, onlyGaps
   useEffect(() => {
     if (!ghost) return;
     document.getElementById("removed-day")?.scrollIntoView({ block: "center", behavior: scrollBehavior() });
-    const t = setTimeout(() => setGhost(null), 4200);
+    const t = setTimeout(() => setGhost(null), GHOST_MS);
     return () => clearTimeout(t);
   }, [ghost]);
   // The change on screen (`step`) waits at its first frame until the page has
@@ -336,7 +342,7 @@ export function DetailedView({ days, legColors, weather, groups, ticks, onlyGaps
   // or key ends the playback, so whatever the reader then opens (an editor, a
   // menu) acts on the day as it really is, not on a step of the playback.
   const [playing, setPlaying] = useState<string | null>(null);
-  const [fast, setFast] = useState(false);
+  const [stepMs, setStepMs] = useState(STEP_MS);
   const readerMoved = useRef(false);
   // Did any step of the playback have a change on screen? If none did (only a status, or a field
   // the day doesn't show, changed), the page blinks what the AI pointed at instead, as for a plain pointer.
@@ -361,25 +367,42 @@ export function DetailedView({ days, legColors, weather, groups, ticks, onlyGaps
       acts.forEach(event => window.removeEventListener(event, took, { capture: true }));
     };
   }, [diff]);
-  // A newer AI pointer elsewhere (another day, a to-do) ends the playback: what
-  // was left of it shows as it ends up, and the new pointer takes the page. One
-  // at the day being played, or an item on it (an AI often points at what it just
-  // edited), lets it play on: the playback already goes to each change.
-  // Any other change to the day being played (the reader's own edit, a later AI
-  // edit) ends it too: the page then shows the day as it really is. The server
-  // filling in places' Google ids just after an AI edit shows nothing, so it doesn't.
+  // A change to the day as shown (the reader's own edit) ends the playback: the
+  // page then shows the day as it really is. A later AI edit is held until its
+  // pointer's turn, so the playback goes on. The server filling in places'
+  // Google ids just after an AI edit shows nothing, so it doesn't end it either.
   useEffect(() => {
     if (!diff) return;
-    const live = days.find(x => x.date === diff.date);
-    if (!live || withoutPlaceIds(live) !== diff.json) setDiff(null);
-  }, [days, diff]);
-  const newest = (focus ?? taskFocus ?? itemFocus)?.nonce;
-  const newestDate = focus?.target.date;
+    const now = shown.find(x => x.date === diff.date);
+    if (!now || withoutPlaceIds(now) !== diff.json) setDiff(null);
+  }, [shown, diff]);
+  // Whatever ends the playback, the next pointer gets its turn: at once after the
+  // last step (below), after a pause when the reader took over.
+  const playingNonce = diff?.nonce;
   useEffect(() => {
-    if (newest) setDiff(current => (current && current.nonce !== newest && current.date !== newestDate ? null : current));
-  }, [newest, newestDate]);
-  const step = useChangeQueue(diff?.nonce ?? null, diff ? diff.versions.length - 1 : 0, (i, quick, done) => {
-    setFast(quick);
+    if (!playingNonce) return;
+    return () => consume(playingNonce, STEP_MS);
+  }, [playingNonce, consume]);
+  // A pointer at the day being played, or an item on it (an AI often points at
+  // what it just edited), needs no turn of its own unless the day changed again:
+  // the playback already goes to each change.
+  useEffect(() => {
+    if (!diff) return;
+    for (const f of queued) {
+      if ((f.target.kind !== "day" && f.target.kind !== "tile") || f.target.date !== diff.date) continue;
+      const change = recent.peek(diff.date);
+      const live = days.find(x => x.date === diff.date);
+      if (change && !(change.prev && !change.gone && live && withoutPlaceIds(change.prev) === withoutPlaceIds(live))) continue;
+      if (f.target.kind === "tile") tiles.reveal(`${diff.date}#${f.target.tile}`);
+      consume(f.nonce);
+    }
+    // tiles is recreated every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queued, diff, days, recent, consume]);
+  const step = useChangeQueue(diff?.nonce ?? null, diff ? diff.versions.length - 1 : 0, (i, left, done) => {
+    const ms = pacedMs(STEP_MS, Math.max(0, left - CALM_STEPS) + queued.length);
+    const quick = ms < QUICK_MS;
+    setStepMs(ms);
     let cancelScroll = () => {};
     let timer: ReturnType<typeof setTimeout> | undefined;
     // After this render is on the page (the step's change is drawn).
@@ -392,7 +415,7 @@ export function DetailedView({ days, legColors, weather, groups, ticks, onlyGaps
       drewChange.current = true;
       const start = () => {
         setPlaying(`${diff!.nonce}:${i}`);
-        timer = setTimeout(done, quick ? FAST_MS : STEP_MS);
+        timer = setTimeout(done, ms);
       };
       const box = el.getBoundingClientRect();
       if (readerMoved.current || (box.top >= 0 && box.bottom <= window.innerHeight)) { start(); return; }
@@ -403,11 +426,12 @@ export function DetailedView({ days, legColors, weather, groups, ticks, onlyGaps
   }, () => {
     const row = diff && !drewChange.current && state.rows.find(r => r.day.date === diff.date);
     if (row) blink(row.id, diff.tile, true);
+    if (diff) consume(diff.nonce, row ? BLINK_MS : 0);
     setDiff(null);
   });
   const stepView = (date: string) =>
     diff?.date === date && step >= 0 && step < diff.versions.length - 1
-      ? { day: diff.versions[step + 1], from: diff.versions[step], paused: playing !== `${diff.nonce}:${step}`, ms: fast ? FAST_MS : undefined }
+      ? { day: diff.versions[step + 1], from: diff.versions[step], paused: playing !== `${diff.nonce}:${step}`, ms: stepMs < STEP_MS ? stepMs : undefined }
       : null;
   useEffect(() => {
     if (!focus) return;
@@ -416,14 +440,13 @@ export function DetailedView({ days, legColors, weather, groups, ticks, onlyGaps
     const row = state.rows.find(r => r.day.date === date);
     if (!row && !recent.peek(date)?.gone) return;
     const t = setTimeout(() => {
-      consume(focus.nonce);
+      claim(focus.nonce);
       // The pointed-at tile opens (for this visit only); no other tile is touched.
       if (tile) tiles.reveal(`${date}#${tile}`);
-      // The day's edit is already playing (see above): it shows the change, so no blink over it.
-      if (diff?.date === date) return;
       const change = recent.take(date);
       if (!row) {
         if (change?.prev) setGhost(change.prev);
+        consume(focus.nonce, GHOST_MS);
         return;
       }
       // An edit to the day: open it and play its changes one by one (the queue
@@ -441,13 +464,14 @@ export function DetailedView({ days, legColors, weather, groups, ticks, onlyGaps
       afterScroll(() => {
         recent.release(date);
         blink(row.id, tile, !!tile && !!document.getElementById(tileDomId(row.id, tile)));
+        consume(focus.nonce, BLINK_MS);
       });
       jump(row.id, false); // the flash shows where; no focus ring on top of it
     }, SETTLE_MS);
     return () => clearTimeout(t);
     // jump is recreated every render and only reads this render's state.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focus, state.rows, consume]);
+  }, [focus, state.rows, claim, consume]);
 
   // Opening a trip that is under way lands on today: expand it, scroll it
   // in, then settle on the now line (or the activity in progress), once per mount. A shared link or AI pointer wins, and so does the reader

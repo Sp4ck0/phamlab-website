@@ -8,7 +8,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 // With `hold` on (this tab will be pointed at the edit), a modified entry also
 // keeps showing its previous version (`held`) until the page releases it, so the
 // reader sees old -> red -> green instead of new -> old -> new. A hold expires on
-// its own if no "look here" signal comes.
+// its own if no "look here" signal comes. A `pinned` entry has its signal
+// waiting in line (useAiFocus), so neither it nor its hold runs out meanwhile.
 const WINDOW_MS = 15_000;
 const HOLD_MS = 2_500;
 const SKIP_MS = 5_000;
@@ -21,13 +22,27 @@ export interface RecentChange<T> {
   at: number;
 }
 
-export function useRecentChanges<T>(items: T[], idOf: (item: T) => string, hold = false) {
+export function useRecentChanges<T>(items: T[], idOf: (item: T) => string, hold = false, pinned: string[] = []) {
   const last = useRef<{ items: T[]; byId: Map<string, { value: T; json: string }> } | null>(null);
   const changes = useRef(new Map<string, RecentChange<T>>());
   const holds = useRef(new Map<string, { prev: T; until: number }>());
   const skips = useRef(new Map<string, number>());
   const version = useRef(0);
   const [, rerender] = useState(0);
+  const pins = useRef(new Set<string>());
+
+  // The time on an entry that stops being pinned starts over.
+  for (const id of pins.current) {
+    if (pinned.includes(id)) continue;
+    const change = changes.current.get(id);
+    if (change) change.at = Date.now();
+    const h = holds.current.get(id);
+    if (h) {
+      h.until = Date.now() + HOLD_MS;
+      version.current++;
+    }
+  }
+  pins.current = new Set(pinned);
 
   // Detected while rendering (not after), so a hold applies on the very render
   // that first has the new content. Keyed on the list identity, so a repeated
@@ -42,7 +57,7 @@ export function useRecentChanges<T>(items: T[], idOf: (item: T) => string, hold 
       const record = (id: string, prev: T | null, gone: boolean) => {
         const earlier = changes.current.get(id);
         // Two quick edits read as one: keep what it looked like before the first.
-        const keep = earlier && now - earlier.at <= WINDOW_MS ? earlier.prev : prev;
+        const keep = earlier && (pins.current.has(id) || now - earlier.at <= WINDOW_MS) ? earlier.prev : prev;
         changes.current.set(id, { prev: keep, gone, at: now });
       };
       for (const [id, entry] of current) {
@@ -66,11 +81,12 @@ export function useRecentChanges<T>(items: T[], idOf: (item: T) => string, hold 
   // Let go of holds nobody released (no "look here" signal came).
   const stamp = version.current;
   useEffect(() => {
-    if (!holds.current.size) return;
-    const next = Math.min(...[...holds.current.values()].map((h) => h.until));
+    const ends = [...holds.current].filter(([id]) => !pins.current.has(id)).map(([, h]) => h.until);
+    if (!ends.length) return;
+    const next = Math.min(...ends);
     const t = setTimeout(() => {
       const now = Date.now();
-      for (const [id, h] of holds.current) if (h.until <= now) holds.current.delete(id);
+      for (const [id, h] of holds.current) if (h.until <= now && !pins.current.has(id)) holds.current.delete(id);
       version.current++;
       rerender((n) => n + 1);
     }, Math.max(0, next - Date.now()) + 5);
@@ -81,7 +97,7 @@ export function useRecentChanges<T>(items: T[], idOf: (item: T) => string, hold 
   return useMemo(() => {
     const fresh = (id: string) => {
       const change = changes.current.get(id);
-      return change && Date.now() - change.at <= WINDOW_MS ? change : null;
+      return change && (pins.current.has(id) || Date.now() - change.at <= WINDOW_MS) ? change : null;
     };
     return {
       /** The recent change to this entry, left in place. */
@@ -95,7 +111,7 @@ export function useRecentChanges<T>(items: T[], idOf: (item: T) => string, hold 
       /** What this entry looked like before an edit that has not been shown yet. */
       held: (id: string): T | undefined => {
         const h = holds.current.get(id);
-        return h && h.until > Date.now() ? h.prev : undefined;
+        return h && (pins.current.has(id) || h.until > Date.now()) ? h.prev : undefined;
       },
       /** Show this entry's new content now. */
       release: (id: string) => {
