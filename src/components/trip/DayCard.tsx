@@ -72,6 +72,8 @@ interface Props {
   ticks: Record<string, Status>;
   rowId: string;
   isToday?: boolean;
+  /** The AI just read this trip (useAiReading): a light sweeps across the card. */
+  aiReading?: boolean;
   expanded: boolean;
   // Only gaps: show just what is still open, each with the reason it is listed.
   gapsOnly?: boolean;
@@ -125,6 +127,7 @@ export function DayCard({
   ticks,
   rowId,
   isToday = false,
+  aiReading = false,
   expanded,
   gapsOnly = false,
   gaps,
@@ -735,12 +738,12 @@ export function DayCard({
 
   return (
     <section
-      className={`day-card${gapsOnly ? " gaps-only" : ""}${isToday ? " day-card--today" : ""}${old && changePaused ? " chg-paused" : ""}`}
+      className={`day-card${gapsOnly ? " gaps-only" : ""}${isToday ? " day-card--today" : ""}${old && changePaused ? " chg-paused" : ""}${aiReading ? " day-card--reading" : ""}`}
       id={rowId}
       // While an AI edit plays (DetailedView), the day shows steps of the edit, not the day as stored:
       // nothing in it can be focused or pressed until the playback ends (the reader's first tap or key ends it).
       inert={!!old}
-      style={{ ["--leg-color" as string]: legColor.color, ["--leg-tint" as string]: legColor.tint, ...(old && changeMs ? { ["--chg-ms" as string]: `${changeMs}ms` } : {}) }}
+      style={{ ["--leg-color" as string]: legColor.color, ["--leg-tint" as string]: legColor.tint, ...(old && changeMs ? { ["--chg-ms" as string]: `${changeMs}ms` } : {}), ...(aiReading ? { ["--read-order" as string]: Math.min(dayNumber, 5) } : {}) }}
     >
       {/* Like a tile, a tap anywhere on the header (the photo, the space under the ⋯) opens or closes
           the day, except on a control of its own; the button inside stays the keyboard toggle. */}

@@ -2,7 +2,7 @@
 // jumps are never replayed after a reload.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { activityFocus, activityGlow, bubblePosition, GLOW_AFTER_MS, GLOW_MAX_MS, loadShowAiActivity, newSignal } from './followAi.ts';
+import { activityFocus, activityGlow, bubblePosition, GLOW_AFTER_MS, GLOW_MAX_MS, loadShowAiActivity, newSignal, READ_SWEEP_MS, readGlowUntil } from './followAi.ts';
 
 test('the first signal after a page load is only a baseline, so a reload does not bring marks back', () => {
   assert.deepEqual(newSignal(undefined, 'n1'), { seen: 'n1', act: false });
@@ -46,6 +46,12 @@ test('the thinking bubble sits under the button, on the side that keeps it on sc
   assert.deepEqual(bubblePosition({ left: 290, right: 330, bottom: 48, width: 40 }, 390), { top: 56, right: 60 });
   // The header that isn't on screen has no size, and gets no bubble.
   assert.equal(bubblePosition({ left: 0, right: 0, bottom: 0, width: 0 }, 390), null);
+});
+
+test('the reading glow lasts at least two sweeps and always ends between sweeps', () => {
+  assert.equal(readGlowUntil(1000, 1000), 1000 + 2 * READ_SWEEP_MS);
+  // Another read partway through extends it, still to a whole number of sweeps.
+  assert.equal(readGlowUntil(1000, 1000 + READ_SWEEP_MS / 2), 1000 + 3 * READ_SWEEP_MS);
 });
 
 test('turning following on from the button goes where the AI is working, afresh each tap', () => {

@@ -25,6 +25,7 @@ import { MAP_FOCUS_EVENT, addMarks, deriveTaskPoints, derivePoints, deriveRouteA
 import { TripTabs } from "../components/trip/TripTabs";
 import { tabFromHash, tripPanelId, tripTabId, withTab, type TripTab } from "../lib/tripTabs";
 import { useAiFocus, useRedirectAiFocus } from "../hooks/useAiFocus";
+import { useAiReading } from "../hooks/useAiReading";
 import { BLINK_MS } from "../lib/flash";
 import { proposalInItinerary } from "../components/trip/itemTile";
 import type { Place, Vote } from "../lib/types";
@@ -169,6 +170,7 @@ function TripPageEntry() {
       if (!pinnedRef.current) document.getElementById(TRIP_MAP_ID)?.scrollIntoView({ behavior: "smooth", block: "start" });
     } else if (tabRef.current !== "map") setTab("map");
   }, [viewFocus, consumeView, setTab]);
+  const aiReading = useAiReading(slug);
   // clear_map_markers: drop every mark (itinerary pins aren't marks) and tell the AI how many went.
   const { code } = useAccessCode();
   const reportCleared = useMutation(api.mcpFocus.reportCleared);
@@ -406,6 +408,7 @@ function TripPageEntry() {
 
           <CommentsContext.Provider key={trip._id} value={comments}>
             <DetailedView
+              aiReading={aiReading}
               canLookUpPlaces={features?.map}
               days={resolvedDays}
               legColors={legColors}

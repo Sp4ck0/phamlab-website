@@ -10,7 +10,7 @@ import { McpTokens } from "../components/McpTokens";
 import { NotificationChannels } from "../components/NotificationChannels";
 import { useAccessCode } from "../hooks/useAccessCode";
 import { useSettings } from "../hooks/useSettings";
-import { loadFollowAi, loadShowAiActivity, saveFollowAi, saveShowAiActivity, subscribeFollowAi } from "../lib/followAi";
+import { loadFollowAiReads, saveFollowAiReads, loadFollowAi, loadShowAiActivity, saveFollowAi, saveShowAiActivity, subscribeFollowAi } from "../lib/followAi";
 import { saveCalendarApp, useCalendarApp } from "../lib/calendarApp";
 import { clearLastTab, loadStartPage, saveStartPage } from "../lib/lastTab";
 import { saveDistances, saveDistanceUnit, useDistancesOn, useDistanceUnit, useMyLocation, type MyLocation } from "../lib/myLocation";
@@ -40,6 +40,7 @@ export function SettingsPage() {
   const { theme, setTheme, tempUnit, setTempUnit } = useSettings();
   const themeChoice = theme ?? "system";
   const followAi = useSyncExternalStore(subscribeFollowAi, loadFollowAi);
+  const followAiReads = useSyncExternalStore(subscribeFollowAi, loadFollowAiReads);
   const showAiActivity = useSyncExternalStore(subscribeFollowAi, loadShowAiActivity);
   const [startPage, setStartPage] = useState(loadStartPage);
   const distances = useDistancesOn();
@@ -250,6 +251,27 @@ export function SettingsPage() {
             >
               <span data-on={!followAi ? "true" : undefined}>Off</span>
               <span data-on={followAi ? "true" : undefined}>On</span>
+            </button>
+          </div>
+          <div className="setting-row">
+            <div>
+              <div className="setting-label">Follow AI reads</div>
+              <div className="sdek">
+                When an AI assistant reads a trip you have open, its day cards glow
+                amber for a few seconds. The page doesn&apos;t move. Applies to this
+                browser only.
+              </div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              className="unit-toggle"
+              aria-checked={followAiReads}
+              aria-label="Follow AI reads on this device"
+              onClick={() => saveFollowAiReads(!followAiReads)}
+            >
+              <span data-on={!followAiReads ? "true" : undefined}>Off</span>
+              <span data-on={followAiReads ? "true" : undefined}>On</span>
             </button>
           </div>
           <div className="setting-row">

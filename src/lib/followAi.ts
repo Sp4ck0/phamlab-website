@@ -47,6 +47,37 @@ export function saveShowAiActivity(on: boolean) {
   window.dispatchEvent(new Event(EVENT));
 }
 
+// Whether day cards glow while the AI reads the trip. Per browser, off by default, and its own
+// switch: it never moves the page, unlike following edits.
+const READS_KEY = "phamlab.followAiReads";
+
+export function loadFollowAiReads(): boolean {
+  try {
+    return localStorage.getItem(READS_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function saveFollowAiReads(on: boolean) {
+  try {
+    if (on) localStorage.setItem(READS_KEY, "1");
+    else localStorage.removeItem(READS_KEY);
+  } catch {
+    // ignore
+  }
+  window.dispatchEvent(new Event(EVENT));
+}
+
+// One sweep of the reading glow; matches --read-glow-speed in globals.css.
+export const READ_SWEEP_MS = 2600;
+
+// When a glow that began at `startedAt` should stop, given a read arrived `now`: at least two
+// sweeps later, and on a sweep boundary, so the light is never cut off halfway across a card.
+export function readGlowUntil(startedAt: number, now: number): number {
+  return startedAt + (Math.ceil((now - startedAt) / READ_SWEEP_MS) + 2) * READ_SWEEP_MS;
+}
+
 // For useSyncExternalStore: `storage` covers other tabs, EVENT this one.
 export function subscribeFollowAi(onChange: () => void) {
   window.addEventListener("storage", onChange);
