@@ -31,6 +31,8 @@
   --accent-transit: #eda100; --accent-transit-tint: #fdf3e0;
 
   --danger: #c9453b; --danger-tint: #fbe9e7;
+  /* The light that sweeps a day card while the AI reads the trip (.day-card--reading). */
+  --read-glow: #ffa11f; --read-glow-edge: #ff7a2f; --read-glow-strength: .5; --read-glow-blend: multiply; --read-glow-speed: 2.6s;
   --now: #e8362b;
   --warn: #9a6a00;
   --good: #0ca30c;
@@ -57,6 +59,7 @@
     --accent-transit: #c98500; --accent-transit-tint: #362a11;
 
     --danger: #e0655a; --danger-tint: #3a1613;
+    --read-glow: #f59a0b; --read-glow-edge: #e0561c; --read-glow-strength: .42; --read-glow-blend: screen;
     --now: #ff5a4d;
   --warn: #e0b03a;
     --good: #0ca30c;
@@ -83,6 +86,7 @@
   --accent-transit: #c98500; --accent-transit-tint: #362a11;
 
   --danger: #e0655a; --danger-tint: #3a1613;
+  --read-glow: #f59a0b; --read-glow-edge: #e0561c; --read-glow-strength: .42; --read-glow-blend: screen;
   --now: #ff5a4d;
   --warn: #e0b03a;
   --good: #0ca30c;
@@ -535,6 +539,29 @@ button.route-chip[aria-expanded=true]{box-shadow:inset 0 0 0 1.5px var(--text-mu
   background:var(--accent-1);color:#fff;
 }
 .day-card--today{box-shadow:0 0 0 2px var(--accent-1)}
+/* Follow AI reads: a broad, soft light crosses the card left to right, rests off screen, and
+   repeats, each card a moment after the one above. An overlay only, so nothing moves. The sweep's
+   length matches READ_SWEEP_MS (lib/followAi.ts), and the delays fit inside the rest, so the
+   light is off every card when the glow is taken away. Above the phone's pinned day header (6). */
+.day-card--reading::after{
+  content:"";position:absolute;inset:0;border-radius:11px 15px 15px 11px;pointer-events:none;z-index:6;
+  background:linear-gradient(100deg,transparent 25%,
+    color-mix(in srgb,var(--read-glow-edge) 25%,transparent) 34%,
+    color-mix(in srgb,var(--read-glow) 75%,transparent) 43%,
+    var(--read-glow) 50%,
+    color-mix(in srgb,var(--read-glow) 75%,transparent) 57%,
+    color-mix(in srgb,var(--read-glow-edge) 25%,transparent) 66%,
+    transparent 75%) no-repeat;
+  background-size:200% 100%;background-position:150% 0;
+  mix-blend-mode:var(--read-glow-blend);opacity:var(--read-glow-strength);
+  animation:read-sweep var(--read-glow-speed) linear calc(var(--read-order,0) * 70ms) infinite backwards;
+}
+@keyframes read-sweep{0%{background-position:150% 0}85%,100%{background-position:-50% 0}}
+@media (prefers-reduced-motion:reduce){
+  /* No travel: a still, even tint that fades in and out. */
+  .day-card--reading::after{background:var(--read-glow);opacity:0;animation:read-still calc(var(--read-glow-speed) * 2) ease-in-out infinite}
+}
+@keyframes read-still{15%,85%{opacity:calc(var(--read-glow-strength) * .5)}0%,100%{opacity:0}}
 
 /* ── detailed timeline / day cards ───────────────────────────── */
 .timeline{margin-top:12px;position:relative}

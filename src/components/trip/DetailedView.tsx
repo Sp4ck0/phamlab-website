@@ -43,6 +43,8 @@ interface Props {
   // Per date: a blank day to plan, moves with no transport. Shown under Only gaps.
   dayGaps?: Record<string, DayGaps>;
   onOnlyGapsChange: (value: boolean) => void;
+  /** The AI just read this trip: every day card glows (DayCard). */
+  aiReading?: boolean;
   filterRef: RefObject<HTMLButtonElement | null>;
   // Tells the page header how to open or close every day at once (null under Only gaps, where every day opens itself).
   onDaysControl?: (control: DaysControl | null) => void;
@@ -141,7 +143,7 @@ function CurrentDay({ rows, shownRows, todayId, todayOpen, setJumped, onJump, on
 }
 
 // Unified itinerary; name retained to keep the detail renderer's consumer small.
-export function DetailedView({ days, legColors, weather, groups, ticks, onlyGaps, isGap, dayGaps, onOnlyGapsChange, filterRef, onDaysControl,
+export function DetailedView({ aiReading, days, legColors, weather, groups, ticks, onlyGaps, isGap, dayGaps, onOnlyGapsChange, filterRef, onDaysControl,
   onToggle, actionItems, proposedItems, pendingVotes, onVote, actionItemsDone, onToggleActionItem, onEditActivity, onRemoveActivity, itemTasks, storedItems, onUpdateItem, onRemoveItem, onPromote, onUnpromote, onSetOutcome, cityPhoto, placePhoto, canLookUpPlaces }: Props) {
   const prefix = useId();
   const nowMs = useNow();
@@ -560,7 +562,7 @@ export function DetailedView({ days, legColors, weather, groups, ticks, onlyGaps
         {state.rows.map(({ id, day: d }, i) => visible[i] && (
           <Fragment key={id}>
           {ghostAt === i && ghostDay}
-          <DayCard rowId={id} day={stepView(d.date)?.day ?? d} isToday={isDestToday(d, nowMs)} changedFrom={stepView(d.date)?.from}
+          <DayCard rowId={id} day={stepView(d.date)?.day ?? d} isToday={isDestToday(d, nowMs)} aiReading={aiReading} changedFrom={stepView(d.date)?.from}
             changePaused={stepView(d.date)?.paused} changeMs={stepView(d.date)?.ms} days={days} dayNumber={i} legColor={legColors[i]} weather={weather[d.date]}
             groups={groups} ticks={ticks} tiles={tiles} expanded={isOpen(id)} gapsOnly={gapsView} gaps={dayGaps?.[d.date]} onExpandedChange={() => {
               if (gapsView) {
