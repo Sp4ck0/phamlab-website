@@ -259,7 +259,9 @@ export function KanbanPage() {
 
   return (
     <PageShell fullWidth>
+      {/* Keyed: a cached board shows with no loading screen, so the last board's scroll and menus would carry over. */}
       <div
+        key={boardId}
         className="kanban-app"
         ref={fitToViewport}
         onPointerDownCapture={(e) => {
