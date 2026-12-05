@@ -264,6 +264,22 @@ a{color:inherit}
 .settings-section__desc{margin-bottom:10px}
 .settings-card{border:1px solid var(--border);border-radius:12px;background:var(--card);padding:0 20px}
 .settings-card>.setting-row:first-child{border-top:0}
+/* /manage → Google features */
+.gfeatures{max-width:560px}
+.gfeatures .settings-section{margin-top:20px}
+.gfeatures .sdek{margin:0}
+.gfeatures__changed{padding-top:10px}
+.gfeatures .unit-toggle:disabled{opacity:.5;cursor:default}
+.budget{flex-wrap:wrap;row-gap:8px}
+.budget__count{font-size:13.5px;color:var(--text-secondary);font-variant-numeric:tabular-nums}
+.budget__bar{flex-basis:100%;height:8px;border-radius:999px;background:var(--chip-bg);overflow:hidden}
+.budget__bar span{display:block;height:100%;background:var(--accent-1)}
+.limits{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.limits__field{display:grid;gap:6px;font-size:13px;font-weight:600;color:var(--text-primary)}
+.limits__field input{width:100%;min-width:0;box-sizing:border-box}
+.limits__foot{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.limits__foot .btn{margin-left:auto}
+.limits__foot .btn:disabled{opacity:.5;cursor:default}
 .notif-add{flex-wrap:wrap;justify-content:flex-start}
 .notif-add__target{flex:1 1 240px}
 .notif-add__hint{flex-basis:100%}
