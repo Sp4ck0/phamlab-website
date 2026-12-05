@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useAction, useQuery } from "convex/react";
 import { api } from "@convex/api";
@@ -6,32 +6,8 @@ import { PageShell } from "../components/layout/PageShell";
 import { useAccessCode } from "../hooks/useAccessCode";
 import { useRememberTab } from "../hooks/useRememberTab";
 import { serverMessage } from "../lib/serverError";
-
-interface PersonaRow {
-  id: string;
-  name: string;
-  age: number;
-  blurb: string;
-}
-
-interface ChatMessage {
-  role: "user" | "assistant";
-  content: string;
-}
-
-interface CoachingReport {
-  scores: {
-    warmth: number | null;
-    listening: number | null;
-    play: number | null;
-    clarity: number | null;
-    curiosity: number | null;
-    closing: number | null;
-  };
-  summary: string;
-  strengths: string[];
-  tryNext: string[];
-}
+import { loadDate, saveDate, type ChatMessage, type CoachingReport, type PersonaRow } from "../lib/datingDate";
+import "../styles/dating.css";
 
 interface RubricReport {
   overallRead: string;
@@ -119,33 +95,80 @@ export function DatingSimulatorPage() {
 }
 
 function DatingSimulator({ code }: { code: string }) {
-  const [persona, setPersona] = useState<PersonaRow | null>(null);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [report, setReport] = useState<CoachingReport | null>(null);
+  const [date, setDate] = useState(loadDate);
+  // Only a date picked just now has its opening line spoken; a restored one stays quiet.
+  const [justPicked, setJustPicked] = useState(false);
 
-  function reset() {
-    setPersona(null);
-    setMessages([]);
-    setReport(null);
+  useEffect(() => saveDate(date), [date]);
+
+  function leave() {
+    setDate(null);
+    setJustPicked(false);
   }
 
-  if (!persona) {
-    return <PersonaSelect code={code} onSelect={(p, opener) => { setPersona(p); setMessages([{ role: "assistant", content: opener }]); }} />;
+  if (!date) {
+    return (
+      <PersonaSelect
+        code={code}
+        onSelect={(persona, opener) => {
+          setJustPicked(true);
+          setDate({ persona, messages: [{ role: "assistant", content: opener }], report: null });
+        }}
+      />
+    );
   }
 
-  if (report) {
-    return <ReportView code={code} persona={persona} transcript={messages} coachingReport={report} onRestart={reset} />;
+  if (date.report) {
+    return (
+      <ReportView
+        code={code}
+        persona={date.persona}
+        transcript={date.messages}
+        coachingReport={date.report}
+        onContinue={() => {
+          setJustPicked(false);
+          setDate({ ...date, report: null });
+        }}
+        onLeave={leave}
+      />
+    );
   }
 
   return (
     <ChatScreen
       code={code}
-      persona={persona}
-      messages={messages}
-      onMessagesChange={setMessages}
-      onReport={setReport}
-      onRestart={reset}
+      persona={date.persona}
+      messages={date.messages}
+      speakOpener={justPicked}
+      onMessagesChange={(messages) => setDate((d) => d && { ...d, messages })}
+      onReport={(report) => setDate((d) => d && { ...d, report })}
+      onLeave={leave}
     />
+  );
+}
+
+/** "Leave date", which asks first when there is a conversation to lose. */
+function LeaveDate({ ask, disabled, onLeave }: { ask: boolean; disabled?: boolean; onLeave: () => void }) {
+  const [asking, setAsking] = useState(false);
+
+  if (!asking) {
+    return (
+      <button type="button" className="date-leave" disabled={disabled} onClick={() => (ask ? setAsking(true) : onLeave())}>
+        Leave date
+      </button>
+    );
+  }
+
+  return (
+    <div className="date-confirm" role="alertdialog" aria-label="Leave this date?">
+      <span>Leave this date? The conversation will be cleared.</span>
+      <button type="button" className="btn" onClick={() => setAsking(false)} autoFocus>
+        Cancel
+      </button>
+      <button type="button" className="btn date-confirm-leave" disabled={disabled} onClick={onLeave}>
+        Leave
+      </button>
+    </div>
   );
 }
 
@@ -179,7 +202,7 @@ function PersonaSelect({
         Dating Simulator
       </h2>
       <p className="sdek">
-        Pick a partner, they talk first. Practice being warm, clear, curious. Hit End → Report anytime for instant
+        Pick a partner, they talk first. Practice being warm, clear, curious. Hit Get feedback anytime for instant
         feedback on Warmth / Listening / Play / Clarity / Curiosity / Closing.
       </p>
       {error && <p style={{ color: "var(--danger)", fontSize: 13 }}>{error}</p>}
@@ -212,16 +235,18 @@ function ChatScreen({
   code,
   persona,
   messages,
+  speakOpener,
   onMessagesChange,
   onReport,
-  onRestart,
+  onLeave,
 }: {
   code: string;
   persona: PersonaRow;
   messages: ChatMessage[];
+  speakOpener: boolean;
   onMessagesChange: (messages: ChatMessage[]) => void;
   onReport: (report: CoachingReport) => void;
-  onRestart: () => void;
+  onLeave: () => void;
 }) {
   const chat = useAction(api.datingActions.chat);
   const generateReport = useAction(api.datingActions.generateReport);
@@ -235,11 +260,30 @@ function ChatScreen({
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
-  const spokenCountRef = useRef(0);
+  const spokenCountRef = useRef(speakOpener ? 0 : messages.length);
+  // False once this screen is gone, so a late reply, report or voice can't land in another date.
+  const aliveRef = useRef(true);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const currentSourceRef = useRef<AudioBufferSourceNode | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+      currentSourceRef.current?.stop();
+      const recorder = mediaRecorderRef.current;
+      if (recorder?.state === "recording") {
+        recorder.onstop = () => recorder.stream.getTracks().forEach((t) => t.stop());
+        recorder.stop();
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
+  }, [messages.length, sending]);
 
   // Speak any assistant message that arrived since we last spoke — covers
   // both the opening line and every subsequent reply, without replaying on
@@ -259,6 +303,7 @@ function ChatScreen({
         const ctx = audioCtxRef.current ?? (audioCtxRef.current = new AudioContext());
         if (ctx.state === "suspended") await ctx.resume();
         const decoded = await ctx.decodeAudioData((bytes as ArrayBuffer).slice(0));
+        if (!aliveRef.current) return;
         currentSourceRef.current?.stop();
         const source = ctx.createBufferSource();
         source.buffer = decoded;
@@ -272,23 +317,26 @@ function ChatScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [messages, voiceOn]);
 
-  async function sendMessage(text: string) {
-    const trimmed = text.trim();
-    if (!trimmed || sending) return;
+  async function requestReply(history: ChatMessage[]) {
     setError(null);
-    const next = [...messages, { role: "user" as const, content: trimmed }];
-    onMessagesChange(next);
-    setDraft("");
     setSending(true);
     try {
-      const { reply } = await chat({ code, personaId: persona.id, history: next });
-      onMessagesChange([...next, { role: "assistant", content: reply }]);
+      const { reply } = await chat({ code, personaId: persona.id, history });
+      if (aliveRef.current) onMessagesChange([...history, { role: "assistant", content: reply }]);
     } catch (err) {
       setError(serverMessage(err, err instanceof Error ? err.message : "They didn't reply — try again."));
     } finally {
       setSending(false);
-      requestAnimationFrame(() => listRef.current?.scrollTo({ top: listRef.current.scrollHeight }));
     }
+  }
+
+  async function sendMessage(text: string) {
+    const trimmed = text.trim();
+    if (!trimmed || sending) return;
+    const next = [...messages, { role: "user" as const, content: trimmed }];
+    onMessagesChange(next);
+    setDraft("");
+    await requestReply(next);
   }
 
   async function toggleRecording() {
@@ -338,54 +386,72 @@ function ChatScreen({
     setError(null);
     try {
       const result = await generateReport({ code, personaId: persona.id, transcript: messages });
-      onReport(result as CoachingReport);
+      if (aliveRef.current) onReport(result as CoachingReport);
     } catch (err) {
       setError(serverMessage(err, err instanceof Error ? err.message : "Couldn't generate the report."));
       setGrading(false);
     }
   }
 
+  const said = messages.some((m) => m.role === "user");
+  // The last thing said is yours and nothing is on its way: the reply failed, or the page was left.
+  const unanswered = !sending && messages[messages.length - 1]?.role === "user";
+
   return (
-    <div style={{ padding: "40px 0 0", display: "grid", gap: 12, maxWidth: 640 }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
-        <h2 className="shead" style={{ margin: 0 }}>
-          {persona.name}, {persona.age}
-        </h2>
-        <div style={{ display: "flex", gap: 8 }}>
-          <button className="btn" onClick={onRestart} disabled={grading}>
-            Start over
-          </button>
-          <button className="btn" onClick={endAndGrade} disabled={grading || messages.length === 0}>
-            {grading ? "Grading…" : "End → Report"}
+    <div className="date-chat">
+      <header className="date-head">
+        <div className="date-who">
+          <h2>
+            On a date with {persona.name}, {persona.age}
+          </h2>
+          <p>{persona.blurb}</p>
+        </div>
+        <div className="date-actions">
+          <LeaveDate ask={said} disabled={grading} onLeave={onLeave} />
+          <button className="btn date-primary" onClick={endAndGrade} disabled={grading || sending || !said}>
+            {grading ? "Grading…" : "Get feedback"}
           </button>
         </div>
-      </div>
+      </header>
 
-      <div
-        ref={listRef}
-        className="card"
-        style={{ height: 420, overflowY: "auto", display: "flex", flexDirection: "column", gap: 10 }}
-      >
+      <div ref={listRef} className="date-thread" role="log">
         {messages.map((m, i) => (
-          <div key={i} style={{ display: "flex", justifyContent: m.role === "user" ? "flex-end" : "flex-start" }}>
-            <div style={bubbleStyle(m.role)}>{m.content}</div>
+          <div key={i} className="date-row" data-role={m.role}>
+            {m.role === "assistant" && (
+              <span className="date-avatar" aria-hidden="true">
+                {messages[i - 1]?.role === "assistant" ? "" : persona.name[0]}
+              </span>
+            )}
+            <div className="date-bubble">{m.content}</div>
           </div>
         ))}
         {sending && (
-          <div style={{ display: "flex", justifyContent: "flex-start" }}>
-            <div style={bubbleStyle("assistant")}>…</div>
+          <div className="date-row" data-role="assistant">
+            <span className="date-avatar" aria-hidden="true">
+              {persona.name[0]}
+            </span>
+            <div className="date-bubble date-typing" aria-label={`${persona.name} is typing`}>
+              <i />
+              <i />
+              <i />
+            </div>
           </div>
+        )}
+        {unanswered && (
+          <button type="button" className="btn date-retry" onClick={() => requestReply(messages)} disabled={grading}>
+            No reply yet. Try again
+          </button>
         )}
       </div>
 
-      {error && <p style={{ color: "var(--danger)", fontSize: 13, margin: 0 }}>{error}</p>}
+      {error && <p className="date-error">{error}</p>}
 
-      <form onSubmit={send} style={{ display: "flex", gap: 8 }}>
+      <form onSubmit={send} className="date-composer">
         <input
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           placeholder="Say something…"
-          style={inputStyle}
+          aria-label="Your message"
           disabled={sending || grading}
         />
         <button
@@ -394,7 +460,6 @@ function ChatScreen({
           aria-pressed={voiceOn}
           onClick={() => setVoiceOn((v) => !v)}
           title={voiceOn ? "Turn voice off" : "Turn voice on"}
-          style={{ display: "flex", alignItems: "center", justifyContent: "center" }}
         >
           {voiceOn ? <IconVolume2 /> : <IconVolumeX />}
         </button>
@@ -402,20 +467,18 @@ function ChatScreen({
           type="button"
           className="btn"
           aria-pressed={recording}
+          data-recording={recording}
           onClick={toggleRecording}
           disabled={sending || grading || transcribing}
           title={recording ? "Stop recording" : "Speak your message"}
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            ...(recording ? { color: "var(--danger)", borderColor: "var(--danger)" } : {}),
-          }}
         >
           {recording ? <IconStop /> : transcribing ? "…" : <IconMic />}
         </button>
-        <button className="btn" type="submit" disabled={sending || grading || !draft.trim()}>
-          Send
+        <button className="btn" type="submit" aria-label="Send" disabled={sending || grading || !draft.trim()}>
+          <span className="date-send-text">Send</span>
+          <span className="date-send-icon">
+            <IconSend />
+          </span>
         </button>
       </form>
     </div>
@@ -429,13 +492,15 @@ function ReportView({
   persona,
   transcript,
   coachingReport,
-  onRestart,
+  onContinue,
+  onLeave,
 }: {
   code: string;
   persona: PersonaRow;
   transcript: ChatMessage[];
   coachingReport: CoachingReport;
-  onRestart: () => void;
+  onContinue: () => void;
+  onLeave: () => void;
 }) {
   const generateRubricReport = useAction(api.datingActions.generateRubricReport);
   const generateFlagsReport = useAction(api.datingActions.generateFlagsReport);
@@ -496,9 +561,12 @@ function ReportView({
       {tab === "rubric" && (rubricReport ? <RubricReportView report={rubricReport} /> : loadingTab === "rubric" ? <p className="sdek">Analyzing…</p> : null)}
       {tab === "flags" && (flagsReport ? <FlagsReportView report={flagsReport} /> : loadingTab === "flags" ? <p className="sdek">Analyzing…</p> : null)}
 
-      <button className="btn" onClick={onRestart} style={{ marginTop: 20 }}>
-        Start over
-      </button>
+      <div className="date-report-actions">
+        <button className="btn date-primary" onClick={onContinue}>
+          Continue the conversation
+        </button>
+        <LeaveDate ask onLeave={onLeave} />
+      </div>
     </div>
   );
 }
@@ -579,7 +647,7 @@ function RubricReportView({ report }: { report: RubricReport }) {
         <div style={{ display: "grid", gap: 8 }}>
           {report.insights.map((ins, i) => (
             <div key={i} className="card" style={{ padding: 12 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, marginBottom: 4 }}>
+              <div className="date-split">
                 <span className="ctype">{ins.priority}</span>
                 <span>
                   {ins.score === "Unknown" ? "Unknown" : `${ins.score}/5`} · {ins.confidence} confidence
@@ -788,7 +856,7 @@ function FlagList({ title, flags, emptyText }: { title: string; flags: FlagItem[
         <div style={{ display: "grid", gap: 8 }}>
           {flags.map((f, i) => (
             <div key={i} className="card" style={{ padding: 12, borderColor: "var(--danger)" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, marginBottom: 4 }}>
+              <div className="date-split">
                 <span className="ctype">{f.flag}</span>
                 <span>
                   Severity {f.severity}/100 · Confidence {Math.round(f.confidence * 100)}%
@@ -853,6 +921,25 @@ function IconVolumeX({ size = 18 }: { size?: number }) {
   );
 }
 
+function IconSend({ size = 18 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M22 2 11 13" />
+      <path d="M22 2 15 22l-4-9-9-4 20-7Z" />
+    </svg>
+  );
+}
+
 export function IconMic({ size = 18 }: { size?: number }) {
   return (
     <svg
@@ -880,29 +967,3 @@ export function IconStop({ size = 18 }: { size?: number }) {
     </svg>
   );
 }
-
-function bubbleStyle(role: ChatMessage["role"]): CSSProperties {
-  return {
-    maxWidth: "75%",
-    overflowWrap: "anywhere",
-    padding: "8px 12px",
-    borderRadius: 14,
-    fontSize: 14,
-    lineHeight: 1.4,
-    background: role === "user" ? "var(--accent-1)" : "var(--page)",
-    color: role === "user" ? "#fff" : "var(--text-primary)",
-    border: role === "user" ? "none" : "1px solid var(--border)",
-  };
-}
-
-const inputStyle: CSSProperties = {
-  flex: 1,
-  minWidth: 0,
-  padding: "10px 14px",
-  border: "1px solid var(--border)",
-  borderRadius: 10,
-  fontSize: 16,
-  fontFamily: "inherit",
-  background: "var(--page)",
-  color: "var(--text-primary)",
-};
