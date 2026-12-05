@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation } from "convex/react";
+import { useQuery } from "convex-helpers/react/cache";
 import { api } from "@convex/api";
 import type { Id } from "@convex/dataModel";
 import { useAccessCode } from "../hooks/useAccessCode";
@@ -8,7 +9,7 @@ import { DONE_PREVIEW, uploadImages } from "./lib";
 import type { Board, Card, LaneId, QuickAddDraft } from "./types";
 
 // uploadImages returns plain-string ids; the mutations want branded storage ids.
-type ReplyImages = { id: Id<"_storage">; w: number; h: number }[];
+type ReplyImages = { id: Id<"_storage">; w: number; h: number; thumb?: Id<"_storage"> }[];
 
 // The open card in full — note, replies, every image — for the drawer. The
 // board itself only carries tile-sized summaries. Undefined while loading (the
@@ -121,11 +122,12 @@ export function useKanbanBoard(boardId: Id<"kanban_boards"> | undefined, { allDo
   }
 
   // Images go to Convex storage first (resized in the browser), then ride
-  // along with the mutation as { id, w, h }. Returned so the caller can show
+  // along with the mutation as { id, w, h } (plus `thumb` for note images, which
+  // are the ones a tile shows). Returned so the caller can show
   // an "uploading" state and surface a failure.
-  const uploadFiles = (files: File[]) => {
+  const uploadFiles = (files: File[], options?: { thumbs: boolean }) => {
     if (!code || !boardId) return Promise.resolve([]);
-    return uploadImages(files, () => uploadUrlMut({ code, boardId }));
+    return uploadImages(files, () => uploadUrlMut({ code, boardId }), options);
   };
 
   async function addReply(id: string, text: string, files: File[] = []) {
@@ -138,14 +140,14 @@ export function useKanbanBoard(boardId: Id<"kanban_boards"> | undefined, { allDo
   // attach the images to its longer version.
   async function addCard(lane: LaneId, draft: QuickAddDraft, files: File[] = []) {
     if (!code || !boardId) return;
-    const images = files.length ? ((await uploadFiles(files)) as ReplyImages) : [];
+    const images = files.length ? ((await uploadFiles(files, { thumbs: true })) as ReplyImages) : [];
     const cardId = await addCardMut({ code, boardId, lane, ...draft });
     if (images.length) await addNoteImagesMut({ code, boardId, cardId, images });
   }
 
   async function addNoteImages(id: string, files: File[]) {
     if (!code || !boardId || !files.length) return;
-    const images = (await uploadFiles(files)) as ReplyImages;
+    const images = (await uploadFiles(files, { thumbs: true })) as ReplyImages;
     await addNoteImagesMut({ code, boardId, cardId: id as Id<"kanban_cards">, images });
   }
 

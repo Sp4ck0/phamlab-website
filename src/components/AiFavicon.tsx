@@ -8,7 +8,7 @@ const BLINK_MS = 600;
 // While an AI is working, the browser tab's icon gets a green dot that blinks, in step with the
 // header's AI button, so it can be noticed from another tab.
 export function AiFavicon() {
-  const working = useAiWorking();
+  const { working } = useAiWorking();
 
   useEffect(() => {
     if (!working) return;

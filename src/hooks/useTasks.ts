@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation } from "convex/react";
+import { useQuery } from "convex-helpers/react/cache";
 import { api } from "@convex/api";
 import { useAccessCode } from "./useAccessCode";
 import { useOfflineCopy } from "./useOffline";
@@ -93,14 +94,15 @@ export function useTasks(slug: string, today: string) {
   // name, so the list shows this override on top of it (see ProposedItems).
   const voteMut = useMutation(api.votes.setVote);
   const [pendingVotes, setPendingVotes] = useState<Record<string, Vote | null>>({});
+  // `unpicks`: in a pick-one question, the options this pick replaces (the server clears them itself).
   const vote = useCallback(
-    (itemId: string, value: Vote | null) => {
-      setPendingVotes((p) => ({ ...p, [itemId]: value }));
+    (itemId: string, value: Vote | null, unpicks: string[] = []) => {
+      const shown: [string, Vote | null][] = [[itemId, value], ...unpicks.map((id): [string, null] => [id, null])];
+      setPendingVotes((p) => ({ ...p, ...Object.fromEntries(shown) }));
       const settle = () =>
         setPendingVotes((p) => {
-          if (p[itemId] !== value) return p;
           const rest = { ...p };
-          delete rest[itemId];
+          for (const [id, v] of shown) if (rest[id] === v) delete rest[id];
           return rest;
         });
       voteMut({ slug, code, itemId, vote: value }).then(settle, settle);

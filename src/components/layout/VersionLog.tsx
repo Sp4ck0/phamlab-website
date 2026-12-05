@@ -173,7 +173,11 @@ export function VersionLog({ onClose }: { onClose: () => void }) {
           </div>
         )}
         <div className="vlog-list">
-          {isLoading && <p className="vlog-empty">Loading…</p>}
+          {isLoading && (
+            <div className="vlog-empty" role="status" aria-label="Loading">
+              <div className="boot-spinner boot-spinner--sm" />
+            </div>
+          )}
           {entries && entries.length === 0 && <p className="vlog-empty">Nothing here yet.</p>}
           {shown?.map((e, i) => {
             const area = AREA[e.area] ?? AREA.other;

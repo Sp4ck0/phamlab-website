@@ -1,13 +1,16 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { useQuery } from "convex/react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useQuery } from "convex-helpers/react/cache";
 import { api } from "@convex/api";
 import { useAccessCode } from "./useAccessCode";
-import { activityGlow } from "../lib/followAi";
+import { activityGlow, type AiActivity } from "../lib/followAi";
 
-const AiWorkingContext = createContext(false);
+const AiWorkingContext = createContext<{ working: boolean; activity: AiActivity | undefined }>({
+  working: false,
+  activity: undefined,
+});
 
 // Whether an AI connected to this access is working, held once for the whole app so the
-// header's AI button and the tab icon (AiFavicon) light up and stop together.
+// header's AI button, its bubble and the tab icon (AiFavicon) light up and stop together.
 export function AiWorkingProvider({ children }: { children: ReactNode }) {
   const { code } = useAccessCode();
   const activity = useQuery(api.mcpFocus.getActivity, code ? { code } : {});
@@ -28,7 +31,8 @@ export function AiWorkingProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(t);
   }, [working, glowUntil]);
 
-  return <AiWorkingContext.Provider value={working}>{children}</AiWorkingContext.Provider>;
+  const value = useMemo(() => ({ working, activity }), [working, activity]);
+  return <AiWorkingContext.Provider value={value}>{children}</AiWorkingContext.Provider>;
 }
 
 export function useAiWorking() {

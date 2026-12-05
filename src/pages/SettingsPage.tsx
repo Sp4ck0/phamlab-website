@@ -4,14 +4,16 @@ import { useConvexAuth, useQuery } from "convex/react";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { api } from "@convex/api";
 import { PageShell } from "../components/layout/PageShell";
+import { PageLoading } from "../components/layout/PageLoading";
 import { SettingsSection } from "../components/SettingsSection";
 import { McpTokens } from "../components/McpTokens";
 import { NotificationChannels } from "../components/NotificationChannels";
 import { useAccessCode } from "../hooks/useAccessCode";
 import { useSettings } from "../hooks/useSettings";
-import { loadFollowAi, saveFollowAi, subscribeFollowAi } from "../lib/followAi";
+import { loadFollowAi, loadShowAiActivity, saveFollowAi, saveShowAiActivity, subscribeFollowAi } from "../lib/followAi";
 import { saveCalendarApp, useCalendarApp } from "../lib/calendarApp";
 import { clearLastTab, loadStartPage, saveStartPage } from "../lib/lastTab";
+import { saveDistances, saveDistanceUnit, useDistancesOn, useDistanceUnit, useMyLocation, type MyLocation } from "../lib/myLocation";
 
 const THEMES = [
   ["light", "Light"],
@@ -25,12 +27,25 @@ const START_PAGES = [
   ["boards", "Boards"],
 ] as const;
 
+const LOCATION_STATUS: Record<MyLocation["status"], string> = {
+  off: "",
+  asking: "Waiting for your location…",
+  ok: "Location found.",
+  denied: "Location is blocked for this site in your browser settings.",
+  unavailable: "Couldn't get your location.",
+};
+
 export function SettingsPage() {
   const { code, clear } = useAccessCode();
   const { theme, setTheme, tempUnit, setTempUnit } = useSettings();
   const themeChoice = theme ?? "system";
   const followAi = useSyncExternalStore(subscribeFollowAi, loadFollowAi);
+  const showAiActivity = useSyncExternalStore(subscribeFollowAi, loadShowAiActivity);
   const [startPage, setStartPage] = useState(loadStartPage);
+  const distances = useDistancesOn();
+  const distanceUnit = useDistanceUnit();
+  // Watching here is what makes the browser ask for permission as soon as Distances is turned on.
+  const location = useMyLocation(distances);
   const calendarApp = useCalendarApp();
   const { isAuthenticated } = useConvexAuth();
   const { signOut } = useAuthActions();
@@ -48,9 +63,7 @@ export function SettingsPage() {
   if (settings === undefined) {
     return (
       <PageShell>
-        <div style={{ padding: "80px 0", color: "var(--text-muted)" }}>
-          Loading…
-        </div>
+        <PageLoading />
       </PageShell>
     );
   }
@@ -177,6 +190,46 @@ export function SettingsPage() {
           </div>
           <div className="setting-row">
             <div>
+              <div className="setting-label">Distances</div>
+              <div className="sdek">
+                Trip days show how far the current and next places are from you,
+                and how far apart the others are, in a straight line. Your
+                location is never saved or sent to us. Applies to this browser
+                only.
+              </div>
+              <div className="sdek" role="status">{LOCATION_STATUS[location.status]}</div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              className="unit-toggle"
+              aria-checked={distances}
+              aria-label="Show distances on this device"
+              onClick={() => saveDistances(!distances)}
+            >
+              <span data-on={!distances ? "true" : undefined}>Off</span>
+              <span data-on={distances ? "true" : undefined}>On</span>
+            </button>
+          </div>
+          <div className="setting-row">
+            <div>
+              <div className="setting-label">Distance units</div>
+              <div className="sdek">Used for distances on trip days. Applies to this browser only.</div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              className="unit-toggle"
+              aria-checked={distanceUnit === "km"}
+              aria-label="Distance units, metric"
+              onClick={() => saveDistanceUnit(distanceUnit === "mi" ? "km" : "mi")}
+            >
+              <span data-on={distanceUnit === "mi" ? "true" : undefined}>mi</span>
+              <span data-on={distanceUnit === "km" ? "true" : undefined}>km</span>
+            </button>
+          </div>
+          <div className="setting-row">
+            <div>
               <div className="setting-label">Follow AI edits</div>
               <div className="sdek">
                 When an AI assistant adds or changes something on a trip, or
@@ -197,6 +250,27 @@ export function SettingsPage() {
             >
               <span data-on={!followAi ? "true" : undefined}>Off</span>
               <span data-on={followAi ? "true" : undefined}>On</span>
+            </button>
+          </div>
+          <div className="setting-row">
+            <div>
+              <div className="setting-label">Show what the AI is doing</div>
+              <div className="sdek">
+                While an AI assistant is working, a small note by the 👀
+                button says what it is doing. Off keeps only the green glow and the tab&apos;s dot.
+                Applies to this browser only.
+              </div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              className="unit-toggle"
+              aria-checked={showAiActivity}
+              aria-label="Show what the AI is doing on this device"
+              onClick={() => saveShowAiActivity(!showAiActivity)}
+            >
+              <span data-on={!showAiActivity ? "true" : undefined}>Off</span>
+              <span data-on={showAiActivity ? "true" : undefined}>On</span>
             </button>
           </div>
         </SettingsSection>

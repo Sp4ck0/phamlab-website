@@ -23,6 +23,28 @@ export function saveFollowAi(on: boolean) {
   window.dispatchEvent(new Event(EVENT));
 }
 
+// Whether the AI button also says what the AI is doing (the "thinking" bubble). Per browser,
+// on by default, so only "off" is stored.
+const SHOW_KEY = "phamlab.showAiActivity";
+
+export function loadShowAiActivity(): boolean {
+  try {
+    return localStorage.getItem(SHOW_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+
+export function saveShowAiActivity(on: boolean) {
+  try {
+    if (on) localStorage.removeItem(SHOW_KEY);
+    else localStorage.setItem(SHOW_KEY, "0");
+  } catch {
+    // ignore
+  }
+  window.dispatchEvent(new Event(EVENT));
+}
+
 // For useSyncExternalStore: `storage` covers other tabs, EVENT this one.
 export function subscribeFollowAi(onChange: () => void) {
   window.addEventListener("storage", onChange);
@@ -50,7 +72,7 @@ export function newSignal(seen: string | null | undefined, nonce: string | null)
 export const GLOW_AFTER_MS = 4000;
 export const GLOW_MAX_MS = 60000;
 
-export type AiActivity = { startedAt: number; endedAt: number | null } | null;
+export type AiActivity = { startedAt: number; endedAt: number | null; label?: string | null } | null;
 
 export function activityGlow(
   seen: string | undefined,
@@ -60,4 +82,18 @@ export function activityGlow(
   const key = activity ? `${activity.startedAt}:${activity.endedAt}` : "none";
   if (seen === undefined || key === seen || !activity) return { seen: key, glowUntil: null };
   return { seen: key, glowUntil: now + (activity.endedAt === null ? GLOW_MAX_MS : GLOW_AFTER_MS) };
+}
+
+// Where the thinking bubble goes: just under the button, lined up with whichever of its sides
+// keeps the bubble on screen. Null for a button that isn't shown (the header is in the page
+// twice, once for phones and once for the side menu).
+export function bubblePosition(
+  button: { left: number; right: number; bottom: number; width: number },
+  viewportWidth: number
+): { top: number; left: number } | { top: number; right: number } | null {
+  if (!button.width) return null;
+  const top = button.bottom + 6;
+  return button.left < viewportWidth / 2
+    ? { top, left: Math.max(8, button.left) }
+    : { top, right: Math.max(8, viewportWidth - button.right) };
 }

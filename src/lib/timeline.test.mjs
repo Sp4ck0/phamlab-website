@@ -2,7 +2,7 @@
 // transport, then activities in stored order, with timed transport slotted among them.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildTimeline, departureTime, timelineSpans } from './timeline.ts';
+import { buildTimeline, departureTime, timelineConflicts, timelineSpans } from './timeline.ts';
 
 const DATE = '2040-01-10';
 const same = (item) => ({ item, state: 'same' });
@@ -159,3 +159,61 @@ test('all-day activities come right after the hotels, before untimed transport, 
   assert.deepEqual(keys(out), [stay.item.srcs[0], 'act:1', 'act:3', `${DATE}|f|F1|a`, 'act:0', 'act:2']);
 });
 
+
+const proposal = (id, time, task = {}) => ({ id, time, task: { done: false, ...task } });
+const clashes = (input, groups = []) => Object.fromEntries(timelineConflicts(build(input), DATE, groups));
+
+test('a proposal at the same time as an activity flags both', () => {
+  assert.deepEqual(clashes({ acts: acts({ text: 'x', time: '13:00' }), items: [proposal('p', '13:00')] }), { 'item:p': ['act:0'], 'act:0': ['item:p'] });
+});
+
+test('inside an end time or a ride clashes, up to but not at its end', () => {
+  const withEnd = { acts: acts({ text: 'x', time: '13:00', endTime: '15:00' }) };
+  assert.deepEqual(clashes({ ...withEnd, items: [proposal('p', '14:00')] })['item:p'], ['act:0']);
+  assert.deepEqual(clashes({ ...withEnd, items: [proposal('p', '15:00')] }), {});
+  const ride = { flights: [flight('F1', `${DATE}T09:00`, { segments: [{ depart: `${DATE}T09:00`, arrive: `${DATE}T11:00` }] })] };
+  assert.deepEqual(clashes({ ...ride, items: [proposal('p', '10:00')] })['item:p'], [`${DATE}|f|F1|a`]);
+});
+
+test('a guessed length, all-day and removed entries never clash', () => {
+  assert.deepEqual(clashes({ acts: acts({ text: 'x', time: '13:00', tag: 'Food' }), items: [proposal('p', '13:30')] }), {});
+  assert.deepEqual(clashes({ acts: acts({ text: 'x', time: '13:00', allDay: true }), items: [proposal('p', '13:00')] }), {});
+  const gone = [{ item: { text: 'x', time: '13:00' }, state: 'gone', ai: -1 }];
+  assert.deepEqual(clashes({ acts: gone, items: [proposal('p', '13:00')] }), {});
+});
+
+test('proposals do not clash with each other, and settled ones not at all', () => {
+  assert.deepEqual(clashes({ items: [proposal('p', '13:00'), proposal('q', '13:00')] }), {});
+  const planned = { acts: acts({ text: 'x', time: '13:00' }) };
+  for (const task of [{ outcome: 'dropped' }, { outcome: 'chosen' }, { done: true }])
+    assert.deepEqual(clashes({ ...planned, items: [proposal('p', '13:00', task)] }), {});
+});
+
+const people = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }];
+const clashing = (planned, task) => 'item:p' in clashes({ ...planned, items: [proposal('p', '13:00', task)] }, people);
+const activity = (who) => ({ acts: acts({ text: 'x', time: '13:00', who }) });
+const draft = (who) => ({ type: 'activity', entry: { text: 'y', who } });
+
+test('entirely different people do not clash; one person in common does', () => {
+  assert.equal(clashing(activity('a'), { who: 'b' }), false);
+  assert.equal(clashing(activity(['a', 'b']), { who: ['b', 'c'] }), true);
+});
+
+test('either side being for everyone still clashes', () => {
+  assert.equal(clashing(activity('a'), {}), true);
+  assert.equal(clashing(activity(undefined), { who: 'b' }), true);
+  assert.equal(clashing(activity('a'), { who: 'all' }), true);
+  assert.equal(clashing({ acts: acts({ text: 'x', time: '13:00' }) }, { who: 'b' }), true);
+});
+
+test('who the draft entry names wins over who the proposal is for', () => {
+  assert.equal(clashing(activity('a'), { who: 'a', proposes: draft('b') }), false);
+  assert.equal(clashing(activity('a'), { who: 'b', proposes: draft('a') }), true);
+  assert.equal(clashing(activity('a'), { who: 'b', proposes: draft(undefined) }), false);
+});
+
+test('transport counts everyone on its merged rows', () => {
+  const ride = { flights: [flight('F1', `${DATE}T13:00`, { who: ['a', 'b'] })] };
+  assert.equal(clashing(ride, { who: 'c' }), false);
+  assert.equal(clashing(ride, { who: 'b' }), true);
+});

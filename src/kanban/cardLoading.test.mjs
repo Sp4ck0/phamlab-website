@@ -36,7 +36,8 @@ test('still loading: the pane is up with the title, a spinner and a way to close
   try {
     const pane = view.container.querySelector('aside.drawer');
     assert.equal(pane.getAttribute('data-kind'), 'bug');
-    assert.match(pane.textContent, /Sample card.*Loading card…/s);
+    assert.match(pane.textContent, /Sample card/);
+    assert.doesNotMatch(pane.textContent, /Loading/);
     assert.ok(pane.querySelector('.boot-spinner'));
     assert.equal(pane.querySelector('textarea, input'), null); // nothing to overwrite the real note with
     assert.doesNotMatch(pane.textContent, /seems slow/);

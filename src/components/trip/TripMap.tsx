@@ -9,6 +9,7 @@ import { summarizeStay, temp, weatherIcon, weatherText } from "../../lib/weather
 import { markIconSvg } from "../../lib/markIcons";
 import { CLUSTER_MAX_ZOOM, clusterCenter, clusterPoints } from "../../lib/mapClusters";
 import { useGeocodedPoints } from "../../hooks/useGeocodedPoints";
+import { useDistancesOn, useMyLocation } from "../../lib/myLocation";
 import { useSettings, type TempUnit } from "../../hooks/useSettings";
 import { MAP_ID, loadGoogleMaps } from "../../lib/googleMaps";
 import { mapsAuthFailed, onMapsAuthFailure } from "../../lib/mapsAuth";
@@ -338,6 +339,17 @@ export function TripMap({ points, days, route, weatherStops, candidates, propose
   const infoWindow = useRef<InfoCard | null>(null);
   const [mapReady, setMapReady] = useState(false);
   const markers = useRef<Pin[]>([]);
+  // "You are here", while Distances is on. It never moves or refits the map.
+  const { pos: myPos } = useMyLocation(useDistancesOn());
+  useEffect(() => {
+    const map = mapInstance.current;
+    if (!mapReady || !map || !myPos) return;
+    const content = Object.assign(document.createElement("div"), { className: "map-you" });
+    const you = new google.maps.marker.AdvancedMarkerElement({ map, position: myPos, title: "You are here", content, anchorTop: "-50%", zIndex: 1000 });
+    return () => {
+      you.map = null;
+    };
+  }, [mapReady, myPos]);
   // Pinned (desktop): the day being looked at (from the itinerary, kept even while unpinned so
   // pinning shows it at once), each plan pin's days, and the whole-trip view to go back to.
   const pinned = !!pin?.on;
@@ -1153,7 +1165,11 @@ export function TripMap({ points, days, route, weatherStops, candidates, propose
           The map isn't available right now. Every place is still listed in its day below.
         </div>
       )}
-      {status === "loading" && <div className="note">Loading map…</div>}
+      {status === "loading" && (
+        <div className="note" role="status" aria-label="Loading map">
+          <div className="boot-spinner" style={{ margin: "0 auto" }} />
+        </div>
+      )}
 
       {status === "ready" && geocoded.length > 0 && (
         <div ref={wrapRef} className={`trip-map-wrap${flash ? " is-focused" : ""}`}>

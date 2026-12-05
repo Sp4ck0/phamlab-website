@@ -239,6 +239,24 @@ a{color:inherit}
 /* Waiting for the reader to finish editing: dimmed, eyes still. */
 .follow-ai-btn[data-paused="true"]{opacity:.6}
 .follow-ai-btn[data-paused="true"] .follow-ai-eyes{animation:none}
+/* The "thinking" bubble under the AI button. Portaled to <body>; never takes a tap. */
+.ai-activity{
+  position:fixed;z-index:60;display:flex;max-width:min(260px,calc(100vw - 16px));padding:5px 11px;pointer-events:none;
+  border:1px solid var(--border);border-radius:999px;background:var(--card);box-shadow:0 4px 14px rgba(0,0,0,.16);
+  font-size:12.5px;line-height:18px;color:var(--text-secondary);white-space:nowrap;
+  opacity:0;visibility:hidden;transition:opacity .25s ease,visibility 0s .25s;
+}
+.ai-activity[data-show="true"]{opacity:1;visibility:visible;transition:opacity .25s ease;animation:ai-activity-in .25s ease}
+/* Shrunk side menu: the theme button is under the AI button, so the bubble goes beside it. */
+@media(min-width:781px){html[data-nav-collapsed] .ai-activity{margin:-36px 0 0 62px}}
+.ai-activity__text{overflow:hidden;text-overflow:ellipsis}
+.ai-activity__dots span{animation:ai-dot 1.2s ease-in-out infinite}
+.ai-activity__dots span:nth-child(2){animation-delay:.2s}
+.ai-activity__dots span:nth-child(3){animation-delay:.4s}
+@keyframes ai-activity-in{from{opacity:0}}
+@keyframes ai-dot{0%,60%,100%{opacity:.25}30%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.ai-activity,.ai-activity[data-show="true"],.ai-activity__dots span{animation:none;transition:none}}
+@media print{.ai-activity{display:none}}
 .setting-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 0;border-top:1px solid var(--gridline)}
 .setting-label{font-size:14px;font-weight:600;color:var(--text-primary)}
 .settings-section{margin-top:32px}
@@ -266,6 +284,14 @@ a{color:inherit}
 .notif-chip{flex:0 0 88px;box-sizing:border-box;text-align:center;font:inherit;font-size:12px;font-weight:600;padding:5px 0;border-radius:999px;cursor:pointer;border:1px solid var(--border);background:var(--card);color:var(--text-muted);transition:.16s}
 .notif-chip:hover{color:var(--text-primary);border-color:var(--text-muted)}
 .notif-chip[aria-pressed="true"]{background:var(--accent-1-tint);border-color:var(--accent-1);color:var(--text-primary)}
+.catfilter{display:grid;gap:6px}
+.catfilter__row{display:flex;align-items:center;gap:8px}
+.catfilter button{font:inherit;font-size:12px;font-weight:600;min-height:34px;border-radius:999px;cursor:pointer;border:1px solid var(--border);background:var(--card);color:var(--text-muted)}
+.catfilter button:disabled{opacity:.5;cursor:default}
+.catfilter__chip{flex:1;text-align:left;padding:0 12px}
+.catfilter .catfilter__chip[aria-pressed="true"]{background:var(--accent-1-tint);border-color:var(--accent-1);color:var(--text-primary)}
+.catfilter__only{padding:0 12px}
+.catfilter__all{margin-top:4px}
 .notif-chips .notify__note{font-size:12px;color:var(--text-muted);align-self:center}
 .notif-help{display:block;font-size:13px;color:var(--text-secondary)}
 .notif-help summary{cursor:pointer;color:var(--accent-1);font-weight:600}
@@ -586,6 +612,13 @@ button.route-chip[aria-expanded=true]{box-shadow:inset 0 0 0 1.5px var(--text-mu
 .tl-time{padding:2px 10px;border:1px solid color-mix(in srgb,var(--accent-1) 45%,var(--border));border-radius:999px;background:linear-gradient(var(--accent-1-tint),var(--accent-1-tint)),var(--card);color:var(--accent-1);font-size:12.5px;font-weight:700;line-height:1.3;font-variant-numeric:tabular-nums;white-space:nowrap}
 .tl-time[data-all-day]{font-size:10.5px;letter-spacing:.05em;text-transform:uppercase}
 .tl-entry--now .tl-time{background:var(--now);border-color:var(--now);color:#fff}
+/* A proposal at the same time as something planned: both cards get an amber edge and a ⚠ time pill.
+   Three classes deep so it wins over the proposal's dashed pill and the "now" pill. */
+.tl-entry.tl-entry--conflict .tl-tile{border-color:var(--warn);box-shadow:inset 3px 0 0 var(--warn)}
+.tl-entry.tl-entry--conflict .tl-pins .tl-time{background:var(--warn);border:1px solid var(--warn);color:var(--card)}
+.tl-clash-note{margin:10px 0 0;font-size:13px;font-weight:600;line-height:1.4;color:var(--warn);overflow-wrap:anywhere}
+.tl-body>.tl-clash-note:first-child{margin-top:0}
+.tl-body>.tl-clash-note+*{margin-top:10px}
 /* Who is joining an activity: a pill after its time; tapping it lists everyone. */
 .who-join{position:relative;display:inline-flex}
 .who-join-btn{padding:2px 9px;border:1px solid var(--border);border-radius:999px;background:var(--card);color:var(--text-secondary);font:inherit;font-size:11.5px;font-weight:700;line-height:1.3;white-space:nowrap;max-width:min(220px,calc(100vw - 180px));overflow:hidden;text-overflow:ellipsis;cursor:pointer}
@@ -761,6 +794,7 @@ button.route-chip[aria-expanded=true]{box-shadow:inset 0 0 0 1.5px var(--text-mu
 .now-progress{position:absolute;left:0;right:0;bottom:0;height:2px;background:linear-gradient(to right,var(--now) var(--p),color-mix(in srgb,var(--now) 25%,transparent) var(--p));pointer-events:none}
 .now-progress-emoji{position:absolute;bottom:-7px;left:clamp(22px,var(--p),100%);transform:translateX(-100%);font-size:14px;line-height:1}
 .now-pill{display:inline-block;margin-right:6px;padding:1px 8px;border-radius:999px;background:var(--now);color:#fff;font-size:11px;font-weight:700;vertical-align:middle}
+.dist-pill{display:inline-block;padding:1px 8px;border:1px solid var(--border);border-radius:999px;color:var(--text-secondary);font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 a.gcal-btn{display:inline-flex;align-items:center;gap:4px;margin-left:8px;padding:2px 9px;border-radius:999px;border:1px solid var(--accent-1);background:var(--accent-1-tint);color:var(--accent-1);font-size:11.5px;font-weight:600;line-height:1.5;text-decoration:none;white-space:nowrap;vertical-align:middle;cursor:pointer}
 a.gcal-btn:hover,a.gcal-btn:focus-visible{background:var(--accent-1);color:var(--card)}
 
@@ -997,6 +1031,20 @@ details.tour-box[open] summary::after{content:"Hide"}
 .tl-proposed-head{display:inline-flex;align-items:center;gap:8px}
 .tl-votes .vote-btn{padding:2px 9px;font-size:12.5px}
 .vote-btn:disabled{cursor:default;opacity:.6}
+/* A question: its heading, then its options. A pick is one button, marked round (pick one) or square (pick any). */
+.choice-block{margin:6px 0 18px;padding-left:12px;border-left:3px solid var(--proposal)}
+.choice-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.choice-question{margin:0;font-size:15px;overflow-wrap:anywhere}
+.choice-tools{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;margin-left:auto}
+.choice-block>.add-btn{margin-top:10px}
+.choice-block>.proposed-composer{margin-top:10px}
+.choice-form{display:grid;gap:10px}
+.ai-question{max-width:100%}
+.pick-mark{width:11px;height:11px;border:1.5px solid currentColor;border-radius:3px;flex:none}
+.pick-btn[data-pick="one"] .pick-mark{border-radius:50%}
+.pick-btn[aria-pressed="true"]{background:var(--good);border-color:var(--good);color:#fff}
+.pick-btn[aria-pressed="true"] .pick-mark{background:currentColor}
+.leading-pill{color:var(--good);border:1px solid var(--good)}
 .tl-proposed.tl-tile:has(.proposed-pill[data-outcome="dropped"]) .tl-title{text-decoration:line-through;text-decoration-color:var(--text-muted)}
 .vote-bar{display:flex;gap:6px}
 .vote-btn{font:inherit;font-size:13px;display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;border:1px solid var(--border);background:var(--card);color:var(--text-primary);cursor:pointer}
@@ -1048,6 +1096,7 @@ svg.maps-pin{display:inline-block;vertical-align:-1px;margin-right:4px;flex:none
 .map-focus:focus-visible{outline:2px solid var(--accent-1);outline-offset:1px;color:var(--accent-1)}
 .trip-map{width:100%;height:360px}
 .map-pin{display:block;cursor:pointer}
+.map-you{width:16px;height:16px;border:3px solid #fff;border-radius:50%;background:#1a73e8;box-shadow:0 0 0 6px rgba(26,115,232,.25),0 1px 4px rgba(0,0,0,.4)}
 .map-pin-dot{box-sizing:border-box;border:2px solid #fff;border-radius:50%}
 /* "Show on map": the pin hops a few times once the camera lands. */
 .map-pin.is-bouncing{animation:map-pin-bounce .35s ease-in-out 4 alternate}
@@ -1377,6 +1426,7 @@ textarea.ai-input{display:block;width:100%;max-height:50vh;resize:none;overflow:
 /* Entry-redirect loading state (App.tsx) */
 .boot{min-height:100vh;display:grid;place-items:center}
 .boot-spinner{width:28px;height:28px;border-radius:50%;border:3px solid var(--border);border-top-color:var(--accent-1);animation:boot-spin .8s linear infinite}
+.boot-spinner--sm{display:inline-block;width:14px;height:14px;border-width:2px;vertical-align:-2px}
 @keyframes boot-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.boot-spinner{animation-duration:2.4s}}
 

@@ -32,45 +32,41 @@ test('a big batch is split at the backend\'s limit; a failed call is no photo fo
 });
 
 // ---- Kept in the browser across visits ---------------------------------------------------
-// A stand-in localStorage, and an Image that loads only the links in `live`.
+// A stand-in localStorage.
 function fakeBrowser({ throws = false } = {}) {
   const store = new Map();
-  const live = new Set();
   globalThis.localStorage = {
     getItem: (k) => { if (throws) throw new Error('blocked'); return store.has(k) ? store.get(k) : null; },
     setItem: (k, v) => { if (throws) throw new Error('blocked'); store.set(k, String(v)); },
     removeItem: (k) => { if (throws) throw new Error('blocked'); store.delete(k); },
   };
-  globalThis.Image = class {
-    set src(url) { setTimeout(() => (live.has(url) ? this.onload?.() : this.onerror?.()), 0); }
-  };
-  return { store, live };
+  return { store };
 }
-const clearBrowser = () => { delete globalThis.localStorage; delete globalThis.Image; };
+const clearBrowser = () => { delete globalThis.localStorage; };
 const counting = (calls, result = photo) => async (ids) => { calls.push(ids); return ids.map(result); };
 
-test('a photo found is kept and used on the next visit with no backend call while its link loads', async (t) => {
+test('a photo found is kept and used on the next visit with no backend call and no check of the link', async (t) => {
   t.after(clearBrowser);
-  const { store, live } = fakeBrowser();
+  const { store } = fakeBrowser();
   const calls = [];
   assert.deepEqual(await batchedPhotos((id) => id, counting(calls), 0, 'place')('a'), photo('a'));
   assert.equal(JSON.parse(store.get('photo:place:a')).url, photo('a').url);
-  live.add(photo('a').url);
   const nextVisit = batchedPhotos((id) => id, counting(calls), 0, 'place');
   assert.deepEqual(await nextVisit('a'), photo('a'));
   assert.deepEqual(calls, [['a']]); // only the first visit asked
 });
 
-test('a kept link that no longer loads, or is over a week old, is asked for again and replaced', async (t) => {
+test('a kept link is used for a week; older, it is asked for again and replaced', async (t) => {
   t.after(clearBrowser);
   const { store } = fakeBrowser();
-  store.set('photo:city:x', JSON.stringify({ url: 'https://example.com/expired.jpg', credit: null, at: Date.now() }));
+  const recent = { url: 'https://example.com/recent.jpg', credit: null };
+  store.set('photo:city:x', JSON.stringify({ ...recent, at: Date.now() - KEEP_MS + 60_000 }));
   store.set('photo:city:y', JSON.stringify({ url: 'https://example.com/old.jpg', credit: null, at: Date.now() - KEEP_MS - 1 }));
   const calls = [];
   const one = batchedPhotos((id) => id, counting(calls), 0, 'city');
-  assert.deepEqual(await Promise.all([one('x'), one('y')]), [photo('x'), photo('y')]);
-  assert.deepEqual(calls.flat().sort(), ['x', 'y']);
-  assert.equal(JSON.parse(store.get('photo:city:x')).url, photo('x').url);
+  assert.deepEqual(await Promise.all([one('x'), one('y')]), [recent, photo('y')]);
+  assert.deepEqual(calls.flat(), ['y']);
+  assert.equal(JSON.parse(store.get('photo:city:y')).url, photo('y').url);
 });
 
 test('no photo is never kept, so it is asked for on the next visit (the daily budget may have been full)', async (t) => {

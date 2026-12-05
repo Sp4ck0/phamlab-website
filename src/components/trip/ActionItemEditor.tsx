@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
-import type { ActionItem, Group, Place, Priority } from "../../lib/types";
+import type { ActionItem, Choice, Group, Place, Priority } from "../../lib/types";
 import type { ActionItemFields } from "../../hooks/useActionItemEdits";
 import { fmtShort } from "../../lib/tripLogic";
 import { PRIORITY_LABELS } from "../../lib/tasks";
@@ -21,6 +21,10 @@ interface Props {
   onDelete?: () => Promise<unknown>;
   // The day an itinerary entry was approved from this item: while it is there, the item can't be deleted.
   linkedOn?: string;
+  // The trip's questions, to put a proposed item in one. Left out, the item stays where it is.
+  choices?: Choice[];
+  // The question a new item starts in.
+  defaultChoiceId?: string;
 }
 
 type Scope = "trip" | "day" | "range";
@@ -49,11 +53,12 @@ function errorText(e: unknown) {
 // Inline add/edit row for an Action Item. Title and details are always shown;
 // who / kind / places / when sit behind a one-line summary. Enter saves,
 // Escape cancels.
-export function ActionItemEditor({ defaultKind, groups, minDate, maxDate, initial, onSave, onCancel, onDelete, linkedOn }: Props) {
+export function ActionItemEditor({ defaultKind, groups, minDate, maxDate, initial, onSave, onCancel, onDelete, linkedOn, choices, defaultChoiceId }: Props) {
   const [title, setTitle] = useState(initial?.title ?? "");
   const [detail, setDetail] = useState(initial?.detail ?? "");
   const [kind, setKind] = useState<"custom" | "proposed">((initial?.kind ?? defaultKind) === "proposed" ? "proposed" : "custom");
   const [priority, setPriority] = useState<Priority | undefined>(initial?.priority);
+  const [choiceId, setChoiceId] = useState(initial?.choiceId ?? defaultChoiceId ?? "");
   const [places, setPlaces] = useState<Place[]>(initial?.places ?? []);
   // The scope follows from the fields: no date = whole trip, a date = that day,
   // a date and an end date = a range.
@@ -108,6 +113,8 @@ export function ActionItemEditor({ defaultKind, groups, minDate, maxDate, initia
         endDate: scope === "range" ? endDate : undefined,
         kind,
         priority,
+        // Only a proposed item can be an option of a question.
+        choiceId: kind === "proposed" ? choiceId || undefined : undefined,
         places: cleanPlaces(places),
         who: whoIds.length === 0 ? undefined : whoIds.length === 1 ? whoIds[0] : whoIds,
         time: scope === "trip" ? undefined : time || undefined,
@@ -168,6 +175,7 @@ export function ActionItemEditor({ defaultKind, groups, minDate, maxDate, initia
   const summary = [
     whoIds.length === 0 ? "Everyone" : whoIds.map((id) => groups.find((g) => g.id === id)?.name ?? id).join(", "),
     KIND_LABELS[kind],
+    ...(kind === "proposed" && choices?.some((c) => c.id === choiceId) ? [`In “${choices.find((c) => c.id === choiceId)!.question}”`] : []),
     ...(kind === "proposed" && !aiDraft && adds === "activity" ? ["Adds an activity"] : []),
     ...(priority ? [`${PRIORITY_LABELS[priority]} priority`] : []),
     time && scope !== "trip" ? `${when} · ${time}` : when,
@@ -261,6 +269,15 @@ export function ActionItemEditor({ defaultKind, groups, minDate, maxDate, initia
               ))}
             </div>
           </div>
+          {kind === "proposed" && !!choices?.length && (
+            <div className="ai-row">
+              <span className="ai-label">Question</span>
+              <select className="due-input ai-question" aria-label="Part of question" value={choiceId} onChange={(e) => setChoiceId(e.target.value)}>
+                <option value="">None</option>
+                {choices.map((c) => <option key={c.id} value={c.id}>{c.question}</option>)}
+              </select>
+            </div>
+          )}
           {kind === "proposed" && (
             <div className="ai-row">
               <span className="ai-label">Adds</span>
