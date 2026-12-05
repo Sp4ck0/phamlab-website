@@ -331,6 +331,11 @@ export function DayCard({
     const others = conflicts.get(key);
     return others && `Clashes with ${others.map((o) => clashName(entries.find((e) => e.key === o)!)).join(", ")}`;
   };
+  // A planned tile says it inside its body too: a phone has no hover for the ⚠'s tooltip.
+  const clashNote = (key: string) => {
+    const text = clashText(key);
+    return text && <p className="tl-clash-note">⚠&#xFE0E; {text}.</p>;
+  };
   // Where the current time falls among the timed tiles (activities and timed transport).
   const nowPos = isToday ? nowPosition(d, now, timelineSpans(entries, d)) : null;
   // The tile under way right now: a "Now" pill and a progress line along its header.
@@ -496,6 +501,7 @@ export function DayCard({
           ),
           children: (
             <>
+              {clashNote(entry.key)}
               <TransportBody group={g} groups={groups} day={d} dayNumber={dayNumber} actions={false} showWho={false} />
               {history(g.fromItem)}
             </>
@@ -549,6 +555,7 @@ export function DayCard({
     // The description is not on the card: it is what the card opens to, above any History.
     const sub = description ? plain(description) : "";
     const named = (places ?? []).filter((p) => p.name);
+    const clash = clashNote(entry.key);
     return {
       key: entry.key, ghost: gone, defaultOpen: false, forceOpen: editing,
       tile: {
@@ -560,7 +567,7 @@ export function DayCard({
         // The tag (Food, Sightsee…) is the icon; its name is the icon's tooltip, not a second line.
         icon: (tag && TAG_EMOJI[tag]) || "📍", iconLabel: tag, change: state, now: !!live,
         label: title,
-        expandable: editing || !!hist || !!sub,
+        expandable: editing || !!hist || !!sub || !!clash,
         title: prev ? <InlineDiff prev={sanitizeHtml(actParts(prev).text)} next={sanitizeHtml(text)} paused={changePaused} ms={changeMs}>{title}</InlineDiff> : title,
         menu: [
           ...(onEditActivity ? [{ label: "Edit", icon: "edit" as const, onSelect: () => setEditingAct(ai) }] : []),
@@ -604,9 +611,10 @@ export function DayCard({
                   })
             }
           />
-        ) : sub ? (
+        ) : sub || clash ? (
           <>
-            <p className="activity-desc">{sub}</p>
+            {clash}
+            {sub && <p className="activity-desc">{sub}</p>}
             {hist}
           </>
         ) : hist,
