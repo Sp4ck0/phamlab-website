@@ -9,7 +9,7 @@ import { McpTokens } from "../components/McpTokens";
 import { NotificationChannels } from "../components/NotificationChannels";
 import { useAccessCode } from "../hooks/useAccessCode";
 import { useSettings } from "../hooks/useSettings";
-import { loadFollowAi, saveFollowAi, subscribeFollowAi } from "../lib/followAi";
+import { loadFollowAi, loadShowAiActivity, saveFollowAi, saveShowAiActivity, subscribeFollowAi } from "../lib/followAi";
 import { saveCalendarApp, useCalendarApp } from "../lib/calendarApp";
 import { clearLastTab } from "../lib/lastTab";
 
@@ -24,6 +24,7 @@ export function SettingsPage() {
   const { theme, setTheme, tempUnit, setTempUnit } = useSettings();
   const themeChoice = theme ?? "system";
   const followAi = useSyncExternalStore(subscribeFollowAi, loadFollowAi);
+  const showAiActivity = useSyncExternalStore(subscribeFollowAi, loadShowAiActivity);
   const calendarApp = useCalendarApp();
   const { isAuthenticated } = useConvexAuth();
   const { signOut } = useAuthActions();
@@ -158,6 +159,27 @@ export function SettingsPage() {
             >
               <span data-on={!followAi ? "true" : undefined}>Off</span>
               <span data-on={followAi ? "true" : undefined}>On</span>
+            </button>
+          </div>
+          <div className="setting-row">
+            <div>
+              <div className="setting-label">Show what the AI is doing</div>
+              <div className="sdek">
+                While an AI assistant is working, a small note by the 👀
+                button says what it is doing. Off keeps only the green glow.
+                Applies to this browser only.
+              </div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              className="unit-toggle"
+              aria-checked={showAiActivity}
+              aria-label="Show what the AI is doing on this device"
+              onClick={() => saveShowAiActivity(!showAiActivity)}
+            >
+              <span data-on={!showAiActivity ? "true" : undefined}>Off</span>
+              <span data-on={showAiActivity ? "true" : undefined}>On</span>
             </button>
           </div>
         </SettingsSection>
