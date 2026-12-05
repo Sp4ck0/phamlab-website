@@ -170,7 +170,7 @@ export function CardDrawer({
     try {
       await onAddNoteImages(card.id, files);
     } catch (e) {
-      setNoteError(serverMessage(e, e instanceof Error ? e.message : "Couldn't add that image"));
+      setNoteError(serverMessage(e, "Couldn't add that image"));
     } finally {
       setNoteBusy(false);
     }
@@ -250,7 +250,10 @@ export function CardDrawer({
                     const value = e.target.value;
                     const id = card.id;
                     setTitle(value);
-                    saveSoon('title', () => onChange(id, { title: value }));
+                    // A card can't be nameless: while the box is empty, the saved title stays.
+                    saveSoon('title', () => {
+                      if (value.trim()) onChange(id, { title: value });
+                    });
                   }}
                   onBlur={flush}
                 />

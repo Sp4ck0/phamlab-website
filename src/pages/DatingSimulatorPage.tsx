@@ -1,12 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
 import { useAction, useQuery } from "convex/react";
 import { api } from "@convex/api";
 import { DatingIntro } from "../components/dating/DatingIntro";
-import { PageShell } from "../components/layout/PageShell";
-import { PageLoading } from "../components/layout/PageLoading";
-import { useAccessCode } from "../hooks/useAccessCode";
-import { useRememberTab } from "../hooks/useRememberTab";
+import { GatedPage } from "../components/layout/GatedPage";
 import { serverMessage } from "../lib/serverError";
 import { loadDate, saveDate, type ChatMessage, type CoachingReport, type PersonaRow } from "../lib/datingDate";
 import "../styles/dating.css";
@@ -58,41 +54,10 @@ const SCORE_LABELS: { key: keyof CoachingReport["scores"]; label: string }[] = [
 ];
 
 export function DatingSimulatorPage() {
-  const { code } = useAccessCode();
-  const isAuthorized = useQuery(api.dating.checkDatingAccess, code ? { code } : "skip");
-  useRememberTab(isAuthorized ? "/dating-simulator" : null);
-
-  // Without a code the query is skipped and useQuery returns undefined
-  // forever — that must fall through to "Not authorized" below, not the
-  // loading state, or a visitor with no code saved gets stuck on
-  // "Loading…" indefinitely.
-  if (code && isAuthorized === undefined) {
-    return (
-      <PageShell>
-        <PageLoading />
-      </PageShell>
-    );
-  }
-
-  if (!isAuthorized) {
-    return (
-      <PageShell>
-        <div style={{ padding: "80px 0" }}>
-          <h2 className="shead" style={{ marginTop: 0 }}>
-            Not authorized
-          </h2>
-          <p className="sdek">
-            This page is restricted. <Link to="/unlock" style={{ color: "var(--accent-1)" }}>Enter a code</Link>.
-          </p>
-        </div>
-      </PageShell>
-    );
-  }
-
   return (
-    <PageShell>
-      <DatingSimulator code={code!} />
-    </PageShell>
+    <GatedPage check={api.dating.checkDatingAccess} tab="/dating-simulator">
+      {(code) => <DatingSimulator code={code} />}
+    </GatedPage>
   );
 }
 
@@ -216,7 +181,7 @@ function PersonaSelect({
       const { reply } = await chat({ code, personaId: p.id, history: [] });
       onSelect(p, reply);
     } catch (err) {
-      setError(serverMessage(err, err instanceof Error ? err.message : "Couldn't start the conversation."));
+      setError(serverMessage(err, "Couldn't start the conversation."));
       setStarting(null);
     }
   }
@@ -357,7 +322,7 @@ function ChatScreen({
       const { reply } = await chat({ code, personaId: persona.id, history });
       if (aliveRef.current) onMessagesChange([...history, { role: "assistant", content: reply }]);
     } catch (err) {
-      setError(serverMessage(err, err instanceof Error ? err.message : "They didn't reply — try again."));
+      setError(serverMessage(err, "They didn't reply — try again."));
     } finally {
       setSending(false);
     }
@@ -396,7 +361,7 @@ function ChatScreen({
           const { text } = await transcribe({ code, audio: buf });
           if (text) await sendMessage(text);
         } catch (err) {
-          setError(serverMessage(err, err instanceof Error ? err.message : "Couldn't transcribe that."));
+          setError(serverMessage(err, "Couldn't transcribe that."));
         } finally {
           setTranscribing(false);
         }
@@ -421,7 +386,7 @@ function ChatScreen({
       const result = await generateReport({ code, personaId: persona.id, transcript: messages });
       if (aliveRef.current) onReport(result as CoachingReport);
     } catch (err) {
-      setError(serverMessage(err, err instanceof Error ? err.message : "Couldn't generate the report."));
+      setError(serverMessage(err, "Couldn't generate the report."));
       setGrading(false);
     }
   }
@@ -556,7 +521,7 @@ function ReportView({
         const result = await generateRubricReport({ code, personaId: persona.id, transcript });
         setRubricReport(result as RubricReport);
       } catch (err) {
-        setError(serverMessage(err, err instanceof Error ? err.message : "Couldn't generate the rubric report."));
+        setError(serverMessage(err, "Couldn't generate the rubric report."));
       } finally {
         setLoadingTab(null);
       }
@@ -567,7 +532,7 @@ function ReportView({
         const result = await generateFlagsReport({ code, personaId: persona.id, transcript });
         setFlagsReport(result as FlagsReport);
       } catch (err) {
-        setError(serverMessage(err, err instanceof Error ? err.message : "Couldn't generate the flags report."));
+        setError(serverMessage(err, "Couldn't generate the flags report."));
       } finally {
         setLoadingTab(null);
       }

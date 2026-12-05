@@ -68,20 +68,6 @@ export function participantLabel(p: { everyone: boolean; people: Group[] }): str
   return names.length <= 2 ? names.join(", ") : `${names.slice(0, 2).join(", ")} +${names.length - 2}`;
 }
 
-// Compact { label, color } for a card/cell where `who` might be a single
-// group id, 'all' (resolved to whoever is present that day), or an array
-// of ids (a shared booking).
-export function whoLabel(who: Who, groups: Group[], date: string): { label: string; color: string } {
-  const byId = Object.fromEntries(groups.map((g) => [g.id, g]));
-  if (Array.isArray(who)) {
-    return { label: who.map((id) => byId[id]?.name || id).join(" & "), color: "var(--text-secondary)" };
-  }
-  const g = byId[who];
-  if (g) return { label: g.name, color: g.color };
-  const label = presentGroups(groups, date).map((x) => x.name).join(", ") || "Everyone";
-  return { label, color: "var(--text-secondary)" };
-}
-
 // Check ids are content-derived, not positional: they're persisted on the
 // backend (see useChecks), and a positional `${dayIndex}.f.${i}` would shift
 // onto the wrong tile whenever a day or flight is inserted. If a tile's
@@ -505,14 +491,4 @@ export function navCountdown(start?: string, end?: string): string {
     return "now";
   }
   return "";
-}
-
-export function statline(groups: Group[], days: Day[]): string {
-  const travelers = groups.reduce((a, g) => a + g.members, 0);
-  const totalRooms = groups.reduce((a, g) => a + (g.rooms || 0), 0);
-  if (totalRooms > 0) {
-    return `${travelers} travelers · ${totalRooms} room${totalRooms === 1 ? "" : "s"}`;
-  }
-  const countries = new Set(days.flatMap((d) => [d.country, d.toCountry]).filter(Boolean));
-  return `${travelers} travelers · ${countries.size} countries`;
 }

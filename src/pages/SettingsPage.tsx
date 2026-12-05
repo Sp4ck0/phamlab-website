@@ -1,9 +1,10 @@
 import { useState, useSyncExternalStore } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { useConvexAuth, useQuery } from "convex/react";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { api } from "@convex/api";
 import { PageShell } from "../components/layout/PageShell";
+import { GateLink, GateMessage } from "../components/layout/GateMessage";
 import { PageLoading } from "../components/layout/PageLoading";
 import { SettingsSection } from "../components/SettingsSection";
 import { McpTokens } from "../components/McpTokens";
@@ -86,18 +87,9 @@ export function SettingsPage() {
   if (settings === null) {
     return (
       <PageShell>
-        <div style={{ padding: "80px 0" }}>
-          <h2 className="shead" style={{ marginTop: 0 }}>
-            Not signed in
-          </h2>
-          <p className="sdek">
-            Settings are saved to your access.{" "}
-            <Link to="/unlock" style={{ color: "var(--accent-1)" }}>
-              Enter a code
-            </Link>
-            .
-          </p>
-        </div>
+        <GateMessage title="Not signed in" flush>
+          Settings are saved to your access. <GateLink to="/unlock">Enter a code</GateLink>.
+        </GateMessage>
       </PageShell>
     );
   }

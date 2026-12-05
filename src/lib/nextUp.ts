@@ -2,6 +2,7 @@
 // so its tile can say "Departs in 2 h 10 min". Times in the data are local to the
 // place, and are compared here as wall-clock time in the reader's own zone, which is
 // right when you are travelling in that zone and close enough otherwise.
+import { todayISO } from "./dueDates";
 import { flightId } from "./tripLogic";
 import type { ResolvedDay } from "./types";
 import { hasTime } from "./segments";
@@ -14,11 +15,6 @@ export interface NextUp {
 }
 
 const wallMs = (dt: string) => Date.parse(`${dt}:00`);
-const isoDay = (ms: number) => {
-  const d = new Date(ms);
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-};
 
 /**
  * The next booked departure (its first hop with a clock time) or check-in (with a
@@ -27,7 +23,7 @@ const isoDay = (ms: number) => {
  */
 export function nextUp(days: ResolvedDay[], now: number): NextUp | null {
   if (!days.length) return null;
-  const today = isoDay(now);
+  const today = todayISO(new Date(now));
   if (today < days[0].date || today > days[days.length - 1].date) return null;
   let bestMs = Infinity;
   let best: NextUp | null = null;

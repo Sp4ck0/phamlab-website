@@ -1,11 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
-import { Link } from "react-router-dom";
 import { useAction, useQuery } from "convex/react";
 import { api } from "@convex/api";
-import { PageShell } from "../components/layout/PageShell";
-import { PageLoading } from "../components/layout/PageLoading";
-import { useAccessCode } from "../hooks/useAccessCode";
-import { useRememberTab } from "../hooks/useRememberTab";
+import { GatedPage } from "../components/layout/GatedPage";
 import { serverMessage } from "../lib/serverError";
 import { openTellerConnect } from "../lib/tellerConnect";
 import {
@@ -20,39 +16,10 @@ import {
 const cell: CSSProperties = { padding: "8px 10px", borderBottom: "1px solid var(--border)", textAlign: "left" };
 
 export function TransactionsPage() {
-  const { code } = useAccessCode();
-  const isAuthorized = useQuery(api.finance.checkFinanceAccess, code ? { code } : "skip");
-  useRememberTab(isAuthorized ? "/transactions" : null);
-
-  // Without a code the query is skipped and stays undefined, which must fall through to
-  // "Not authorized" rather than loading forever (same as the Dating page).
-  if (code && isAuthorized === undefined) {
-    return (
-      <PageShell>
-        <PageLoading />
-      </PageShell>
-    );
-  }
-
-  if (!isAuthorized) {
-    return (
-      <PageShell>
-        <div style={{ padding: "80px 0" }}>
-          <h2 className="shead" style={{ marginTop: 0 }}>
-            Not authorized
-          </h2>
-          <p className="sdek">
-            This page is restricted. <Link to="/unlock" style={{ color: "var(--accent-1)" }}>Enter a code</Link>.
-          </p>
-        </div>
-      </PageShell>
-    );
-  }
-
   return (
-    <PageShell>
-      <Transactions code={code!} />
-    </PageShell>
+    <GatedPage check={api.finance.checkFinanceAccess} tab="/transactions">
+      {(code) => <Transactions code={code} />}
+    </GatedPage>
   );
 }
 

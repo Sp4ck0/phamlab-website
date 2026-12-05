@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import { DragDropProvider, KeyboardSensor, PointerSensor } from "@dnd-kit/react";
 import { PointerActivationConstraints } from "@dnd-kit/dom";
 import { move } from "@dnd-kit/helpers";
 import type { Id } from "@convex/dataModel";
 import { PageShell } from "../components/layout/PageShell";
+import { GateLink, GateMessage } from "../components/layout/GateMessage";
 import { PageLoading } from "../components/layout/PageLoading";
 import { useAccessCode } from "../hooks/useAccessCode";
 import { serverMessage } from "../lib/serverError";
@@ -157,16 +158,9 @@ export function KanbanPage() {
   if (!code) {
     return (
       <PageShell>
-        <div style={{ padding: "80px 0" }}>
-          <h2 className="shead">A board for two</h2>
-          <p className="sdek">
-            Enter your access code to open your kanban board.{" "}
-            <Link to="/unlock" style={{ color: "var(--accent-1)" }}>
-              Enter a code or log in
-            </Link>
-            .
-          </p>
-        </div>
+        <GateMessage title="A board for two">
+          Enter your access code to open your kanban board. <GateLink to="/unlock">Enter a code or log in</GateLink>.
+        </GateMessage>
       </PageShell>
     );
   }
@@ -182,16 +176,9 @@ export function KanbanPage() {
   if (!authorized || !board) {
     return (
       <PageShell>
-        <div style={{ padding: "80px 0" }}>
-          <h2 className="shead">Not found</h2>
-          <p className="sdek">
-            That access code doesn't unlock this board.{" "}
-            <Link to="/kanban" style={{ color: "var(--accent-1)" }}>
-              Back to boards
-            </Link>
-            .
-          </p>
-        </div>
+        <GateMessage title="Not found">
+          That access code doesn't unlock this board. <GateLink to="/kanban">Back to boards</GateLink>.
+        </GateMessage>
       </PageShell>
     );
   }
@@ -258,7 +245,7 @@ export function KanbanPage() {
       setDraft(null);
       setPaneOpen(false);
     } catch (e) {
-      setSubmitError(serverMessage(e, e instanceof Error ? e.message : "Couldn't add that card"));
+      setSubmitError(serverMessage(e, "Couldn't add that card"));
     } finally {
       setSubmitting(false);
     }
