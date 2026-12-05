@@ -1,73 +1,39 @@
 import type { AiFocus, FocusTarget } from "../hooks/useAiFocus";
 
-const KEY = "phamlab.followAi";
 const EVENT = "phamlab:followAi";
 
-// Per browser, off by default: a shared access code means every device on it
-// is the same "user" to the backend, so whether a page jumps when the AI edits
-// something is each device's own choice. Storage can throw (private mode,
-// blocked site data) — that just leaves it off.
-export function loadFollowAi(): boolean {
-  try {
-    return localStorage.getItem(KEY) === "1";
-  } catch {
-    return false;
-  }
+// One of this browser's AI switches. Per browser: a shared access code means every device on
+// it is the same "user" to the backend, so each device makes its own choice. Only the choice
+// that isn't the default is stored. Storage can throw (private mode, blocked site data), which
+// leaves the switch at its default.
+function setting(key: string, byDefault: boolean) {
+  return {
+    load(): boolean {
+      try {
+        const stored = localStorage.getItem(key);
+        return byDefault ? stored !== "0" : stored === "1";
+      } catch {
+        return byDefault;
+      }
+    },
+    save(on: boolean) {
+      try {
+        if (on === byDefault) localStorage.removeItem(key);
+        else localStorage.setItem(key, on ? "1" : "0");
+      } catch {
+        // ignore
+      }
+      window.dispatchEvent(new Event(EVENT));
+    },
+  };
 }
 
-export function saveFollowAi(on: boolean) {
-  try {
-    if (on) localStorage.setItem(KEY, "1");
-    else localStorage.removeItem(KEY);
-  } catch {
-    // ignore
-  }
-  window.dispatchEvent(new Event(EVENT));
-}
-
-// Whether the AI button also says what the AI is doing (the "thinking" bubble). Per browser,
-// on by default, so only "off" is stored.
-const SHOW_KEY = "phamlab.showAiActivity";
-
-export function loadShowAiActivity(): boolean {
-  try {
-    return localStorage.getItem(SHOW_KEY) !== "0";
-  } catch {
-    return true;
-  }
-}
-
-export function saveShowAiActivity(on: boolean) {
-  try {
-    if (on) localStorage.removeItem(SHOW_KEY);
-    else localStorage.setItem(SHOW_KEY, "0");
-  } catch {
-    // ignore
-  }
-  window.dispatchEvent(new Event(EVENT));
-}
-
-// Whether day cards glow while the AI reads the trip. Per browser, off by default, and its own
-// switch: it never moves the page, unlike following edits.
-const READS_KEY = "phamlab.followAiReads";
-
-export function loadFollowAiReads(): boolean {
-  try {
-    return localStorage.getItem(READS_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-export function saveFollowAiReads(on: boolean) {
-  try {
-    if (on) localStorage.setItem(READS_KEY, "1");
-    else localStorage.removeItem(READS_KEY);
-  } catch {
-    // ignore
-  }
-  window.dispatchEvent(new Event(EVENT));
-}
+// Follow AI edits: whether the page jumps to what the AI changes.
+export const { load: loadFollowAi, save: saveFollowAi } = setting("phamlab.followAi", false);
+// Whether the AI button also says what the AI is doing (the "thinking" bubble).
+export const { load: loadShowAiActivity, save: saveShowAiActivity } = setting("phamlab.showAiActivity", true);
+// Follow AI reads: day cards glow while the AI reads the trip. It never moves the page.
+export const { load: loadFollowAiReads, save: saveFollowAiReads } = setting("phamlab.followAiReads", false);
 
 // One sweep of the reading glow; matches --read-glow-speed in globals.css.
 export const READ_SWEEP_MS = 2600;
@@ -112,6 +78,8 @@ export type AiActivity = {
   // Where the call is (a trip's slug or a board's id, and what in it); unset if nowhere in particular.
   slug?: string | null;
   target?: FocusTarget | null;
+  // The trip last read, for "Follow AI reads"; its nonce is new per read.
+  lastRead?: { slug: string; nonce: string } | null;
 } | null;
 
 // The pointer for what the bubble is talking about, for the header button to go to when it turns
@@ -121,15 +89,11 @@ export function activityFocus(activity: AiActivity | undefined, now: number): Ai
   return { slug: activity.slug, target: activity.target, nonce: `activity:${activity.startedAt}:${now}` };
 }
 
-export function activityGlow(
-  seen: string | undefined,
-  activity: AiActivity,
-  now: number
-): { seen: string; glowUntil: number | null } {
-  const key = activity ? `${activity.startedAt}:${activity.endedAt}` : "none";
-  if (seen === undefined || key === seen || !activity) return { seen: key, glowUntil: null };
-  return { seen: key, glowUntil: now + (activity.endedAt === null ? GLOW_MAX_MS : GLOW_AFTER_MS) };
-}
+// Which call, and whether it has ended: each change is a new signal (newSignal), which glows
+// until activityGlowUntil.
+export const activityKey = (activity: NonNullable<AiActivity>) => `${activity.startedAt}:${activity.endedAt}`;
+export const activityGlowUntil = (activity: NonNullable<AiActivity>, now: number) =>
+  now + (activity.endedAt === null ? GLOW_MAX_MS : GLOW_AFTER_MS);
 
 // Where the thinking bubble goes: just under the button, lined up with whichever of its sides
 // keeps the bubble on screen. Null for a button that isn't shown (the header is in the page

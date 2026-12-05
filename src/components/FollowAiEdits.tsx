@@ -4,9 +4,10 @@ import { useQuery } from "convex/react";
 import { api } from "@convex/api";
 import { useAccessCode } from "../hooks/useAccessCode";
 import { useAiFocusFeed } from "../hooks/useAiFocus";
+import { useNewSignal } from "../hooks/useAiSignal";
 import { claimActiveTab, isActiveTab, releaseActiveTab } from "../lib/activeTab";
 import { BLINK_MS, scrollBehavior } from "../lib/flash";
-import { loadFollowAi, newSignal, subscribeFollowAi } from "../lib/followAi";
+import { loadFollowAi, subscribeFollowAi } from "../lib/followAi";
 
 // When the AI edits a trip or a board through the MCP, the backend records
 // where to look (mcpFocus.ts). If this device opted in (Settings → Follow AI
@@ -24,10 +25,6 @@ export function FollowAiEdits() {
   const { pathname } = useLocation();
   const pathRef = useRef(pathname);
   pathRef.current = pathname;
-  // undefined = no baseline yet. The first value after turning this on is only
-  // a baseline, so an old signal is never replayed on load or on enabling.
-  const seen = useRef<string | null | undefined>(undefined);
-
   useEffect(() => {
     if (!enabled) return;
     claimActiveTab();
@@ -44,21 +41,23 @@ export function FollowAiEdits() {
   }, [enabled]);
 
   useEffect(() => {
-    if (!enabled) {
-      seen.current = undefined;
-      dropAi();
-      return;
-    }
-    if (focus === undefined) return; // still loading
-    const next = newSignal(seen.current, focus?.nonce ?? null);
-    seen.current = next.seen;
-    if (!next.act || !focus) return;
-    if (!isActiveTab()) return;
-    // Clearing marks only concerns a map already open on that trip; a newly opened one has none.
-    // Elsewhere it does nothing, so clear_map_markers hears that no map answered.
-    if (focus.target.kind === "clearMarks" && pathRef.current !== `/trip/${focus.slug}`) return;
-    enqueue(focus);
-  }, [enabled, focus, enqueue, dropAi]);
+    if (!enabled) dropAi();
+  }, [enabled, dropAi]);
+
+  // The first value after turning this on is only a baseline, so an old signal is never
+  // replayed on load or on enabling.
+  useNewSignal(
+    focus,
+    (f) => f.nonce,
+    (f) => {
+      if (!isActiveTab()) return;
+      // Clearing marks only concerns a map already open on that trip; a newly opened one has none.
+      // Elsewhere it does nothing, so clear_map_markers hears that no map answered.
+      if (f.target.kind === "clearMarks" && pathRef.current !== `/trip/${f.slug}`) return;
+      enqueue(f);
+    },
+    enabled
+  );
 
   // Each pointer opens its page once, so a reader who then goes elsewhere isn't pulled back.
   const opened = useRef<string | null>(null);

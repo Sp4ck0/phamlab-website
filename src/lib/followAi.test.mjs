@@ -2,7 +2,7 @@
 // jumps are never replayed after a reload.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { activityFocus, activityGlow, bubblePosition, GLOW_AFTER_MS, GLOW_MAX_MS, loadShowAiActivity, newSignal, READ_SWEEP_MS, readGlowUntil } from './followAi.ts';
+import { activityFocus, activityGlowUntil, activityKey, bubblePosition, GLOW_AFTER_MS, GLOW_MAX_MS, loadFollowAi, loadFollowAiReads, loadShowAiActivity, newSignal, READ_SWEEP_MS, readGlowUntil, saveFollowAi, saveFollowAiReads, saveShowAiActivity } from './followAi.ts';
 
 test('the first signal after a page load is only a baseline, so a reload does not bring marks back', () => {
   assert.deepEqual(newSignal(undefined, 'n1'), { seen: 'n1', act: false });
@@ -20,23 +20,43 @@ test('no signal changes nothing, so the last one is not replayed when it comes b
   assert.deepEqual(newSignal('n1', 'n1'), { seen: 'n1', act: false });
 });
 
-test('the AI button glows for a call that starts or ends while the page is open, never for one from before', () => {
+test('a call starting and ending are each a new signal; a running one glows until it ends', () => {
   const running = { startedAt: 100, endedAt: null };
   const ended = { startedAt: 100, endedAt: 150 };
-  assert.deepEqual(activityGlow(undefined, running, 1000), { seen: '100:null', glowUntil: null });
-  assert.deepEqual(activityGlow('none', running, 1000), { seen: '100:null', glowUntil: 1000 + GLOW_MAX_MS });
-  assert.deepEqual(activityGlow('100:null', ended, 2000), { seen: '100:150', glowUntil: 2000 + GLOW_AFTER_MS });
-  assert.deepEqual(activityGlow('100:150', ended, 3000), { seen: '100:150', glowUntil: null });
-  assert.deepEqual(activityGlow('100:150', null, 3000), { seen: 'none', glowUntil: null });
+  assert.notEqual(activityKey(running), activityKey(ended));
+  assert.equal(activityGlowUntil(running, 1000), 1000 + GLOW_MAX_MS);
+  assert.equal(activityGlowUntil(ended, 2000), 2000 + GLOW_AFTER_MS);
 });
 
-test('the thinking bubble is on unless this browser turned it off', () => {
+test('each switch keeps its own key and default, and stores only the other choice', () => {
   const store = new Map();
-  globalThis.localStorage = { getItem: (k) => store.get(k) ?? null };
-  assert.equal(loadShowAiActivity(), true);
-  store.set('phamlab.showAiActivity', '0');
-  assert.equal(loadShowAiActivity(), false);
+  globalThis.window = new EventTarget();
+  globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) };
+  const switches = [
+    ['phamlab.followAi', false, '1', loadFollowAi, saveFollowAi],
+    ['phamlab.followAiReads', false, '1', loadFollowAiReads, saveFollowAiReads],
+    // The thinking bubble is on unless this browser turned it off.
+    ['phamlab.showAiActivity', true, '0', loadShowAiActivity, saveShowAiActivity],
+  ];
+  for (const [key, byDefault, stored, load, save] of switches) {
+    assert.equal(load(), byDefault, key);
+    save(!byDefault);
+    assert.equal(store.get(key), stored, key);
+    assert.equal(load(), !byDefault, key);
+    save(byDefault);
+    assert.equal(store.has(key), false, key);
+  }
+  // Blocked storage leaves each at its default, and saving doesn't throw.
+  const blocked = () => {
+    throw new Error('blocked');
+  };
+  globalThis.localStorage = { getItem: blocked, setItem: blocked, removeItem: blocked };
+  for (const [key, byDefault, , load, save] of switches) {
+    save(!byDefault);
+    assert.equal(load(), byDefault, key);
+  }
   delete globalThis.localStorage;
+  delete globalThis.window;
 });
 
 test('the thinking bubble sits under the button, on the side that keeps it on screen', () => {
