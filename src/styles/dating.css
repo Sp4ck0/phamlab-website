@@ -24,6 +24,8 @@
 .date-leave:disabled{opacity:.5;cursor:default}
 .date-confirm{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:13px}
 .date-actions .date-primary{margin-left:auto}
+.date-title{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.date-about:disabled{opacity:.5;cursor:default}
 .date-confirm-leave{color:var(--danger);border-color:var(--danger)}
 
 .date-scene{margin:0;font-size:13px;color:var(--text-secondary)}
