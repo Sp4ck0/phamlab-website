@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { PageShell } from "../components/layout/PageShell";
+import { serverMessage } from "../lib/serverError";
 
 export function LoginPage() {
   const { signIn } = useAuthActions();
@@ -10,9 +11,9 @@ export function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  // No public /register page — this app is invite-only. The one-time
-  // "create account" toggle exists purely so the owner can bootstrap their
-  // own account once; everyone else gets access via a code, not an account.
+  // No public /register page — this app is invite-only. The backend refuses
+  // "create account" for an email that wasn't invited; everyone else gets
+  // access via a code, not an account.
   const [mode, setMode] = useState<"signIn" | "signUp">("signIn");
 
   async function submit(e: React.FormEvent) {
@@ -22,8 +23,8 @@ export function LoginPage() {
     try {
       await signIn("password", { email, password, flow: mode });
       navigate("/");
-    } catch {
-      setError(mode === "signIn" ? "Couldn't sign in — check your email and password." : "Couldn't create that account.");
+    } catch (err) {
+      setError(mode === "signIn" ? "Couldn't sign in — check your email and password." : serverMessage(err, "Couldn't create that account."));
     } finally {
       setSubmitting(false);
     }
@@ -80,7 +81,7 @@ export function LoginPage() {
         <p className="sdek" style={{ marginTop: 28 }}>
           {mode === "signIn" ? (
             <>
-              First time setting up the owner account?{" "}
+              Invited to make an account?{" "}
               <button
                 className="btn"
                 style={{ padding: "2px 8px", fontSize: 10 }}
