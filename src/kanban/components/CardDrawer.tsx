@@ -14,7 +14,12 @@ import { NoteBox } from './NoteBox';
 import { Thread } from './Thread';
 
 interface Props {
-  card: Card | null;
+  /** The card the address asks for; the pane is open whenever there is one. */
+  openId: string | null;
+  /** The board's tile-sized copy, shown while the full card loads (older Done cards have none). */
+  summary?: Card;
+  /** The full card: undefined while loading, null if there's no such card. */
+  card: Card | null | undefined;
   boardId?: string;
   board: Board;
   lane: LaneId | null;
@@ -29,6 +34,39 @@ interface Props {
   onRead: (id: string) => void;
 }
 
+/** A card still loading after this long is put down to the connection. */
+const SLOW_LOAD_MS = 8000;
+
+/** The pane before the full card is here: what the board knows, and a way out. */
+function CardPlaceholder({ title, missing, onClose }: { title?: string; missing: boolean; onClose: () => void }) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const t = window.setTimeout(() => setSlow(true), SLOW_LOAD_MS);
+    return () => window.clearTimeout(t);
+  }, []);
+  return (
+    <div className="drawer__inner">
+      <header className="drawer__head">
+        <div className="drawer__title">{title}</div>
+        <button className="drawer__close" onClick={onClose} aria-label="Close">
+          ✕
+        </button>
+      </header>
+      <div className="drawer__wait" role="status">
+        {missing ? (
+          <p>This card isn’t on the board any more.</p>
+        ) : (
+          <>
+            <div className="boot-spinner" />
+            <p>Loading card…</p>
+            {slow && <p>Your connection seems slow — it’ll appear when it arrives.</p>}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /** Typing is saved once it pauses this long (see saveSoon). */
 const SAVE_DELAY_MS = 600;
 
@@ -39,6 +77,8 @@ const withDrafts = (actions: Actions, drafts: Record<string, string>): Actions =
   actions.map((a) => (drafts[a.id] === undefined ? a : { ...a, text: drafts[a.id] }));
 
 export function CardDrawer({
+  openId,
+  summary,
   card,
   boardId,
   board,
@@ -175,7 +215,7 @@ export function CardDrawer({
 
   return (
     <AnimatePresence>
-      {card && (
+      {openId && (
         <>
           <motion.div
             className="scrim"
@@ -188,15 +228,18 @@ export function CardDrawer({
           <motion.aside
             ref={pane}
             className="drawer"
-            data-kind={card.kind}
+            data-kind={(card ?? summary)?.kind}
             data-drop={drop.dragging || undefined}
-            {...drop.handlers}
+            {...(card ? drop.handlers : {})}
             initial={{ x: '100%' }}
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
             transition={{ type: 'spring', stiffness: 320, damping: 34 }}
             aria-label="Card details"
           >
+            {!card ? (
+              <CardPlaceholder key={openId} title={summary?.title} missing={card === null} onClose={onClose} />
+            ) : (
             <div className="drawer__inner">
               <header className="drawer__head">
                 <textarea
@@ -515,6 +558,7 @@ export function CardDrawer({
                 )}
               </footer>
             </div>
+            )}
           </motion.aside>
         </>
       )}
