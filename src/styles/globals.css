@@ -556,7 +556,9 @@ button.route-chip[aria-expanded=true]{box-shadow:inset 0 0 0 1.5px var(--text-mu
    The time is a pill set into the card's top border; the "⋯" menu (all of the card's actions)
    sits at the top right; an expandable card has a chevron in a notch in its bottom border (down
    closed, up open) and opens or closes from a tap anywhere on it. A static card has neither. */
-.tl{list-style:none;margin:0;padding:0}
+.tl{list-style:none;margin:0;padding:0;container:tl / inline-size}
+/* Some browsers layer a container on its own: lift a list with an open popup over the list after it. */
+.tl:has(.tl-menu-list,.who-join-list){position:relative;z-index:3}
 .tl-heading-row{display:flex;align-items:center;gap:8px;margin:4px 0 8px}
 .day-todos{margin-top:14px}
 .day-todos .action-completed{margin-top:8px}
@@ -713,6 +715,12 @@ button.route-chip[aria-expanded=true]{box-shadow:inset 0 0 0 1.5px var(--text-mu
   .tl-photo{width:52%}
   .tl-body:not([hidden]){padding:10px 8px 18px}
   .tl-menu-list>*{padding:12px}
+}
+/* A narrow tile on a wider screen places its header like a phone does: pills and the tally drop under
+   the title, which would otherwise be squeezed to a few letters. */
+@container tl (max-width:520px){
+  .tl-more{grid-column:3;grid-row:1 / span 2}
+  .tl-end{grid-column:1 / 3;grid-row:2;justify-content:flex-start;padding:2px 0 2px}
 }
 .itinerary-status{font-size:13px;color:var(--text-secondary)}
 .itinerary-status:empty{margin:0}
