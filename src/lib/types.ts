@@ -175,7 +175,7 @@ export type Proposal =
 // One row of the Action Items list, derived by the backend (convex/travel/tasks.ts).
 // `kind` is why it exists, `scope` is when it applies.
 // `details` is a booked transport tile that still lacks a required field.
-export type TaskKind = "booking" | "plan" | "transport" | "details" | "deadline" | "proposed" | "custom";
+export type TaskKind = "booking" | "lodging" | "plan" | "transport" | "details" | "deadline" | "proposed" | "custom";
 export type Priority = "high" | "medium" | "low";
 export type Outcome = "chosen" | "dropped";
 export type Vote = "yes" | "no";
