@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { HashRouter } from "react-router-dom";
 import { ConvexReactClient } from "convex/react";
 import { ConvexAuthProvider } from "@convex-dev/auth/react";
+import { ConvexQueryCacheProvider } from "convex-helpers/react/cache";
 import "./styles/globals.css";
 import App from "./App.tsx";
 import { AccessCodeProvider } from "./hooks/useAccessCode";
@@ -11,6 +12,8 @@ import { OfflineProvider } from "./hooks/useOffline";
 import { hashToOpen } from "./lib/openUrl";
 
 const convex = new ConvexReactClient(import.meta.env.VITE_CONVEX_URL as string);
+// How long a query stays open after the page using it is left, so coming back downloads nothing again.
+const KEEP_LOADED_MS = 5 * 60_000;
 
 // Push notifications, and keeping the site's own files so it opens with no connection (public/sw.js).
 if ("serviceWorker" in navigator) {
@@ -46,15 +49,17 @@ document.addEventListener("gesturestart", (e) => e.preventDefault(), { passive: 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <ConvexAuthProvider client={convex}>
-      <OfflineProvider>
-        <AccessCodeProvider>
-          <SettingsProvider>
-            <HashRouter>
-              <App />
-            </HashRouter>
-          </SettingsProvider>
-        </AccessCodeProvider>
-      </OfflineProvider>
+      <ConvexQueryCacheProvider expiration={KEEP_LOADED_MS}>
+        <OfflineProvider>
+          <AccessCodeProvider>
+            <SettingsProvider>
+              <HashRouter>
+                <App />
+              </HashRouter>
+            </SettingsProvider>
+          </AccessCodeProvider>
+        </OfflineProvider>
+      </ConvexQueryCacheProvider>
     </ConvexAuthProvider>
   </StrictMode>
 );
