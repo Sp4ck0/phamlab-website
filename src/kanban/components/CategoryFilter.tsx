@@ -4,7 +4,7 @@ import { HeaderPopover } from "./HeaderPopover";
 
 const OPTIONS: { id: CategoryKey; label: string }[] = [...CATEGORIES, { id: "none", label: "Uncategorised" }];
 
-/** The header's "Categories" menu: turn areas off, or show just one. */
+/** The header's "Categories" menu: turn areas off or back on. */
 export function CategoryFilter({
   hidden,
   onChange,
@@ -21,24 +21,15 @@ export function CategoryFilter({
     >
       <div className="catfilter" role="group" aria-label="Categories shown">
         {OPTIONS.map((o) => (
-          <div key={o.id} className="catfilter__row">
-            <button
-              type="button"
-              className="catfilter__chip"
-              aria-pressed={!hidden.has(o.id)}
-              onClick={() => toggle(o.id)}
-            >
-              {o.label}
-            </button>
-            <button
-              type="button"
-              className="catfilter__only"
-              aria-label={`Show only ${o.label}`}
-              onClick={() => onChange(OPTIONS.filter((x) => x.id !== o.id).map((x) => x.id))}
-            >
-              Only
-            </button>
-          </div>
+          <button
+            key={o.id}
+            type="button"
+            className="catfilter__chip"
+            aria-pressed={!hidden.has(o.id)}
+            onClick={() => toggle(o.id)}
+          >
+            {o.label}
+          </button>
         ))}
         <button type="button" className="catfilter__all" disabled={!hidden.size} onClick={() => onChange([])}>
           Show all
