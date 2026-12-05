@@ -1,17 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { useQuery } from "convex-helpers/react/cache";
-import { api } from "@convex/api";
-import { useAccessCode } from "../../hooks/useAccessCode";
+import { useAiWorking } from "../../hooks/useAiWorking";
 import { useEditing } from "../../lib/editing";
-import {
-  activityGlow,
-  bubblePosition,
-  loadFollowAi,
-  loadShowAiActivity,
-  saveFollowAi,
-  subscribeFollowAi,
-} from "../../lib/followAi";
+import { bubblePosition, loadFollowAi, loadShowAiActivity, saveFollowAi, subscribeFollowAi } from "../../lib/followAi";
 
 // Header shortcut for Settings → Follow AI edits (same per-browser setting, so the two stay in
 // sync), colored when on. It glows green while an AI connected to this access is working, with a
@@ -19,24 +10,7 @@ import {
 // following waits for the reader to finish editing.
 export function AiButton() {
   const on = useSyncExternalStore(subscribeFollowAi, loadFollowAi);
-  const { code } = useAccessCode();
-  const activity = useQuery(api.mcpFocus.getActivity, code ? { code } : {});
-  const seen = useRef<string | undefined>(undefined);
-  const [glowUntil, setGlowUntil] = useState(0);
-
-  useEffect(() => {
-    if (activity === undefined) return; // still loading
-    const next = activityGlow(seen.current, activity, Date.now());
-    seen.current = next.seen;
-    if (next.glowUntil !== null) setGlowUntil(next.glowUntil);
-  }, [activity]);
-
-  const working = glowUntil > Date.now();
-  useEffect(() => {
-    if (!working) return;
-    const t = setTimeout(() => setGlowUntil(0), glowUntil - Date.now());
-    return () => clearTimeout(t);
-  }, [working, glowUntil]);
+  const { working, activity } = useAiWorking();
 
   // The bubble stays in the page once placed, so it can fade out with the glow.
   const showSetting = useSyncExternalStore(subscribeFollowAi, loadShowAiActivity);
