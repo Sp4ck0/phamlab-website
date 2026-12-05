@@ -172,26 +172,26 @@ function AboutButton({ onClick, disabled }: { onClick: () => void; disabled?: bo
   );
 }
 
-/** "Leave date", which asks first when there is a conversation to lose. */
+/** "Back" to the partner list, which asks first when there is a conversation to lose. */
 function LeaveDate({ ask, disabled, onLeave }: { ask: boolean; disabled?: boolean; onLeave: () => void }) {
   const [asking, setAsking] = useState(false);
 
   if (!asking) {
     return (
       <button type="button" className="date-leave" disabled={disabled} onClick={() => (ask ? setAsking(true) : onLeave())}>
-        Leave date
+        Back
       </button>
     );
   }
 
   return (
-    <div className="date-confirm" role="alertdialog" aria-label="Leave this date?">
-      <span>Leave this date? The conversation will be cleared.</span>
+    <div className="date-confirm" role="alertdialog" aria-label="Go back to the partner list?">
+      <span>Go back to the partner list? This date will be cleared.</span>
       <button type="button" className="btn" onClick={() => setAsking(false)} autoFocus>
         Cancel
       </button>
       <button type="button" className="btn date-confirm-leave" disabled={disabled} onClick={onLeave}>
-        Leave
+        Go back
       </button>
     </div>
   );
@@ -233,7 +233,7 @@ function PersonaSelect({
       </div>
       <p className="sdek">
         You're on a first date, in person: you've just sat down together at a café. This isn't a dating app chat, so type
-        what you'd say out loud. Pick a partner, they talk first. Practice being warm, clear, curious. Hit Get feedback
+        what you'd say out loud. Pick a partner, they talk first. Practice being warm, clear, curious. Hit Finish date
         anytime for instant feedback on Warmth / Listening / Play / Clarity / Curiosity / Closing.
       </p>
       {error && <p style={{ color: "var(--danger)", fontSize: 13 }}>{error}</p>}
@@ -446,7 +446,7 @@ function ChatScreen({
         <div className="date-actions">
           <LeaveDate ask={said} disabled={grading} onLeave={onLeave} />
           <button className="btn date-primary" onClick={endAndGrade} disabled={grading || sending || !said}>
-            {grading ? "Grading…" : "Get feedback"}
+            {grading ? "Grading…" : "Finish date"}
           </button>
           {/* Not while recording: the intro would cover the stop button. */}
           <AboutButton onClick={onAbout} disabled={recording} />
