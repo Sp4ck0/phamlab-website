@@ -12,6 +12,7 @@ import { useSettings } from "../hooks/useSettings";
 import { loadFollowAi, loadShowAiActivity, saveFollowAi, saveShowAiActivity, subscribeFollowAi } from "../lib/followAi";
 import { saveCalendarApp, useCalendarApp } from "../lib/calendarApp";
 import { clearLastTab, loadStartPage, saveStartPage } from "../lib/lastTab";
+import { saveDistances, saveDistanceUnit, useDistancesOn, useDistanceUnit, useMyLocation, type MyLocation } from "../lib/myLocation";
 
 const THEMES = [
   ["light", "Light"],
@@ -25,6 +26,14 @@ const START_PAGES = [
   ["boards", "Boards"],
 ] as const;
 
+const LOCATION_STATUS: Record<MyLocation["status"], string> = {
+  off: "",
+  asking: "Waiting for your location…",
+  ok: "Location found.",
+  denied: "Location is blocked for this site in your browser settings.",
+  unavailable: "Couldn't get your location.",
+};
+
 export function SettingsPage() {
   const { code, clear } = useAccessCode();
   const { theme, setTheme, tempUnit, setTempUnit } = useSettings();
@@ -32,6 +41,10 @@ export function SettingsPage() {
   const followAi = useSyncExternalStore(subscribeFollowAi, loadFollowAi);
   const showAiActivity = useSyncExternalStore(subscribeFollowAi, loadShowAiActivity);
   const [startPage, setStartPage] = useState(loadStartPage);
+  const distances = useDistancesOn();
+  const distanceUnit = useDistanceUnit();
+  // Watching here is what makes the browser ask for permission as soon as Distances is turned on.
+  const location = useMyLocation(distances);
   const calendarApp = useCalendarApp();
   const { isAuthenticated } = useConvexAuth();
   const { signOut } = useAuthActions();
@@ -174,6 +187,46 @@ export function SettingsPage() {
             >
               <span data-on={calendarApp === "google" ? "true" : undefined}>Google</span>
               <span data-on={calendarApp === "apple" ? "true" : undefined}>Apple</span>
+            </button>
+          </div>
+          <div className="setting-row">
+            <div>
+              <div className="setting-label">Distances</div>
+              <div className="sdek">
+                Trip days show how far the current and next places are from you,
+                and how far apart the others are, in a straight line. Your
+                location is never saved or sent to us. Applies to this browser
+                only.
+              </div>
+              <div className="sdek" role="status">{LOCATION_STATUS[location.status]}</div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              className="unit-toggle"
+              aria-checked={distances}
+              aria-label="Show distances on this device"
+              onClick={() => saveDistances(!distances)}
+            >
+              <span data-on={!distances ? "true" : undefined}>Off</span>
+              <span data-on={distances ? "true" : undefined}>On</span>
+            </button>
+          </div>
+          <div className="setting-row">
+            <div>
+              <div className="setting-label">Distance units</div>
+              <div className="sdek">Used for distances on trip days. Applies to this browser only.</div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              className="unit-toggle"
+              aria-checked={distanceUnit === "km"}
+              aria-label="Distance units, metric"
+              onClick={() => saveDistanceUnit(distanceUnit === "mi" ? "km" : "mi")}
+            >
+              <span data-on={distanceUnit === "mi" ? "true" : undefined}>mi</span>
+              <span data-on={distanceUnit === "km" ? "true" : undefined}>km</span>
             </button>
           </div>
           <div className="setting-row">
