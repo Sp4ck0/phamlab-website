@@ -2,7 +2,7 @@
 // transport, then activities in stored order, with timed transport slotted among them.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildTimeline, departureTime, timelineSpans } from './timeline.ts';
+import { buildTimeline, departureTime, timelineConflicts, timelineSpans } from './timeline.ts';
 
 const DATE = '2040-01-10';
 const same = (item) => ({ item, state: 'same' });
@@ -159,3 +159,32 @@ test('all-day activities come right after the hotels, before untimed transport, 
   assert.deepEqual(keys(out), [stay.item.srcs[0], 'act:1', 'act:3', `${DATE}|f|F1|a`, 'act:0', 'act:2']);
 });
 
+
+const proposal = (id, time, task = {}) => ({ id, time, task: { done: false, ...task } });
+const clashes = (input) => Object.fromEntries(timelineConflicts(build(input), DATE));
+
+test('a proposal at the same time as an activity flags both', () => {
+  assert.deepEqual(clashes({ acts: acts({ text: 'x', time: '13:00' }), items: [proposal('p', '13:00')] }), { 'item:p': ['act:0'], 'act:0': ['item:p'] });
+});
+
+test('inside an end time or a ride clashes, up to but not at its end', () => {
+  const withEnd = { acts: acts({ text: 'x', time: '13:00', endTime: '15:00' }) };
+  assert.deepEqual(clashes({ ...withEnd, items: [proposal('p', '14:00')] })['item:p'], ['act:0']);
+  assert.deepEqual(clashes({ ...withEnd, items: [proposal('p', '15:00')] }), {});
+  const ride = { flights: [flight('F1', `${DATE}T09:00`, { segments: [{ depart: `${DATE}T09:00`, arrive: `${DATE}T11:00` }] })] };
+  assert.deepEqual(clashes({ ...ride, items: [proposal('p', '10:00')] })['item:p'], [`${DATE}|f|F1|a`]);
+});
+
+test('a guessed length, all-day and removed entries never clash', () => {
+  assert.deepEqual(clashes({ acts: acts({ text: 'x', time: '13:00', tag: 'Food' }), items: [proposal('p', '13:30')] }), {});
+  assert.deepEqual(clashes({ acts: acts({ text: 'x', time: '13:00', allDay: true }), items: [proposal('p', '13:00')] }), {});
+  const gone = [{ item: { text: 'x', time: '13:00' }, state: 'gone', ai: -1 }];
+  assert.deepEqual(clashes({ acts: gone, items: [proposal('p', '13:00')] }), {});
+});
+
+test('proposals do not clash with each other, and settled ones not at all', () => {
+  assert.deepEqual(clashes({ items: [proposal('p', '13:00'), proposal('q', '13:00')] }), {});
+  const planned = { acts: acts({ text: 'x', time: '13:00' }) };
+  for (const task of [{ outcome: 'dropped' }, { outcome: 'chosen' }, { done: true }])
+    assert.deepEqual(clashes({ ...planned, items: [proposal('p', '13:00', task)] }), {});
+});
