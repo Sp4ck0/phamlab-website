@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { forAccount, formatAmount, formatDay } from './transactions.ts';
-import { institutionNameFrom, isOAuthReturn, parseLinkSession } from './plaidLink.ts';
+import { institutionNameFrom, isOAuthReturn, linkErrorMessage, parseLinkSession } from './plaidLink.ts';
 
 // All data here is made up.
 test('a charge is negative and money in is positive', () => {
@@ -59,4 +59,19 @@ test('a saved link session comes back only if it is whole', () => {
     JSON.stringify({ linkToken: 'x' }), JSON.stringify({ linkToken: 1, reconnect: false })]) {
     assert.equal(parseLinkSession(raw), null, String(raw));
   }
+});
+
+test('a Plaid exit error becomes one line, and a plain close says nothing', () => {
+  assert.equal(
+    linkErrorMessage({ error_code: 'INVALID_LINK_TOKEN', error_message: 'invalid link_token', display_message: 'Try again.' }),
+    "Plaid couldn't open: Try again. (INVALID_LINK_TOKEN)"
+  );
+  assert.equal(
+    linkErrorMessage({ error_code: 'INVALID_LINK_TOKEN', error_message: 'invalid link_token', display_message: null }),
+    "Plaid couldn't open: invalid link_token (INVALID_LINK_TOKEN)"
+  );
+  assert.equal(linkErrorMessage({ error_code: 'X' }), "Plaid couldn't open: unknown problem (X)");
+  assert.equal(linkErrorMessage(null), null);
+  assert.equal(linkErrorMessage(undefined), null);
+  assert.equal(linkErrorMessage({}), null);
 });
