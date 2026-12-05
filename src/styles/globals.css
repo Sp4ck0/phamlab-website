@@ -1479,7 +1479,7 @@ body:has(.edit-sheet){overflow:hidden}
 .edit-sheet textarea.edit-details{min-height:64px}
 .edit-sheet .ai-chip{font-size:12.5px;padding:7px 12px}
 .edit-sheet .ai-places{justify-items:stretch}
-.edit-sheet .ai-time>.ai-field{flex:1;min-width:130px}
+.edit-sheet .ai-time>.ai-field{flex:1;min-width:130px;align-items:stretch;gap:4px}
 .edit-sheet .ai-time>.ai-field .ai-input{width:100%}
 .edit-hop-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
 /* "+ Activity / + Hotel / + Transport" under a day's schedule. */

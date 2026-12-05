@@ -123,8 +123,8 @@ export function HotelEditor({ groups, minDate, maxDate, stay, date, status, onSa
           <div className="ai-time">
             <TextField label="Amount" inputMode="decimal" value={form.amount} maxLength={12} onChange={set("amount")} />
             <TextField label="Currency" value={form.currency} maxLength={3} placeholder="USD" onChange={set("currency")} />
-            <label>
-              <span>Per</span>
+            <label className="ai-field">
+              <span className="ai-label">Per</span>
               <select className="ai-input" aria-label="Price per" value={form.per} onChange={(e) => set("per")(e.target.value)}>
                 <option value="">—</option>
                 <option value="night">night</option>
