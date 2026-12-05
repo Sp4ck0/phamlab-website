@@ -88,7 +88,7 @@ export function whoLabel(who: Who, groups: Group[], date: string): { label: stri
 // route/name/who is later edited its id changes and the check harmlessly
 // falls back to the data's own status.
 const whoKey = (who: Who) => [...(Array.isArray(who) ? who : [who])].sort().join("+");
-const hotelId = (date: string, h: Pick<Hotel, "name" | "who">) => `${date}|h|${h.name}|${whoKey(h.who)}`;
+export const hotelId = (date: string, h: Pick<Hotel, "name" | "who">) => `${date}|h|${h.name}|${whoKey(h.who)}`;
 export const flightId = (date: string, f: Pick<Flight, "route" | "who">) => `${date}|f|${f.route}|${whoKey(f.who)}`;
 
 export const statusOf = (ticks: Record<string, Status>, id: string, raw: Status): Status => ticks[id] ?? raw;

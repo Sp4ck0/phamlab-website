@@ -18,6 +18,8 @@ import { useTasks } from "../hooks/useTasks";
 import { useShareLinkFocus } from "../hooks/useShareLinkFocus";
 import { useActionItemEdits } from "../hooks/useActionItemEdits";
 import { useActivityEdits } from "../hooks/useActivityEdits";
+import { useEntryEdits } from "../hooks/useEntryEdits";
+import { EntryEditingProvider } from "../components/trip/EntryEditing";
 import { useTripWeather } from "../hooks/useTripWeather";
 import { todayISO } from "../lib/dueDates";
 import { assignLegColors } from "../lib/tripLogic";
@@ -252,6 +254,7 @@ function TripPageEntry() {
   const placePhoto = useMemo(() => batchedPhotos((placeId: string) => placeId, (placeIds) => getPlacePhotos({ slug: slug || "", code, placeIds }), undefined, "place"), [getPlacePhotos, slug, code]);
   const itemTasks = useMemo(() => Object.fromEntries(tasks.filter((t) => t.key.startsWith("item:")).map((t) => [t.key.slice("item:".length), t])), [tasks]);
   const { updateActivity, removeActivity } = blockedWhileOffline(useActivityEdits(slug || ""), offline);
+  const entryEdits = blockedWhileOffline(useEntryEdits(slug || ""), offline);
   const weather = useTripWeather(slug);
   const weatherStops = useMemo(() => deriveWeatherStops(resolvedDays, weather), [resolvedDays, weather]);
 
@@ -366,6 +369,18 @@ function TripPageEntry() {
         onSetDone={setDone}
         onSetDue={setDue}
       >
+      <EntryEditingProvider
+        key={trip._id}
+        days={trip.days}
+        groups={trip.groups}
+        ticks={ticks}
+        onAddActivity={entryEdits.addActivity}
+        onSaveStay={entryEdits.saveHotelStay}
+        onRemoveStay={entryEdits.removeHotelStay}
+        onSaveTransport={entryEdits.saveTransport}
+        onRemoveTransport={entryEdits.removeTransport}
+        onUnpromote={unpromoteItem}
+      >
       {offline && savedAt !== null && (
         <div className="offline-saved">Showing the copy saved on this device on {savedLabel(savedAt)}.</div>
       )}
@@ -464,6 +479,7 @@ function TripPageEntry() {
 
         {(desktop || tab !== "notes") && <TripNote slug={slug || ""} />}
       </div>
+      </EntryEditingProvider>
       </ItemEditingProvider>
     </PageShell>
   );

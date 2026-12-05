@@ -21,6 +21,7 @@ import { SCRUBBER_MIN_DAYS } from "../../lib/scrubber";
 import { dayAtLine } from "../../lib/dayInView";
 import { focusMapDay } from "../../lib/mapPoints";
 import { DayCard } from "./DayCard";
+import { useEntryEditing } from "./entryEditingContext";
 import type { DayWeather } from "../../lib/weather";
 import type { CityPhotoFetcher, PlacePhotoFetcher } from "../../lib/cityPhoto";
 import { isDestToday } from "../../lib/nowMarker";
@@ -530,6 +531,9 @@ export function DetailedView({ aiReading, days, legColors, weather, groups, tick
     recent.skip(date);
     return onRemoveActivity(date, ...rest);
   });
+  // Adding, and hotel and transport edits, are saved in EntryEditing: shown at once too.
+  const entryEditor = useEntryEditing();
+  useEffect(() => entryEditor?.onWrite((dates) => dates.forEach((date) => recent.skip(date))), [entryEditor, recent]);
   const shownRows = state.rows.filter((_, i) => visible[i]);
   const ghostAt = ghost ? state.rows.findIndex(r => r.day.date > ghost.date) : -1;
   const ghostDay = ghost && (
