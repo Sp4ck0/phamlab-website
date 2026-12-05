@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { GOALS, MAX_GOALS, PACES, loadPrefs, savePrefs, toggleGoal, toggleUnsure, type IntroPrefs } from "../../lib/datingIntro";
+import { GOALS, MAX_GOALS, PACES, loadPrefs, savePrefs, stepAfterTap, toggleGoal, toggleUnsure, type IntroPrefs } from "../../lib/datingIntro";
 import "../../styles/datingIntro.css";
 
 const SPLASH_MS = 1600;
@@ -40,6 +40,7 @@ const SOURCES = [
 /**
  * The Dating Simulator's introduction: a splash, then five steps. Mounted only while open, so a
  * replay starts from the top. A native <dialog>, so Esc, focus trapping and focus return come free.
+ * Tapping either half of the window also moves between steps (the buttons do the same by keyboard).
  */
 export function DatingIntro({ onClose }: { onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -69,10 +70,18 @@ export function DatingIntro({ onClose }: { onClose: () => void }) {
   }
 
   const close = () => dialog.current?.close();
+
+  function tap(e: React.MouseEvent<HTMLDialogElement>) {
+    // Controls keep their own meaning, and dragging to select text isn't a tap.
+    if ((e.target as Element).closest("button, a, input, label, select, textarea, summary")) return;
+    if (window.getSelection()?.toString()) return;
+    setStep(stepAfterTap(step, SCENES.length, e.clientX, window.innerWidth));
+  }
+
   const scene = SCENES[step - 1];
 
   return (
-    <dialog ref={dialog} className="intro" aria-label="About the Dating Simulator" onClose={onClose}>
+    <dialog ref={dialog} className="intro" aria-label="About the Dating Simulator" onClose={onClose} onClick={tap}>
       <button type="button" className="intro-close" aria-label="Close introduction" onClick={close}>
         ✕
       </button>

@@ -108,7 +108,7 @@ export function bubblePosition(
   viewportWidth: number
 ): { top: number; left: number } | { top: number; right: number } | null {
   if (!button.width) return null;
-  const top = button.bottom + 6;
+  const top = button.bottom + 8; // clears the phone's top bar, which is layered above the bubble
   return button.left < viewportWidth / 2
     ? { top, left: Math.max(8, button.left) }
     : { top, right: Math.max(8, viewportWidth - button.right) };

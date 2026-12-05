@@ -41,9 +41,9 @@ test('the thinking bubble is on unless this browser turned it off', () => {
 
 test('the thinking bubble sits under the button, on the side that keeps it on screen', () => {
   // Side menu: the button is on the left half, so the bubble grows rightwards.
-  assert.deepEqual(bubblePosition({ left: 160, right: 192, bottom: 62, width: 32 }, 1200), { top: 68, left: 160 });
+  assert.deepEqual(bubblePosition({ left: 160, right: 192, bottom: 62, width: 32 }, 1200), { top: 70, left: 160 });
   // Phone top bar: the button is on the right, so the bubble grows leftwards.
-  assert.deepEqual(bubblePosition({ left: 290, right: 330, bottom: 48, width: 40 }, 390), { top: 54, right: 60 });
+  assert.deepEqual(bubblePosition({ left: 290, right: 330, bottom: 48, width: 40 }, 390), { top: 56, right: 60 });
   // The header that isn't on screen has no size, and gets no bubble.
   assert.equal(bubblePosition({ left: 0, right: 0, bottom: 0, width: 0 }, 390), null);
 });

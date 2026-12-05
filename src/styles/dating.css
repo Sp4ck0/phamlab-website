@@ -24,7 +24,10 @@
 .date-leave:disabled{opacity:.5;cursor:default}
 .date-confirm{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:13px}
 .date-actions .date-primary{margin-left:auto}
-.date-title{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.date-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:4px}
+.date-title .shead{margin-bottom:0}
+/* Compact, so the pill is no taller than the title beside it. */
+.btn.date-about{padding:4px 10px;white-space:nowrap}
 .date-about:disabled{opacity:.5;cursor:default}
 .date-confirm-leave{color:var(--danger);border-color:var(--danger)}
 

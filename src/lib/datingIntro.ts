@@ -30,6 +30,15 @@ export interface IntroPrefs {
 
 export const defaultPrefs = (): IntroPrefs => ({ goals: [], unsure: false, pace: "balanced" });
 
+/**
+ * Where a tap that missed every control goes, Stories style: the right half moves on, the left
+ * half goes back. Step 0 is the splash. Neither end is passed, so a tap never closes the intro.
+ */
+export function stepAfterTap(step: number, last: number, x: number, width: number): number {
+  if (x >= width / 2) return Math.min(step + 1, last);
+  return step > 1 ? step - 1 : step;
+}
+
 /** Adds or removes a goal. Past the limit nothing changes; picking one clears "Not sure yet". */
 export function toggleGoal(prefs: IntroPrefs, goal: GoalId): IntroPrefs {
   if (prefs.goals.includes(goal)) return { ...prefs, goals: prefs.goals.filter((g) => g !== goal) };

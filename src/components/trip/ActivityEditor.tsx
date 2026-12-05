@@ -64,7 +64,7 @@ export function ActivityEditor({ initial, initialDescription, initialPlaces, ini
     if (saving || !text.trim()) return;
     // The same checks the server makes, said before a round trip.
     if (!allDay && endTime && !time) return setError("Set a start time before an end time.");
-    if (!allDay && endTime && time && endTime <= time) return setError("End time must be after the start time.");
+    if (!allDay && endTime && endTime === time) return setError("End time can't be the same as the start time.");
     setSaving(true);
     setError("");
     try {
@@ -73,7 +73,8 @@ export function ActivityEditor({ initial, initialDescription, initialPlaces, ini
       if (allDay !== initialAllDay) timing.allDay = allDay;
       if (!allDay) {
         if (time !== (initialTime ?? "")) timing.time = time || null;
-        if (endTime !== (initialEndTime ?? "")) timing.endTime = endTime || null;
+        // Sent with a new start too, so what's saved is the end (and day) the editor shows.
+        if (endTime !== (initialEndTime ?? "") || (timing.time && endTime)) timing.endTime = endTime || null;
       }
       // Same for the description: only a change is sent, and an emptied box clears it.
       if (description.trim() !== (initialDescription ?? "").trim()) timing.description = description.trim() || null;
@@ -136,6 +137,7 @@ export function ActivityEditor({ initial, initialDescription, initialPlaces, ini
               <span>End</span>
               <input type="time" className="ai-input" aria-label="End time" value={endTime} onChange={(e) => setEndTime(e.target.value)} />
             </label>
+            {time && endTime && endTime < time && <span className="ai-nextday">next day</span>}
             {(time || endTime) && (
               <button type="button" className="ai-btn ai-time-clear" onClick={() => { setTime(""); setEndTime(""); }} aria-label="Clear the times">
                 No time

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_GOALS, defaultPrefs, parsePrefs, toggleGoal, toggleUnsure } from './datingIntro.ts';
+import { MAX_GOALS, defaultPrefs, parsePrefs, stepAfterTap, toggleGoal, toggleUnsure } from './datingIntro.ts';
 
 test('no more than three goals, and one can be taken back', () => {
   let prefs = defaultPrefs();
@@ -22,4 +22,11 @@ test('stored picks come back, and anything else is the default', () => {
   assert.deepEqual(parsePrefs(null), defaultPrefs());
   assert.deepEqual(parsePrefs('not json'), defaultPrefs());
   assert.deepEqual(parsePrefs('{"goals":["nope"],"pace":"fast"}'), defaultPrefs());
+});
+
+test('a tap on the right half moves on, on the left goes back, and neither end is passed', () => {
+  const tap = (step, x) => stepAfterTap(step, 5, x, 400);
+  assert.deepEqual([tap(0, 300), tap(2, 300), tap(2, 200)], [1, 3, 3]);
+  assert.deepEqual([tap(3, 50), tap(3, 199)], [2, 2]);
+  assert.deepEqual([tap(5, 300), tap(1, 50), tap(0, 50)], [5, 1, 0]);
 });

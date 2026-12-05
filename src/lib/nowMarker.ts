@@ -38,7 +38,7 @@ export function actSpans(d: Pick<ResolvedDay, "acts">): Span[] {
     const w = actWindow(a, d, index);
     if (!w) return [];
     const start = w.start.h * 60 + w.start.m;
-    return [{ key: `act:${index}`, start, end: w.end ? w.end.h * 60 + w.end.m : start + w.minutes }];
+    return [{ key: `act:${index}`, start, end: w.endMinutes }];
   });
 }
 
