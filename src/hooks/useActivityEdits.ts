@@ -23,6 +23,7 @@ export function useActivityEdits(slug: string) {
         ...(timing.allDay !== undefined ? { allDay: timing.allDay } : {}),
         ...(timing.description !== undefined ? { description: timing.description } : {}),
         ...(timing.who !== undefined ? { who: timing.who } : {}),
+        ...(timing.tag !== undefined ? { tag: timing.tag } : {}),
       }),
     // `expected` is the whole activity the person saw; the server refuses if the activity at `index` changed.
     removeActivity: (date: string, index: number, expected: Act) => removeMut({ slug, code, date, index, expected }),

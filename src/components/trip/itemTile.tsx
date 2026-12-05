@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import type { Group, Outcome, ResolvedDay, Task, Vote } from "../../lib/types";
 import type { DayItem } from "../../lib/timeline";
 import type { TileMenuItem } from "./TileMenu";
@@ -37,8 +37,6 @@ export interface ItemTileArgs {
   onSetOutcome?: (key: string, outcome: Outcome | null) => void;
   // The caller's own menu items (maps, links, edit), after the item's.
   menu: TileMenuItem[];
-  // Shown in place of the body while the item is being edited.
-  editor?: ReactNode;
   // The list shows a single day too (a day card already is that day).
   showDay?: boolean;
 }
@@ -88,7 +86,7 @@ export function proposalInItinerary(id: string, tasks: Task[], days: ResolvedDay
   return itineraryTarget(task, days, linkedItems(days).get(id));
 }
 
-export type DescribedItem ={ defaultOpen: boolean; forceOpen?: boolean; tile: Omit<TimelineTileProps, "open" | "onToggle" | "onReveal"> };
+export type DescribedItem ={ defaultOpen: boolean; tile: Omit<TimelineTileProps, "open" | "onToggle" | "onReveal"> };
 
 // A to-do or proposed item as a tile, the same on a day card and in the Proposed items list.
 // A proposed item (kind "proposed") is a potential itinerary entry: drawn like the hotel, transport or activity it
@@ -153,7 +151,6 @@ export function describeItemTile(a: ItemTileArgs): DescribedItem {
   const state = task?.outcome === "chosen" ? "Chosen" : task?.outcome === "dropped" ? "Dropped" : undefined;
   return {
     defaultOpen: open,
-    forceOpen: !!a.editor,
     tile: {
       domId: a.domId, time: a.time, conflict: a.conflict, icon, title, warn: !proposed && open,
       menu: [...doneItem, ...chooseItem, ...a.menu],
@@ -166,7 +163,7 @@ export function describeItemTile(a: ItemTileArgs): DescribedItem {
           <VoteButtons id={id} title={title} task={task!} pending={a.pendingVotes[id]} onVote={a.onVote} />
         </span>
       ) : undefined,
-      children: a.editor ?? (
+      children: (
         <>
           {(titleHasLinks || detail) && (
             <div className="action-text">

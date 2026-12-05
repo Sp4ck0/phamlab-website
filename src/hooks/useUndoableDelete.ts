@@ -13,7 +13,7 @@ const UNDO_MS = 6000;
 
 // Deleting a stored item (to-do or proposed item) with a few seconds to undo it. The
 // item comes back under its original id, so its done-state and due date can be
-// restored too. Used by both the Action Items list and the High priority panel.
+// restored too. Votes and comments can't, so ItemEditing asks first when there are any.
 export function useUndoableDelete({
   onAddItem,
   onRemoveItem,
@@ -33,9 +33,11 @@ export function useUndoableDelete({
     return () => clearTimeout(t);
   }, [deleted]);
 
-  function remove(task: Task, item: ActionItem) {
-    setDeleted({ item, done: task.done, due: task.dueDateIsDefault ? undefined : (task.dueDate ?? undefined) });
-    void onRemoveItem(item.id);
+  // Rejects, offering no Undo, if the item couldn't be removed.
+  async function remove(task: Task, item: ActionItem) {
+    const gone = { item, done: task.done, due: task.dueDateIsDefault ? undefined : (task.dueDate ?? undefined) };
+    await onRemoveItem(item.id);
+    setDeleted(gone);
   }
 
   async function undo() {

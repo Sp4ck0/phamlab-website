@@ -41,8 +41,7 @@ import { InlineDiff } from "./InlineDiff";
 import { CALENDAR_NAMES, calendarLink, useCalendarApp } from "../../lib/calendarApp";
 import { describeItemTile, linkedItems } from "./itemTile";
 import { CommentList } from "./ItemComments";
-import { ActionItemEditor } from "./ActionItemEditor";
-import type { ActionItemFields } from "../../hooks/useActionItemEdits";
+import { useItemEditing } from "./itemEditingContext";
 
 // What a line is, for telling an edited line from an untouched one (not its
 // ids or ticks, which change without the content changing).
@@ -96,10 +95,6 @@ interface Props {
   onRemoveActivity?: (date: string, index: number, expected: Act) => Promise<unknown>;
   // Every stored item by id (its wording, votes and outcome), for the History of an entry approved from one.
   itemTasks?: Record<string, Task>;
-  // The stored items, and saving / removing one: a proposed item's tile edits in place with these.
-  storedItems?: ActionItem[];
-  onUpdateItem?: (id: string, fields: ActionItemFields) => Promise<unknown>;
-  onRemoveItem?: (id: string) => Promise<unknown>;
   // "Add to itinerary": approves an item into the days (convex actionItems.promoteActionItem).
   onPromote?: (id: string, date: string) => Promise<unknown>;
   // "Back to proposed": takes what was approved from an item back out (actionItems.unpromoteActionItem).
@@ -143,9 +138,6 @@ export function DayCard({
   onEditActivity,
   onRemoveActivity,
   itemTasks,
-  storedItems,
-  onUpdateItem,
-  onRemoveItem,
   onPromote,
   onUnpromote,
   onSetOutcome,
@@ -156,8 +148,7 @@ export function DayCard({
   const calendarApp = useCalendarApp();
   // The activity being edited, as it was when opened, and the row it was on (lib/findAct).
   const [editingAct, setEditingAct] = useState<{ act: Act; row: number } | null>(null);
-  // The proposed item (its id) being edited in its tile.
-  const [editingItem, setEditingItem] = useState<string | null>(null);
+  const itemEditor = useItemEditing();
   // A pinned trip map flies to the place of the tile under the pointer (or keyboard focus) once it
   // has stayed there a moment, so sweeping across the list doesn't send the map hopping.
   const glanceTimer = useRef<number | undefined>(undefined);
@@ -259,10 +250,6 @@ export function DayCard({
       body.setAttribute("hidden", value);
     });
   }, [expanded, panelRef]);
-  // The body stays mounted while collapsed; don't reopen it mid-edit.
-  useEffect(() => {
-    if (!expanded) setEditingAct(null);
-  }, [expanded]);
   const flightGroups = mergeFlightsByRoute(d.flights, d.date, ticks);
   const hotelGroups = mergeHotelsByName(d.hotels, ticks);
   // After an AI edit each list is merged with how it was before: what changed is
@@ -381,7 +368,7 @@ export function DayCard({
 
   // How one tile reads: its header, whether it starts open (unresolved ones do: not booked, missing
   // details, nothing entered), and what it shows when open. A removed ghost has no element id.
-  type Described = { key: string; ghost: boolean; defaultOpen: boolean; forceOpen?: boolean; tile: Omit<TimelineTileProps, "open" | "onToggle" | "onReveal"> };
+  type Described = { key: string; ghost: boolean; defaultOpen: boolean; tile: Omit<TimelineTileProps, "open" | "onToggle" | "onReveal"> };
   // The pieces of a card's "⋯" menu, which holds every action the card has.
   const copyItem = (param: Record<string, string>): TileMenuItem => ({ label: "Copy link", icon: "link", onSelect: () => copyShareLink(slug, param) });
   // "Add to Google Calendar" or "… Apple Calendar", as chosen in Settings; `what` names one hop.
@@ -442,6 +429,8 @@ export function DayCard({
     icon: s === "booked" ? "uncheck" : "check",
     onSelect: () => onToggle(ids, s),
   });
+  // Hotels and transport can't be edited here yet: say how, rather than offer nothing.
+  const editViaAi: TileMenuItem[] = onEditActivity ? [{ label: "Edit via the AI connector", icon: "edit", disabled: true }] : [];
   // Each hop's "Add to … Calendar" (the buttons that used to sit on the hop rows).
   const transportCalendarItems = (g: FlightGroup, param: Record<string, string>): TileMenuItem[] => {
     const link = shareUrl(slug, param);
@@ -452,8 +441,6 @@ export function DayCard({
       ...legs.flatMap((leg, i) => calendarItem(legUrl(leg, i, legs.length, g.mode, d, dayNumber, g.detail, link), legs.length > 1 ? leg.route : "")),
     ];
   };
-  // The row the open editor sits on: wherever its activity has moved to.
-  const editingRow = editingAct && findAct(d.acts ?? [], editingAct.act, editingAct.row).row;
   // Where to save or delete it, looked up in the live days (`d` may be held at an older version for Follow AI edits).
   const openedNow = () => findAct((days?.find((x) => x.date === d.date) ?? d).acts ?? [], editingAct!.act, editingAct!.row);
   const describe = (entry: Exclude<TimelineEntry, { kind: "tour" }>): Described => {
@@ -479,6 +466,7 @@ export function DayCard({
           title,
           menu: [
             bookedItem(g.srcs, s),
+            ...editViaAi,
             ...(chosen ? [...mapsItem(place), ...rideItems(place)] : []),
             copyItem({ day: d.date, tile: g.srcs[0] }),
             ...(g.phone ? [{ label: `Call ${g.phone}`, icon: "phone" as const, href: phoneHref(g.phone), sameTab: true }] : []),
@@ -522,6 +510,7 @@ export function DayCard({
           now: !!live, progress: live?.progress,
           menu: [
             bookedItem(g.ids, s),
+            ...editViaAi,
             copyItem({ day: d.date, tile: g.ids[0] }),
             ...(ticket ? [{ label: "Ticket", icon: "ticket" as const, href: ticket }] : []),
             ...(search ? [{ label: "Search this route", icon: "search" as const, href: search }] : []),
@@ -578,13 +567,11 @@ export function DayCard({
     const { item: a, state, ai, prev } = entry.row;
     const { tag, text, description, places } = actParts(a);
     const gone = state === "gone";
-    const editing = !gone && editingRow === ai && !!onEditActivity;
     const live = nowBits(entry.key);
     // The sentence is the row's title; its places open from the menu.
     // With nothing more to open, the row has no chevron: it opens only for the editor, the
     // description, or the History of an approved suggestion.
     const fromItem = typeof a === "string" ? undefined : a.fromItem;
-    const openedFrom = editing && typeof editingAct!.act !== "string" ? editingAct!.act.fromItem : undefined;
     const hist = history(fromItem);
     const title = plain(text);
     // The description is not on the card: it is what the card opens to, above any History.
@@ -592,7 +579,7 @@ export function DayCard({
     const named = (places ?? []).filter((p) => p.name);
     const clash = clashNote(entry.key);
     return {
-      key: entry.key, ghost: gone, defaultOpen: false, forceOpen: editing,
+      key: entry.key, ghost: gone, defaultOpen: false,
       tile: {
         // An all-day activity reads All day, like a hotel.
         domId: entry.domKey && tileDomId(rowId, entry.domKey), time: typeof a !== "string" && a.allDay ? ALL_DAY : entry.time,
@@ -602,7 +589,7 @@ export function DayCard({
         // The tag (Food, Sightsee…) is the icon; its name is the icon's tooltip, not a second line.
         icon: (tag && TAG_EMOJI[tag]) || "📍", iconLabel: tag, change: state, now: !!live,
         label: title,
-        expandable: editing || !!hist || !!sub || !!clash,
+        expandable: !!hist || !!sub || !!clash,
         title: prev ? <InlineDiff prev={sanitizeHtml(actParts(prev).text)} next={sanitizeHtml(text)} paused={changePaused} ms={changeMs}>{title}</InlineDiff> : title,
         menu: [
           ...(onEditActivity ? [{ label: "Edit", icon: "edit" as const, onSelect: () => setEditingAct({ act: a, row: ai }) }] : []),
@@ -617,41 +604,7 @@ export function DayCard({
         headerEnd: live?.pill,
         progress: live?.progress,
         photoPlaces: photoPlacesOf(named),
-        children: editing ? (
-          <ActivityEditor
-            initial={text}
-            initialDescription={description}
-            initialPlaces={places}
-            initialTime={typeof a === "string" ? undefined : a.time}
-            initialEndTime={typeof a === "string" ? undefined : a.endTime}
-            initialAllDay={typeof a !== "string" && !!a.allDay}
-            initialWho={typeof a === "string" ? undefined : a.who}
-            groups={groups}
-            onCancel={() => setEditingAct(null)}
-            onSave={async (next, nextPlaces, timing) => {
-              const now = openedNow();
-              if (!now.same) throw new Error("This activity changed or was removed while you were editing, so nothing was saved. Cancel and open it again.");
-              await onEditActivity(d.date, now.row, actParts(editingAct!.act).text, next, nextPlaces, timing);
-              setEditingAct(null);
-            }}
-            openedAct={a}
-            fromProposal={!!openedFrom}
-            onDelete={
-              openedFrom
-                ? // Approved from an item: the server won't delete it outright (the item's votes are its history), so this takes it back out and reopens the item.
-                  onUnpromote && (async () => {
-                    await onUnpromote(openedFrom);
-                    setEditingAct(null);
-                  })
-                : onRemoveActivity && (async (expected) => {
-                    // Not found as opened: send the old row, and the server refuses.
-                    const now = openedNow();
-                    await onRemoveActivity(d.date, now.same ? now.row : editingAct!.row, expected);
-                    setEditingAct(null);
-                  })
-            }
-          />
-        ) : sub || clash ? (
+        children: sub || clash ? (
           <>
             {clash}
             {sub && <p className="activity-desc">{sub}</p>}
@@ -677,8 +630,7 @@ export function DayCard({
           ? transportCalendarItems({ ...proposes.entry, who: [proposes.entry.who].flat(), ids: [`item:${id}`], statuses: [proposes.entry.status] }, { task: `item:${id}` })
           : [];
     const places = task?.places ?? todo?.places;
-    // A proposed item edits right in its tile; anything else (or no way to save) jumps to its list.
-    const stored = task && onUpdateItem ? storedItems?.find((i) => i.id === id) : undefined;
+    const stored = itemEditor;
     const x = describeItemTile({
       item: entry.item, domId: tileDomId(rowId, entry.domKey), time: entry.time, conflict: clashText(entry.key), day: { day: d, dayNumber }, onDay: d.date,
       groups, pendingVotes, onVote, done: !!actionItemsDone[id], linkedOn: linkedOn.get(id), promoteDays: [d.date],
@@ -687,40 +639,68 @@ export function DayCard({
         ...mapsItem((places ?? [])[0]),
         ...rideItems((places ?? [])[0]),
         stored
-          ? { label: "Edit", icon: "edit" as const, onSelect: () => setEditingItem(id) }
+          ? { label: "Edit", icon: "edit" as const, onSelect: () => stored.edit(id) }
           : { label: task ? "Edit in list" : "Open in list", icon: task ? "edit" as const : "list" as const, onSelect: () => { if (slug) showFocus({ slug, target: { kind: "task", key: `item:${id}` }, nonce: `${Date.now()}` }); } },
-        // Edited in place here, so the way down to its row in the Proposed items list (the Tasks tab on a phone).
+        // The way down to its row in the lists (the Tasks tab on a phone).
         // A task pointer, not an action item one: the AI's action item pointer at a proposal comes back here.
-        ...(stored && slug ? [{ label: "Show in proposed items", icon: "list" as const, onSelect: () => showFocus({ slug, target: { kind: "task", key: `item:${id}` }, nonce: `${Date.now()}` }) }] : []),
+        ...(stored && slug ? [{ label: task ? "Show in proposed items" : "Show in action items", icon: "list" as const, onSelect: () => showFocus({ slug, target: { kind: "task", key: `item:${id}` }, nonce: `${Date.now()}` }) }] : []),
         copyItem({ task: `item:${id}` }),
         ...draftItems,
+        ...(stored ? [{ label: "Delete", onSelect: () => stored.remove(id) }] : []),
       ],
-      editor:
-        stored && onUpdateItem && editingItem === id ? (
-          <ActionItemEditor
-            groups={groups}
-            minDate={(days ?? [d])[0].date}
-            maxDate={(days ?? [d])[(days ?? [d]).length - 1].date}
-            initial={stored}
-            linkedOn={linkedOn.get(id)}
-            onCancel={() => setEditingItem(null)}
-            onSave={async (fields) => {
-              await onUpdateItem(id, fields);
-              setEditingItem(null);
-            }}
-            onDelete={onRemoveItem && (async () => {
-              await onRemoveItem(id);
-              setEditingItem(null);
-            })}
-          />
-        ) : undefined,
     });
     return { key: entry.key, ghost: false, ...x, tile: { ...x.tile, photoPlaces: photoPlacesOf(places) } };
+  }
+  // The open activity editor. It is a sheet of its own, so what happens to the day underneath
+  // (an activity added above, the row moving) can't carry the typing to another activity.
+  function activityEditor() {
+    if (!editingAct || !onEditActivity) return null;
+    const { act } = editingAct;
+    const { text, tag, description, places } = actParts(act);
+    const fields = typeof act === "string" ? undefined : act;
+    const openedFrom = fields?.fromItem;
+    return (
+      <ActivityEditor
+        key={`${editingAct.row}:${JSON.stringify(act)}`}
+        initial={text}
+        initialDescription={description}
+        initialPlaces={places}
+        initialTime={fields?.time}
+        initialEndTime={fields?.endTime}
+        initialAllDay={!!fields?.allDay}
+        initialWho={fields?.who}
+        initialTag={tag}
+        groups={groups}
+        onCancel={() => setEditingAct(null)}
+        onSave={async (next, nextPlaces, timing) => {
+          const now = openedNow();
+          if (!now.same) throw new Error("This activity changed or was removed while you were editing, so nothing was saved. Cancel and open it again.");
+          await onEditActivity(d.date, now.row, text, next, nextPlaces, timing);
+          setEditingAct(null);
+        }}
+        openedAct={act}
+        fromProposal={!!openedFrom}
+        onDelete={
+          openedFrom
+            ? // Approved from an item: the server won't delete it outright (the item's votes are its history), so this takes it back out and reopens the item.
+              onUnpromote && (async () => {
+                await onUnpromote(openedFrom);
+                setEditingAct(null);
+              })
+            : onRemoveActivity && (async (expected) => {
+                // Not found as opened: send the old row, and the server refuses.
+                const now = openedNow();
+                await onRemoveActivity(d.date, now.same ? now.row : editingAct.row, expected);
+                setEditingAct(null);
+              })
+        }
+      />
+    );
   }
   const described = entries.map((e) => (e.kind === "tour" ? null : describe(e)));
   // Open state is kept per trip, so an id carries the day's date.
   const idOf = (key: string) => `${d.date}#${key}`;
-  const isOpenTile = (x: Described) => !!x.forceOpen || tiles.isOpen(idOf(x.key), x.defaultOpen);
+  const isOpenTile = (x: Described) => tiles.isOpen(idOf(x.key), x.defaultOpen);
   const liveTiles = described.filter((x): x is Described => !!x && !x.ghost && x.tile.expandable !== false);
   const anyClosed = liveTiles.some((x) => !isOpenTile(x));
   // What the day's schedule holds: every row but removed ghosts and the "nothing planned" placeholder.
@@ -831,8 +811,7 @@ export function DayCard({
                   ((nowPos.kind === "before" || nowPos.kind === "between") ? nowPos.beforeKey === e.key : nowPos.kind === "untimed" && e.key === firstActKey);
                 const lineAfter = nowPos?.kind === "after" && nowPos.afterKey === e.key;
                 return (
-                  // The edited tile keeps one key, so what was typed stays with it when its row moves.
-                  <Fragment key={e.kind === "activity" && e.row.ai >= 0 && e.row.ai === editingRow ? "editing" : e.key}>
+                  <Fragment key={e.key}>
                     {lineBefore && nowPos && nowPos.kind !== "during" && nowLine(nowPos, "now")}
                     <TimelineTile {...tile} placePhoto={placePhoto} open={isOpenTile(x)} onToggle={() => tiles.toggle(id, x.defaultOpen)} onReveal={() => tiles.reveal(id)} />
                     {lineAfter && nowLine(nowPos, "now")}
@@ -886,6 +865,7 @@ export function DayCard({
 
         </>
       </div>
+      {activityEditor()}
       {/* The day's chevron, in its bottom border: down closed, up open. A tap on it opens or closes the
           day like its header (the header is the keyboard and screen-reader control). */}
       <span className="day-notch" data-open={expanded || undefined} aria-hidden="true" onClick={onExpandedChange}>
