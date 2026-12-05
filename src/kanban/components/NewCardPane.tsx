@@ -114,6 +114,24 @@ export function NewCardPane({ board, draft, open, onChange, onMinimize, onExpand
                   ))}
                 </div>
 
+                {copy.categories.length > 0 && (
+                  <div className="field">
+                    <span className="label">Category</span>
+                    <div className="seg seg--lanes" role="group" aria-label="Category">
+                      {copy.categories.map((c) => (
+                        <button
+                          key={c.id}
+                          data-on={draft.category === c.id || undefined}
+                          aria-pressed={draft.category === c.id}
+                          onClick={() => onChange({ category: draft.category === c.id ? undefined : c.id })}
+                        >
+                          {c.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 <div className="field">
                   <span className="label">Weight</span>
                   <div className="seg seg--weight" role="group" aria-label="Weight">

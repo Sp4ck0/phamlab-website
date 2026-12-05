@@ -1551,6 +1551,75 @@ test('a delete is checked against the activity that was opened, even if the day 
   } finally { view.close(); }
 });
 
+const openActivityEditor = (view) => { const items = openMenu(view.container.querySelector('.tl-tile')); act(() => menuItem(items, 'Edit').click()); };
+// Opens the editor on the first activity of `before`, types, lets the day change to `after`, then saves.
+async function editAcross(before, after, extra = {}) {
+  const edits = [];
+  const render = (d) => React.createElement(Stateful, { ...props, day: d, days: [d], expanded: true, onEditActivity: async (...a) => { edits.push(a); }, ...extra });
+  const view = mount(render({ ...day, acts: before }));
+  const box = () => view.container.querySelector('[aria-label="Activity text"]');
+  openActivityEditor(view);
+  // This jsdom setup gets no input events through to React, so call the box's own onChange.
+  const boxProps = box()[Object.keys(box()).find((k) => k.startsWith('__reactProps'))];
+  act(() => boxProps.onChange({ target: { value: 'Synthetic typed words' } }));
+  act(() => view.root.render(render({ ...day, acts: after })));
+  const typed = box()?.value;
+  await act(async () => view.container.querySelector('.ai-editor [type=submit]').click());
+  const error = view.container.querySelector('.ai-editor .ai-error')?.textContent;
+  view.close();
+  return { edits, typed, error };
+}
+const museum = { time: '09:00', text: 'Synthetic museum', places: [{ name: 'Synthetic museum' }] };
+const cafe = { time: '12:00', text: 'Synthetic cafe' };
+
+test('an edit follows its activity when an earlier one is added while the editor is open', async () => {
+  const { edits, typed } = await editAcross([museum, cafe], [{ time: '08:00', text: 'Synthetic breakfast' }, museum, cafe]);
+  assert.equal(typed, 'Synthetic typed words');
+  assert.deepEqual(edits.map((e) => e.slice(0, 4)), [[day.date, 1, 'Synthetic museum', 'Synthetic typed words']]);
+});
+
+test('an edit is not saved over an activity that was changed or removed while the editor was open', async () => {
+  for (const after of [[cafe], [{ ...museum, places: [{ name: 'Synthetic gallery' }] }, cafe], [{ ...museum, text: 'Synthetic museum, sold out' }, cafe]]) {
+    const { edits, typed, error } = await editAcross([museum, cafe], after);
+    assert.deepEqual(edits, []);
+    assert.equal(typed, 'Synthetic typed words');
+    assert.match(error, /changed or was removed/);
+  }
+});
+
+test('Delete never takes out whatever has moved onto the opened row', async () => {
+  const removed = [], taken = [];
+  const render = (acts) => React.createElement(Stateful, { ...props, day: { ...day, acts }, days: [{ ...day, acts }], expanded: true, onEditActivity: async () => {}, onRemoveActivity: async (...a) => { removed.push(a); }, onUnpromote: async (id) => { taken.push(id); } });
+  const view = mount(render([museum, cafe]));
+  try {
+    openActivityEditor(view);
+    act(() => view.root.render(render([{ ...cafe, fromItem: 'synthetic-item' }]))); // the museum is gone; an approved suggestion has its row
+    const button = (label) => [...view.container.querySelectorAll('.ai-editor button')].find((b) => b.textContent === label);
+    await act(async () => button('Delete').click());
+    await act(async () => button('Yes, delete').click());
+    assert.deepEqual(taken, []);
+    assert.deepEqual(removed, [[day.date, 0, museum]]); // the server refuses: that row no longer holds it
+  } finally { view.close(); }
+});
+
+test('a map id filled in while the editor is open is not a change', async () => {
+  const filled = { ...museum, places: [{ name: 'Synthetic museum', placeId: 'synthetic-id' }] };
+  const { edits } = await editAcross([museum, cafe], [filled, cafe]);
+  assert.equal(edits[0][1], 0);
+});
+
+test('the activity is looked up in the live days, even while the card still shows the old version', async () => {
+  const edits = [];
+  const old = { ...day, acts: [museum, cafe] };
+  const live = { ...day, acts: [{ time: '08:00', text: 'Synthetic breakfast' }, museum, cafe] };
+  const view = mount(React.createElement(Stateful, { ...props, day: old, days: [live], expanded: true, onEditActivity: async (...a) => { edits.push(a); } }));
+  try {
+    openActivityEditor(view);
+    await act(async () => view.container.querySelector('.ai-editor [type=submit]').click());
+    assert.equal(edits[0][1], 1);
+  } finally { view.close(); }
+});
+
 test('a proposed item edits in its day tile; Delete there asks first, and a failed delete says why', async () => {
   const item = { id: 'lunch', kind: 'proposed', title: 'Synthetic lunch', detail: '', date: day.date };
   const removed = [];
@@ -2319,4 +2388,19 @@ test('Only gaps still flags a proposal that clashes with a hidden activity', () 
     assert.equal(view.container.querySelectorAll('.tl-clash').length, 1);
     assert.ok(view.container.querySelector('.tl-clash-note').textContent.includes('Clashes with 13:00 Synthetic museum'));
   } finally { view.close(); }
+});
+
+test('a planned item in a clash says in its card what it clashes with, even when it had nothing to open', () => {
+  const acts = [{ text: 'Synthetic museum', time: '13:00' }];
+  const dayProposed = [proposedTask('lunch', { title: 'Synthetic lunch', time: '13:00' })];
+  const planned = (container) => [...container.querySelectorAll('.tl-tile')].find((t) => !t.classList.contains('tl-proposed') && t.textContent.includes('Synthetic museum'));
+  localStorage.clear();
+  const view = mount(React.createElement(Stateful, { ...props, day: { ...day, acts }, dayProposed, expanded: true }));
+  try {
+    const tile = planned(view.container);
+    assert.equal(tile.querySelector('.tl-toggle').getAttribute('aria-expanded'), 'false');
+    assert.match(tile.querySelector('.tl-body .tl-clash-note').textContent, /Clashes with proposal 13:00 Synthetic lunch\./);
+    act(() => view.root.render(React.createElement(Stateful, { ...props, day: { ...day, acts }, expanded: true })));
+    assert.equal(planned(view.container).querySelector('.tl-toggle'), null);
+  } finally { view.close(); localStorage.clear(); }
 });

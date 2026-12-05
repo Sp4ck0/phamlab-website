@@ -52,13 +52,12 @@ function CardPlaceholder({ title, missing, onClose }: { title?: string; missing:
           ✕
         </button>
       </header>
-      <div className="drawer__wait" role="status">
+      <div className="drawer__wait" role="status" aria-label={missing ? undefined : "Loading card"}>
         {missing ? (
           <p>This card isn’t on the board any more.</p>
         ) : (
           <>
             <div className="boot-spinner" />
-            <p>Loading card…</p>
             {slow && <p>Your connection seems slow — it’ll appear when it arrives.</p>}
           </>
         )}
@@ -291,6 +290,25 @@ export function CardDrawer({
                   </button>
                 ))}
               </div>
+
+              {copy.categories.length > 0 && (
+                <div className="who__block">
+                  <span className="label">Category</span>
+                  <div className="seg seg--lanes" role="group" aria-label="Category">
+                    {copy.categories.map((c) => (
+                      <button
+                        key={c.id}
+                        data-on={card.category === c.id || undefined}
+                        aria-pressed={card.category === c.id}
+                        // Tapping the chosen one again clears it.
+                        onClick={() => onChange(card.id, { category: card.category === c.id ? null : c.id })}
+                      >
+                        {c.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <div className="who__block">
                 <span className="label">{copy.weightLabel(raisedBy)}</span>

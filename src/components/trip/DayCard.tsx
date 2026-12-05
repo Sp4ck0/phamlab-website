@@ -12,6 +12,8 @@ import { TileMenu, type TileMenuItem } from "./TileMenu";
 import { routeSearchUrl } from "../../lib/segments";
 import { RIDE_APPS, rideAppsFor, rideUrl } from "../../lib/rideHail";
 import { cachedLatLng, geocodePlace } from "../../hooks/useGeocodedPoints";
+import { useDayDistances } from "../../hooks/useDayDistances";
+import { DistancePill } from "./DistancePill";
 import { ALL_DAY, OWN_CLICK, TileStatePill, TimelineTile, type TimelineTileProps, type TileState } from "./TimelineTile";
 import { buildTimeline, timelineConflicts, timelineSpans, type ActRow, type DayItem, type TimelineEntry } from "../../lib/timeline";
 import type { TileOpen } from "../../hooks/useTileOpen";
@@ -34,6 +36,7 @@ import { useUntilFound } from "../../hooks/useUntilFound";
 import { ActivityEditor } from "./ActivityEditor";
 import { ParticipantPill } from "./ParticipantPill";
 import { tileDomId } from "../../lib/tileId";
+import { findAct } from "../../lib/findAct";
 import { InlineDiff } from "./InlineDiff";
 import { CALENDAR_NAMES, calendarLink, useCalendarApp } from "../../lib/calendarApp";
 import { describeItemTile, linkedItems } from "./itemTile";
@@ -104,6 +107,8 @@ interface Props {
   cityPhoto?: CityPhotoFetcher;
   // A photo of a place on a tile (a hotel, an activity's or an item's place with a Place ID).
   placePhoto?: PlacePhotoFetcher;
+  /** The site's map switch is on, so a place with no known position may be looked up for its distance. */
+  canLookUpPlaces?: boolean;
 }
 
 export function DayCard({
@@ -142,9 +147,11 @@ export function DayCard({
   onSetOutcome,
   cityPhoto,
   placePhoto,
+  canLookUpPlaces,
 }: Props) {
   const calendarApp = useCalendarApp();
-  const [editingAct, setEditingAct] = useState<number | null>(null);
+  // The activity being edited, as it was when opened, and the row it was on (lib/findAct).
+  const [editingAct, setEditingAct] = useState<{ act: Act; row: number } | null>(null);
   // The proposed item (its id) being edited in its tile.
   const [editingItem, setEditingItem] = useState<string | null>(null);
   // A pinned trip map flies to the place of the tile under the pointer (or keyboard focus) once it
@@ -323,7 +330,7 @@ export function DayCard({
   // Proposals that clash with the plan, and what each clashing tile says it clashes with.
   // Only gaps hides the activities, but a proposal still clashes with them.
   const planned = gapsOnly ? buildTimeline({ date: d.date, hotels: [], flights: flightChanges, acts: actRows, gaps: [], tour: false, items: dayItems }) : entries;
-  const conflicts = timelineConflicts(planned, d.date);
+  const conflicts = timelineConflicts(planned, d, groups);
   const clashName = (e: TimelineEntry) =>
     e.kind === "activity" ? `${e.time} ${plain(actParts(e.row.item).text)}`
     : e.kind === "transport" ? `${e.time} ${e.change.item.route}`
@@ -331,10 +338,29 @@ export function DayCard({
     : "";
   const clashText = (key: string) => {
     const others = conflicts.get(key);
-    return others && `Clashes with ${others.map((o) => clashName(planned.find((e) => e.key === o)!)).join(", ")}`;
+    if (!others) return undefined;
+    const names = (maybe: boolean) => others.filter((o) => o.maybe === maybe).map((o) => clashName(planned.find((e) => e.key === o.key)!)).join(", ");
+    const sure = names(false);
+    const maybe = names(true);
+    // On a proposal, say why it is only a maybe; on the activity, the other tile is the proposal.
+    const run = maybe && `may run into ${maybe}${key.startsWith("item:") ? " (no end time)" : ""}`;
+    if (!sure) return run.charAt(0).toUpperCase() + run.slice(1);
+    return `Clashes with ${sure}${run ? `; ${run}` : ""}`;
+  };
+  // A planned tile says it inside its body too: a phone has no hover for the ⚠'s tooltip.
+  const clashNote = (key: string) => {
+    const text = clashText(key);
+    return text && <p className="tl-clash-note">⚠&#xFE0E; {text}.</p>;
   };
   // Where the current time falls among the timed tiles (activities and timed transport).
-  const nowPos = isToday ? nowPosition(d, now, timelineSpans(entries, d)) : null;
+  const spans = isToday ? timelineSpans(entries, d) : [];
+  const nowPos = isToday ? nowPosition(d, now, spans) : null;
+  // Only gaps leaves the activities out, so distances between what is left would mislead.
+  const distances = useDayDistances(entries, { shown: expanded && !gapsOnly, canLookUp: !!canLookUpPlaces, nowPos, spans });
+  const distancePill = (key: string) => {
+    const chip = distances.get(key);
+    return chip ? <DistancePill chip={chip} /> : null;
+  };
   // The tile under way right now: a "Now" pill and a progress line along its header.
   const nowBits = (key: string) =>
     nowPos?.kind === "during" && nowPos.key === key
@@ -420,6 +446,10 @@ export function DayCard({
       ...legs.flatMap((leg, i) => calendarItem(legUrl(leg, i, legs.length, g.mode, d, dayNumber, g.detail), legs.length > 1 ? leg.route : "")),
     ];
   };
+  // The row the open editor sits on: wherever its activity has moved to.
+  const editingRow = editingAct && findAct(d.acts ?? [], editingAct.act, editingAct.row).row;
+  // Where to save or delete it, looked up in the live days (`d` may be held at an older version for Follow AI edits).
+  const openedNow = () => findAct((days?.find((x) => x.date === d.date) ?? d).acts ?? [], editingAct!.act, editingAct!.row);
   const describe = (entry: Exclude<TimelineEntry, { kind: "tour" }>): Described => {
     if (entry.kind === "hotel") {
       const { item: g, state } = entry.change;
@@ -454,7 +484,12 @@ export function DayCard({
           ],
           className: `tl-hotel${unresolved ? " miss" : ""}`, nextUpLine: upText(g.srcs),
           photoPlaces: chosen ? photoPlacesOf([place]) : undefined,
-          headerEnd: <TileStatePill state={pill} label={pill === "needed" && !g.name ? "Not chosen" : undefined} />,
+          headerEnd: (
+            <>
+              {distancePill(entry.key)}
+              <TileStatePill state={pill} label={pill === "needed" && !g.name ? "Not chosen" : undefined} />
+            </>
+          ),
           children: (
             <>
               <HotelBody g={g} status={s} stay={stay} gapAfter={gapAfter} groups={groups} date={d.date} days={days} dayNumber={dayNumber} actions={false} showWho={false} />
@@ -498,6 +533,7 @@ export function DayCard({
           ),
           children: (
             <>
+              {clashNote(entry.key)}
               <TransportBody group={g} groups={groups} day={d} dayNumber={dayNumber} actions={false} showWho={false} />
               {history(g.fromItem)}
             </>
@@ -540,17 +576,19 @@ export function DayCard({
     const { item: a, state, ai, prev } = entry.row;
     const { tag, text, description, places } = actParts(a);
     const gone = state === "gone";
-    const editing = !gone && editingAct === ai && !!onEditActivity;
+    const editing = !gone && editingRow === ai && !!onEditActivity;
     const live = nowBits(entry.key);
     // The sentence is the row's title; its places open from the menu.
     // With nothing more to open, the row has no chevron: it opens only for the editor, the
     // description, or the History of an approved suggestion.
     const fromItem = typeof a === "string" ? undefined : a.fromItem;
+    const openedFrom = editing && typeof editingAct!.act !== "string" ? editingAct!.act.fromItem : undefined;
     const hist = history(fromItem);
     const title = plain(text);
     // The description is not on the card: it is what the card opens to, above any History.
     const sub = description ? plain(description) : "";
     const named = (places ?? []).filter((p) => p.name);
+    const clash = clashNote(entry.key);
     return {
       key: entry.key, ghost: gone, defaultOpen: false, forceOpen: editing,
       tile: {
@@ -562,10 +600,10 @@ export function DayCard({
         // The tag (Food, Sightsee…) is the icon; its name is the icon's tooltip, not a second line.
         icon: (tag && TAG_EMOJI[tag]) || "📍", iconLabel: tag, change: state, now: !!live,
         label: title,
-        expandable: editing || !!hist || !!sub,
+        expandable: editing || !!hist || !!sub || !!clash,
         title: prev ? <InlineDiff prev={sanitizeHtml(actParts(prev).text)} next={sanitizeHtml(text)} paused={changePaused} ms={changeMs}>{title}</InlineDiff> : title,
         menu: [
-          ...(onEditActivity ? [{ label: "Edit", icon: "edit" as const, onSelect: () => setEditingAct(ai) }] : []),
+          ...(onEditActivity ? [{ label: "Edit", icon: "edit" as const, onSelect: () => setEditingAct({ act: a, row: ai }) }] : []),
           ...mapsItem(named[0], named.length > 1 ? `Open ${named[0]?.name} in Google Maps` : undefined),
           ...rideItems(named[0], named.length > 1),
           copyItem({ day: d.date, tile: `act:${ai}` }),
@@ -573,7 +611,12 @@ export function DayCard({
           ...named.slice(1).flatMap((p) => [...mapsItem(p, `Open ${p.name} in Google Maps`), ...rideItems(p, true)]),
           ...onMapItems(named),
         ],
-        headerEnd: live?.pill,
+        headerEnd: (
+          <>
+            {live?.pill}
+            {distancePill(entry.key)}
+          </>
+        ),
         progress: live?.progress,
         photoPlaces: photoPlacesOf(named),
         children: editing ? (
@@ -588,27 +631,32 @@ export function DayCard({
             groups={groups}
             onCancel={() => setEditingAct(null)}
             onSave={async (next, nextPlaces, timing) => {
-              await onEditActivity(d.date, ai, text, next, nextPlaces, timing);
+              const now = openedNow();
+              if (!now.same) throw new Error("This activity changed or was removed while you were editing, so nothing was saved. Cancel and open it again.");
+              await onEditActivity(d.date, now.row, actParts(editingAct!.act).text, next, nextPlaces, timing);
               setEditingAct(null);
             }}
             openedAct={a}
-            fromProposal={!!fromItem}
+            fromProposal={!!openedFrom}
             onDelete={
-              fromItem
+              openedFrom
                 ? // Approved from an item: the server won't delete it outright (the item's votes are its history), so this takes it back out and reopens the item.
                   onUnpromote && (async () => {
-                    await onUnpromote(fromItem);
+                    await onUnpromote(openedFrom);
                     setEditingAct(null);
                   })
                 : onRemoveActivity && (async (expected) => {
-                    await onRemoveActivity(d.date, ai, expected);
+                    // Not found as opened: send the old row, and the server refuses.
+                    const now = openedNow();
+                    await onRemoveActivity(d.date, now.same ? now.row : editingAct!.row, expected);
                     setEditingAct(null);
                   })
             }
           />
-        ) : sub ? (
+        ) : sub || clash ? (
           <>
-            <p className="activity-desc">{sub}</p>
+            {clash}
+            {sub && <p className="activity-desc">{sub}</p>}
             {hist}
           </>
         ) : hist,
@@ -779,14 +827,17 @@ export function DayCard({
                 }
                 const x = described[i]!;
                 const id = idOf(x.key);
+                const distance = e.kind === "item" ? distancePill(e.key) : null;
+                const tile = distance ? { ...x.tile, headerEnd: <>{distance}{x.tile.headerEnd}</> } : x.tile;
                 // A line at the current time sits between tiles; during a timed tile it is drawn inside that tile instead.
                 const lineBefore = nowPos &&
                   ((nowPos.kind === "before" || nowPos.kind === "between") ? nowPos.beforeKey === e.key : nowPos.kind === "untimed" && e.key === firstActKey);
                 const lineAfter = nowPos?.kind === "after" && nowPos.afterKey === e.key;
                 return (
-                  <Fragment key={e.key}>
+                  // The edited tile keeps one key, so what was typed stays with it when its row moves.
+                  <Fragment key={e.kind === "activity" && e.row.ai >= 0 && e.row.ai === editingRow ? "editing" : e.key}>
                     {lineBefore && nowPos && nowPos.kind !== "during" && nowLine(nowPos, "now")}
-                    <TimelineTile {...x.tile} placePhoto={placePhoto} open={isOpenTile(x)} onToggle={() => tiles.toggle(id, x.defaultOpen)} onReveal={() => tiles.reveal(id)} />
+                    <TimelineTile {...tile} placePhoto={placePhoto} open={isOpenTile(x)} onToggle={() => tiles.toggle(id, x.defaultOpen)} onReveal={() => tiles.reveal(id)} />
                     {lineAfter && nowLine(nowPos, "now")}
                   </Fragment>
                 );

@@ -28,7 +28,7 @@ export function KanbanBoardsPage() {
   if (isLoading) {
     return (
       <PageShell>
-        <PageLoading label="Loading boards…" />
+        <PageLoading />
       </PageShell>
     );
   }

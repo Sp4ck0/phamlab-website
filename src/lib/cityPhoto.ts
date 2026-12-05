@@ -1,8 +1,8 @@
 // A photo of a day's city for its header, or of a place on a tile (convex/cityPhotos.ts), with
 // the photographer's credit, which must be shown with it. Each new photo is a paid Google
 // download and the backend allows only so many a day, so a photo found is also kept in this
-// browser (localStorage, for a week) and used again on the next visit, as long as its link
-// still loads; Google's links expire, and an expired one is simply asked for again.
+// browser (localStorage, for a week) and used again on later visits without checking the link,
+// so nothing is downloaded just to test it. A link that dies sooner shows no photo until then.
 export type CityPhoto = { url: string; credit: { name: string; uri?: string } | null };
 export type CityPhotoFetcher = (city: string, country: string) => Promise<CityPhoto | null>;
 export type PlacePhotoFetcher = (placeId: string) => Promise<CityPhoto | null>;
@@ -35,28 +35,10 @@ function keep(name: string, photo: CityPhoto | null) {
   }
 }
 
-/** Whether the browser can still load `url`: the photos are CSS backgrounds, which never say
- *  when a link has expired. */
-export function loads(url: string, timeoutMs = 4000): Promise<boolean> {
-  if (typeof Image === "undefined") return Promise.resolve(false);
-  return new Promise((resolve) => {
-    const img = new Image();
-    const done = (ok: boolean) => {
-      clearTimeout(timer);
-      img.onload = img.onerror = null;
-      resolve(ok);
-    };
-    const timer = setTimeout(() => done(false), timeoutMs);
-    img.onload = () => done(true);
-    img.onerror = () => done(false);
-    img.src = url;
-  });
-}
-
 /** Asks for photos in batches: everything asked for within `waitMs` (photos that scrolled into
  *  view together) goes in one call of at most PHOTO_BATCH, and each item is asked for once while
  *  the page is open. A failed call is no photo for its items. With `store`, a photo found is kept
- *  in this browser and used on later visits while its link loads; no photo is never kept, so it is
+ *  in this browser and used on later visits for KEEP_MS; no photo is never kept, so it is
  *  asked for again next time. */
 export function batchedPhotos<T>(
   keyOf: (item: T) => string,
@@ -92,7 +74,7 @@ export function batchedPhotos<T>(
     if (!photo) {
       const name = store && `photo:${store}:${key}`;
       const kept = name ? readKept(name) : null;
-      photo = kept && name ? loads(kept.url).then((ok) => (ok ? kept : ask(item, name))) : ask(item, name || undefined);
+      photo = kept ? Promise.resolve(kept) : ask(item, name || undefined);
       seen.set(key, photo);
     }
     return photo;
