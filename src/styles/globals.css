@@ -239,6 +239,24 @@ a{color:inherit}
 /* Waiting for the reader to finish editing: dimmed, eyes still. */
 .follow-ai-btn[data-paused="true"]{opacity:.6}
 .follow-ai-btn[data-paused="true"] .follow-ai-eyes{animation:none}
+/* The "thinking" bubble under the AI button. Portaled to <body>; never takes a tap. */
+.ai-activity{
+  position:fixed;z-index:60;display:flex;max-width:min(260px,calc(100vw - 16px));padding:5px 11px;pointer-events:none;
+  border:1px solid var(--border);border-radius:999px;background:var(--card);box-shadow:0 4px 14px rgba(0,0,0,.16);
+  font-size:12.5px;line-height:18px;color:var(--text-secondary);white-space:nowrap;
+  opacity:0;visibility:hidden;transition:opacity .25s ease,visibility 0s .25s;
+}
+.ai-activity[data-show="true"]{opacity:1;visibility:visible;transition:opacity .25s ease;animation:ai-activity-in .25s ease}
+/* Shrunk side menu: the theme button is under the AI button, so the bubble goes beside it. */
+@media(min-width:781px){html[data-nav-collapsed] .ai-activity{margin:-36px 0 0 62px}}
+.ai-activity__text{overflow:hidden;text-overflow:ellipsis}
+.ai-activity__dots span{animation:ai-dot 1.2s ease-in-out infinite}
+.ai-activity__dots span:nth-child(2){animation-delay:.2s}
+.ai-activity__dots span:nth-child(3){animation-delay:.4s}
+@keyframes ai-activity-in{from{opacity:0}}
+@keyframes ai-dot{0%,60%,100%{opacity:.25}30%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.ai-activity,.ai-activity[data-show="true"],.ai-activity__dots span{animation:none;transition:none}}
+@media print{.ai-activity{display:none}}
 .setting-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 0;border-top:1px solid var(--gridline)}
 .setting-label{font-size:14px;font-weight:600;color:var(--text-primary)}
 .settings-section{margin-top:32px}
