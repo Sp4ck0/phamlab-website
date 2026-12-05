@@ -171,7 +171,7 @@ export function KanbanPage() {
   if (isLoading) {
     return (
       <PageShell>
-        <PageLoading label="Loading board…" />
+        <PageLoading />
       </PageShell>
     );
   }

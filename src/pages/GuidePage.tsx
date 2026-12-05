@@ -1,6 +1,7 @@
 import { useQuery } from "convex/react";
 import { api } from "@convex/api";
 import { PageShell } from "../components/layout/PageShell";
+import { PageLoading } from "../components/layout/PageLoading";
 import { Markdown } from "../components/Markdown";
 import { StarterPromptButton } from "../components/StarterPromptButton";
 import { useAccessCode } from "../hooks/useAccessCode";
@@ -22,7 +23,7 @@ export function GuidePage() {
   if (data === undefined) {
     return (
       <PageShell>
-        <div style={{ padding: "80px 0", color: "var(--text-muted)" }}>Loading…</div>
+        <PageLoading />
       </PageShell>
     );
   }

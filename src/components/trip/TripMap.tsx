@@ -1165,7 +1165,11 @@ export function TripMap({ points, days, route, weatherStops, candidates, propose
           The map isn't available right now. Every place is still listed in its day below.
         </div>
       )}
-      {status === "loading" && <div className="note">Loading map…</div>}
+      {status === "loading" && (
+        <div className="note" role="status" aria-label="Loading map">
+          <div className="boot-spinner" style={{ margin: "0 auto" }} />
+        </div>
+      )}
 
       {status === "ready" && geocoded.length > 0 && (
         <div ref={wrapRef} className={`trip-map-wrap${flash ? " is-focused" : ""}`}>
