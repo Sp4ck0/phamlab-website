@@ -2380,6 +2380,16 @@ test('a question groups its options: one Pick button each in place of 👍/👎,
   } finally { view.close(); }
 });
 
+test('Only gaps still flags a proposal that clashes with a hidden activity', () => {
+  const planned = { ...day, acts: [{ text: 'Synthetic museum', time: '13:00' }] };
+  const view = mount(React.createElement(DayCard, { ...props, day: planned, expanded: true, gapsOnly: true, dayProposed: [proposedTask('lunch', { time: '13:00' })], onPromote: async () => {} }));
+  try {
+    assert.equal(view.container.querySelector('.tl-clash').getAttribute('aria-label'), 'Clashes with 13:00 Synthetic museum');
+    assert.equal(view.container.querySelectorAll('.tl-clash').length, 1);
+    assert.ok(view.container.querySelector('.tl-clash-note').textContent.includes('Clashes with 13:00 Synthetic museum'));
+  } finally { view.close(); }
+});
+
 test('a planned item in a clash says in its card what it clashes with, even when it had nothing to open', () => {
   const acts = [{ text: 'Synthetic museum', time: '13:00' }];
   const dayProposed = [proposedTask('lunch', { title: 'Synthetic lunch', time: '13:00' })];
