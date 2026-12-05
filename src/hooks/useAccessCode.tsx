@@ -4,6 +4,9 @@ import { api } from "@convex/api";
 import { clearAccessCode, isSession, loadAccessCode, saveAccessCode } from "../lib/accessCode";
 import { clearSaved } from "../lib/offline";
 import { saveDate } from "../lib/datingDate";
+import { PageLoading } from "../components/layout/PageLoading";
+
+const SWAP_WAIT_MS = 4000;
 
 interface AccessCodeCtx {
   code: string | undefined;
@@ -26,10 +29,17 @@ export function AccessCodeProvider({ children }: { children: ReactNode }) {
   // the same person, so nothing kept on the device is dropped. A refusal because unlocking is
   // paused, or no connection, leaves it for the next visit.
   const swapped = useRef(false);
+  // The backend doesn't take a typed code, so pages would load as signed out: hold them back
+  // for the swap. Not offline, where the copies on this device are all there is, and not for long.
+  const [swapping, setSwapping] = useState(() => {
+    const stored = loadAccessCode();
+    return !!stored && !isSession(stored) && navigator.onLine;
+  });
   useEffect(() => {
     const old = loadAccessCode();
     if (swapped.current || !old || isSession(old)) return;
     swapped.current = true;
+    setTimeout(() => setSwapping(false), SWAP_WAIT_MS);
     void attemptAccessCode({ code: old })
       .then((result) => {
         // Unlocked or forgotten meanwhile: leave that alone.
@@ -38,7 +48,8 @@ export function AccessCodeProvider({ children }: { children: ReactNode }) {
         else clearAccessCode();
         setCode(result.session ?? undefined);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setSwapping(false));
   }, [attemptAccessCode]);
 
   // The trips kept on this device for offline (lib/offline.ts) belong to the code that opened them,
@@ -60,7 +71,7 @@ export function AccessCodeProvider({ children }: { children: ReactNode }) {
     end(code);
   };
 
-  return <Ctx.Provider value={{ code, set, clear }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ code, set, clear }}>{swapping ? <PageLoading /> : children}</Ctx.Provider>;
 }
 
 export function useAccessCode() {
