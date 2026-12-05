@@ -2,7 +2,7 @@
 // jumps are never replayed after a reload.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { activityGlow, bubblePosition, GLOW_AFTER_MS, GLOW_MAX_MS, loadShowAiActivity, newSignal } from './followAi.ts';
+import { activityFocus, activityGlow, bubblePosition, GLOW_AFTER_MS, GLOW_MAX_MS, loadShowAiActivity, newSignal } from './followAi.ts';
 
 test('the first signal after a page load is only a baseline, so a reload does not bring marks back', () => {
   assert.deepEqual(newSignal(undefined, 'n1'), { seen: 'n1', act: false });
@@ -46,4 +46,15 @@ test('the thinking bubble sits under the button, on the side that keeps it on sc
   assert.deepEqual(bubblePosition({ left: 290, right: 330, bottom: 48, width: 40 }, 390), { top: 56, right: 60 });
   // The header that isn't on screen has no size, and gets no bubble.
   assert.equal(bubblePosition({ left: 0, right: 0, bottom: 0, width: 0 }, 390), null);
+});
+
+test('turning following on from the button goes where the AI is working, afresh each tap', () => {
+  const activity = { startedAt: 100, endedAt: null, slug: 'a-trip', target: { kind: 'day', date: '2030-01-02' } };
+  assert.deepEqual(activityFocus(activity, 5), { slug: 'a-trip', target: activity.target, nonce: 'activity:100:5' });
+  assert.notEqual(activityFocus(activity, 6).nonce, activityFocus(activity, 5).nonce);
+  // Nowhere in particular, an older backend, or no call at all: nothing to go to.
+  assert.equal(activityFocus({ startedAt: 100, endedAt: null, slug: null, target: null }, 5), null);
+  assert.equal(activityFocus({ startedAt: 100, endedAt: null }, 5), null);
+  assert.equal(activityFocus(null, 5), null);
+  assert.equal(activityFocus(undefined, 5), null);
 });
