@@ -137,6 +137,8 @@ function ManagementConsole({ code }: { code: string }) {
       )}
 
       <WhoHasAccess code={code} trips={trips} boards={boards} codes={codes} />
+
+      <GoogleFeatures code={code} />
     </div>
   );
 }
@@ -500,3 +502,77 @@ const inputStyle: CSSProperties = {
   background: "var(--page)",
   color: "var(--text-primary)",
 };
+
+const SWITCHES = [
+  ["cityPhotos", "Day header photos"],
+  ["placePhotos", "Place photos"],
+  ["placeLookups", "Place lookups"],
+  ["map", "Map"],
+] as const;
+
+// Live switches and the shared photo budget for the Google-backed features (convex/appConfig.ts).
+function GoogleFeatures({ code }: { code: string }) {
+  const data = useQuery(api.management.getAppConfig, { code });
+  const save = useMutation(api.management.setAppConfig);
+  const { busy, error, run } = useGuardedAction();
+  if (!data) return null;
+  const { config, maxPhotosPerMonth, usedToday, usedThisMonth, lastChange } = data;
+
+  function saveLimits(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    void run(() =>
+      save({ code, patch: { photosPerDay: Number(form.get("day")), photosPerMonth: Number(form.get("month")) } })
+    );
+  }
+
+  return (
+    <>
+      <h2 className="section-title" style={{ marginTop: 40 }}>
+        Google features
+      </h2>
+      <p className="sdek">Changes apply right away, for everyone.</p>
+      {error && (
+        <p role="alert" style={{ color: "var(--danger)", fontSize: 13, margin: "10px 0 0" }}>
+          {error}
+        </p>
+      )}
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 14 }}>
+        {SWITCHES.map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            className="chip"
+            aria-pressed={config[key]}
+            disabled={busy}
+            onClick={() => void run(() => save({ code, patch: { [key]: !config[key] } }))}
+          >
+            {label}: {config[key] ? "on" : "off"}
+          </button>
+        ))}
+      </div>
+      {/* Keyed on the saved values, so the fields follow a change made elsewhere. */}
+      <form
+        key={`${config.photosPerDay}/${config.photosPerMonth}`}
+        onSubmit={saveLimits}
+        style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", marginTop: 14, fontSize: 14 }}
+      >
+        <label>
+          Photos per day{" "}
+          <input name="day" type="number" min={0} max={maxPhotosPerMonth} step={1} required defaultValue={config.photosPerDay} style={{ width: 90 }} />
+        </label>
+        <label>
+          Photos per month (at most {maxPhotosPerMonth}){" "}
+          <input name="month" type="number" min={0} max={maxPhotosPerMonth} step={1} required defaultValue={config.photosPerMonth} style={{ width: 90 }} />
+        </label>
+        <button type="submit" className="chip" disabled={busy}>
+          Save limits
+        </button>
+      </form>
+      <p className="sdek">
+        Used today: {usedToday} / {config.photosPerDay} · this month: {usedThisMonth} / {config.photosPerMonth}
+        {lastChange && ` · Last changed by ${lastChange.updatedBy}, ${new Date(lastChange.updatedAt).toLocaleString()}`}
+      </p>
+    </>
+  );
+}

@@ -73,3 +73,13 @@ test('an unbooked hotel stay is a gap on every night, including the carried ones
   assert.deepEqual([...gapDates([stay([true, true])])], []);
   assert.deepEqual([...gapDates([stay([true, false])])], ['2040-01-05']); // only the open night
 });
+
+test('a night with no hotel marks only its open nights, and tells the day card even once ticked', () => {
+  const refs = ['lodging:2040-01-02|n|Synthetic', 'lodging:2040-01-03|n|Synthetic', 'lodging:2040-01-04|n|Synthetic'];
+  const task = { kind: 'lodging', mode: 'hotel', key: refs[0], refs, refsDone: [false, true, false], done: false, scope: { kind: 'range', start: '2040-01-02', end: '2040-01-04' } };
+  assert.deepEqual([...gapDates([task])], ['2040-01-02', '2040-01-04']);
+  const gaps = dayGaps([task]);
+  assert.deepEqual(gaps['2040-01-02'].lodging, { done: false });
+  assert.deepEqual(gaps['2040-01-03'].lodging, { done: true });
+  assert.equal(kindLabel(task), 'Hotel');
+});

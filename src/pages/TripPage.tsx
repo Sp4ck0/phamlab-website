@@ -23,11 +23,12 @@ import { dayGaps, gapDates } from "../lib/tasks";
 import { MAP_FOCUS_EVENT, addMarks, deriveTaskPoints, derivePoints, deriveRouteAddresses, deriveWeatherStops, focusOnMapKey, type MapMark } from "../lib/mapPoints";
 import { TripTabs } from "../components/trip/TripTabs";
 import { tabFromHash, tripPanelId, tripTabId, withTab, type TripTab } from "../lib/tripTabs";
-import { useAiFocus, useShowAiFocus } from "../hooks/useAiFocus";
+import { useAiFocus, useRedirectAiFocus } from "../hooks/useAiFocus";
+import { BLINK_MS } from "../lib/flash";
 import { proposalInItinerary } from "../components/trip/itemTile";
 import type { Place } from "../lib/types";
 import { NotFoundOrDenied } from "./NotFoundOrDenied";
-import { useAction, useMutation } from "convex/react";
+import { useAction, useMutation, useQuery } from "convex/react";
 import { api } from "@convex/api";
 import { useAccessCode } from "../hooks/useAccessCode";
 import { batchedPhotos } from "../lib/cityPhoto";
@@ -148,7 +149,7 @@ function TripPageEntry() {
   const { focus: markFocus, consume: consumeMark } = useAiFocus("mark");
   useEffect(() => {
     if (!markFocus) return;
-    consumeMark(markFocus.nonce);
+    consumeMark(markFocus.nonce, BLINK_MS);
     setMarks((m) => addMarks(m, markFocus.target.places, markFocus.nonce, Date.now(), markFocus.target.icon));
     setFitMarks(markFocus.nonce);
     if (desktopRef.current) {
@@ -160,7 +161,7 @@ function TripPageEntry() {
   const { focus: viewFocus, consume: consumeView } = useAiFocus("mapView");
   useEffect(() => {
     if (!viewFocus) return;
-    consumeView(viewFocus.nonce);
+    consumeView(viewFocus.nonce, BLINK_MS);
     setMapView({ nonce: viewFocus.nonce, places: viewFocus.target.places });
     if (desktopRef.current) {
       if (!pinnedRef.current) document.getElementById(TRIP_MAP_ID)?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -199,15 +200,15 @@ function TripPageEntry() {
   useShareLinkFocus(slug, !!trip && loaded);
   // The AI edited a proposed item that has a place in the itinerary: show it there (its tile on its day, or
   // what it became), like its "Show in itinerary", rather than its row in the list.
-  const showFocus = useShowAiFocus();
+  const redirectFocus = useRedirectAiFocus();
   const { focus: itemFocus } = useAiFocus("actionItem");
   const proposalAt = itemFocus ? proposalInItinerary(itemFocus.target.id, tasks, resolvedDays) : null;
   const [proposalDate, proposalTile] = [proposalAt?.date, proposalAt?.tile];
   useEffect(() => {
     if (!itemFocus || !proposalDate) return;
     const target = proposalTile ? { kind: "tile" as const, date: proposalDate, tile: proposalTile } : { kind: "day" as const, date: proposalDate };
-    showFocus({ slug: itemFocus.slug, target, nonce: `${itemFocus.nonce}:itinerary` });
-  }, [itemFocus, proposalDate, proposalTile, showFocus]);
+    redirectFocus(itemFocus.nonce, { slug: itemFocus.slug, target, nonce: `${itemFocus.nonce}:itinerary` });
+  }, [itemFocus, proposalDate, proposalTile, redirectFocus]);
   // A shared link, the AI or the map's "See in itinerary" points at a day or tile (the agenda) or at a task or
   // action item (the Tasks tab, where its row is).
   const dayPointer = [useAiFocus("day").focus, useAiFocus("tile").focus].find(Boolean)?.nonce;
@@ -226,6 +227,9 @@ function TripPageEntry() {
   }, [loaded, tasks]);
   const gapsByDate = useMemo(() => dayGaps(tasks), [tasks]);
   const { addItem, updateItem, removeItem, promoteItem, unpromoteItem } = blockedWhileOffline(useActionItemEdits(slug || ""), offline);
+  // The admin's live switches. Unknown (loading, offline) leaves photos on: the server enforces
+  // them, and photos already kept in this browser should still show offline.
+  const features = useQuery(api.appConfig.features);
   // Every stored item by id: an itinerary entry approved from one shows its wording and votes as History.
   // Day headers' city photos and tiles' place photos: each asked for once while the page is open
   // (and kept in this browser for later visits), in one call for whatever scrolled into view together.
@@ -272,6 +276,9 @@ function TripPageEntry() {
   // The map comes from Google, so a trip shown from the copy on this device (offline) has none.
   const map = savedAt !== null ? (
     <div className="note">The map needs a connection.</div>
+  ) : !features?.map ? (
+    // Wait for the switch before mounting, so a switched-off map is never loaded.
+    <div className="note">{features ? "The map is turned off." : "Loading map…"}</div>
   ) : (
     <TripMap
       points={mapPlanPoints}
@@ -405,8 +412,8 @@ function TripPageEntry() {
               onPromote={promoteItem}
               onUnpromote={unpromoteItem}
               onSetOutcome={setOutcome}
-              cityPhoto={cityPhoto}
-              placePhoto={placePhoto}
+              cityPhoto={features?.cityPhotos === false ? undefined : cityPhoto}
+              placePhoto={features?.placePhotos === false ? undefined : placePhoto}
             />
           </Fragment>
 
