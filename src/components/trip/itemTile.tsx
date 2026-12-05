@@ -146,18 +146,20 @@ export function describeItemTile(a: ItemTileArgs): DescribedItem {
     );
   })();
 
-  const state = proposed ? (task!.outcome === "chosen" ? "Chosen" : task!.outcome === "dropped" ? "Dropped" : "Not finalized") : undefined;
+  // An open proposal needs no pill: its "Proposal" label says it.
+  const state = task?.outcome === "chosen" ? "Chosen" : task?.outcome === "dropped" ? "Dropped" : undefined;
   return {
     defaultOpen: open,
     forceOpen: !!a.editor,
     tile: {
       domId: a.domId, time: a.time, icon, title, warn: !proposed && open,
       menu: [...doneItem, ...chooseItem, ...a.menu],
-      meta: [proposed ? undefined : done ? "Done" : "To-do", what, range, who ? gapLabel(who, a.groups, start ?? date ?? "")?.label : undefined, priority ? `${PRIORITY_LABELS[priority]} priority` : undefined].filter(Boolean).join(" · "),
+      kind: proposed ? "Proposal" : "To-do",
+      meta: [!proposed && done ? "Done" : undefined, what, range, who ? gapLabel(who, a.groups, start ?? date ?? "")?.label : undefined, priority ? `${PRIORITY_LABELS[priority]} priority` : undefined].filter(Boolean).join(" · "),
       className: `tl-item${proposed ? " tl-proposed" : ""}${done ? " is-done" : ""}`,
       headerEnd: proposed ? (
         <span className="tl-proposed-head">
-          <span className="proposed-pill" data-outcome={task!.outcome}>{state}</span>
+          {state && <span className="proposed-pill" data-outcome={task!.outcome}>{state}</span>}
           <VoteButtons id={id} title={title} task={task!} pending={a.pendingVotes[id]} onVote={a.onVote} />
         </span>
       ) : undefined,
