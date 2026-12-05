@@ -110,6 +110,11 @@ export function useTasks(slug: string, today: string) {
     [voteMut, slug, code]
   );
 
+  const addCommentMut = useMutation(api.comments.addComment);
+  const removeCommentMut = useMutation(api.comments.removeComment);
+  const addComment = useCallback((itemId: string, text: string) => addCommentMut({ slug, code, itemId, text }), [addCommentMut, slug, code]);
+  const removeComment = useCallback((commentId: string) => removeCommentMut({ slug, code, commentId }), [removeCommentMut, slug, code]);
+
   // Choose or drop a proposed item (closing it), or reopen it with null.
   const setOutcome = useCallback(
     (key: string, outcome: Outcome | null) => {
@@ -126,5 +131,5 @@ export function useTasks(slug: string, today: string) {
   // False until the first answer arrives (the tasks are just empty meanwhile).
   const loaded = result !== undefined;
 
-  return { tasks, loaded, ticks, done, setDone, setDue, toggleTick, toggleActionItem, vote, pendingVotes, setOutcome };
+  return { tasks, loaded, ticks, done, setDone, setDue, toggleTick, toggleActionItem, vote, pendingVotes, setOutcome, addComment, removeComment };
 }

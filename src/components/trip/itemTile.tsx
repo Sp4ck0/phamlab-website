@@ -5,6 +5,7 @@ import type { TileMenuItem } from "./TileMenu";
 import type { TimelineTileProps } from "./TimelineTile";
 import { TransportBody } from "./TransportBody";
 import { HotelBody } from "./HotelCard";
+import { ItemComments } from "./ItemComments";
 import { MODE_EMOJI, TAG_EMOJI, plain } from "../../lib/calendar";
 import { flightId, fmtShort, gapLabel, mergeFlightsByRoute, mergeHotelsByName } from "../../lib/tripLogic";
 import { PRIORITY_LABELS, coversDay, voteTally } from "../../lib/tasks";
@@ -157,7 +158,7 @@ export function describeItemTile(a: ItemTileArgs): DescribedItem {
       domId: a.domId, time: a.time, conflict: a.conflict, icon, title, warn: !proposed && open,
       menu: [...doneItem, ...chooseItem, ...a.menu],
       kind: proposed ? "Proposal" : "To-do",
-      meta: [!proposed && done ? "Done" : undefined, a.showDay ? undefined : task?.choice?.question, what, range, who ? gapLabel(who, a.groups, start ?? date ?? "")?.label : undefined, priority ? `${PRIORITY_LABELS[priority]} priority` : undefined].filter(Boolean).join(" · "),
+      meta: [!proposed && done ? "Done" : undefined, a.showDay ? undefined : task?.choice?.question, what, range, who ? gapLabel(who, a.groups, start ?? date ?? "")?.label : undefined, priority ? `${PRIORITY_LABELS[priority]} priority` : undefined, task?.comments?.length ? `💬 ${task.comments.length}` : undefined].filter(Boolean).join(" · "),
       className: `tl-item${proposed ? " tl-proposed" : ""}${done ? " is-done" : ""}`,
       headerEnd: proposed ? (
         <span className="tl-proposed-head">
@@ -195,6 +196,7 @@ export function describeItemTile(a: ItemTileArgs): DescribedItem {
           ) : (
             linked && <p className="cmeta tl-linked">In the itinerary.</p>
           )}
+          {proposed && <ItemComments itemId={id} title={title} comments={task!.comments ?? []} />}
         </>
       ),
     },

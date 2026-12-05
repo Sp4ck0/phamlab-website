@@ -40,6 +40,7 @@ import { findAct } from "../../lib/findAct";
 import { InlineDiff } from "./InlineDiff";
 import { CALENDAR_NAMES, calendarLink, useCalendarApp } from "../../lib/calendarApp";
 import { describeItemTile, linkedItems } from "./itemTile";
+import { CommentList } from "./ItemComments";
 import { ActionItemEditor } from "./ActionItemEditor";
 import type { ActionItemFields } from "../../hooks/useActionItemEdits";
 
@@ -309,6 +310,7 @@ export function DayCard({
               {t.outcome === "chosen" ? " · Chosen" : ""}
             </div>
           )}
+          {t.kind === "proposed" && <CommentList comments={t.comments ?? []} />}
         </div>
       </details>
     );

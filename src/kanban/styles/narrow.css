@@ -10,6 +10,22 @@
 
   .top {
     padding: 14px 16px 12px;
+    gap: 12px;
+  }
+  /* The board's name has its own line; Categories starts the next one, with
+     the other buttons to its right, wrapping among themselves. */
+  .top__brand {
+    display: contents;
+  }
+  .top__brand h1 {
+    flex-basis: 100%;
+  }
+  .top__brand .notify {
+    align-self: flex-start;
+  }
+  .top__tools {
+    flex: 1;
+    min-width: 0;
   }
 
   /* One lane at a time, chosen from the tabs. */
