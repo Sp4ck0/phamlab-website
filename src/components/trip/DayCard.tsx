@@ -321,7 +321,9 @@ export function DayCard({
     lodging: gapsOnly && gaps?.lodging?.done ? undefined : gaps?.lodging,
   });
   // Proposals that clash with the plan, and what each clashing tile says it clashes with.
-  const conflicts = timelineConflicts(entries, d.date);
+  // Only gaps hides the activities, but a proposal still clashes with them.
+  const planned = gapsOnly ? buildTimeline({ date: d.date, hotels: [], flights: flightChanges, acts: actRows, gaps: [], tour: false, items: dayItems }) : entries;
+  const conflicts = timelineConflicts(planned, d.date);
   const clashName = (e: TimelineEntry) =>
     e.kind === "activity" ? `${e.time} ${plain(actParts(e.row.item).text)}`
     : e.kind === "transport" ? `${e.time} ${e.change.item.route}`
@@ -329,7 +331,7 @@ export function DayCard({
     : "";
   const clashText = (key: string) => {
     const others = conflicts.get(key);
-    return others && `Clashes with ${others.map((o) => clashName(entries.find((e) => e.key === o)!)).join(", ")}`;
+    return others && `Clashes with ${others.map((o) => clashName(planned.find((e) => e.key === o)!)).join(", ")}`;
   };
   // Where the current time falls among the timed tiles (activities and timed transport).
   const nowPos = isToday ? nowPosition(d, now, timelineSpans(entries, d)) : null;
