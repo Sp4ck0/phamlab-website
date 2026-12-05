@@ -6,6 +6,8 @@ import { AllDayField, DetailsField, PlacesField, TimeFields, TitleField, TypeFie
 import { isTouch, sameIds, whoIds } from "./editText";
 
 interface Props {
+  /** The sheet's heading. */
+  title?: string;
   /** The title. */
   initial: string;
   /** The supporting line under the title, or none. */
@@ -35,7 +37,7 @@ interface Props {
 // Edits one activity: title, timing (all day, or a time and an end time), who, places,
 // description and type. The end time isn't shown on the card; it sets when the Add to
 // Google Calendar event ends.
-export function ActivityEditor({ initial, initialDescription, initialPlaces, initialTime, initialEndTime, initialAllDay = false, initialWho, groups = [], initialTag, onSave, onCancel, onDelete, openedAct, fromProposal = false }: Props) {
+export function ActivityEditor({ title = "Edit activity", initial, initialDescription, initialPlaces, initialTime, initialEndTime, initialAllDay = false, initialWho, groups = [], initialTag, onSave, onCancel, onDelete, openedAct, fromProposal = false }: Props) {
   // What the person opened, kept even if the day updates underneath: saving sends only what
   // differs from this, and a delete is checked against it, not the current row.
   const [start] = useState(() => ({
@@ -84,10 +86,10 @@ export function ActivityEditor({ initial, initialDescription, initialPlaces, ini
 
   return (
     <EditSheet
-      title="Edit activity"
+      title={title}
       dirty={dirty}
       canSave={!!text.trim()}
-      autoFocus={!isTouch()}
+      autoFocus={!initial || !isTouch()}
       onSave={save}
       onClose={onCancel}
       remove={

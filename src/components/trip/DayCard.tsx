@@ -2,7 +2,7 @@ import { Fragment, type MouseEvent, useEffect, useLayoutEffect, useRef, useState
 import type { Act, ActionItem, Group, LegColor, Outcome, Place, ResolvedDay, Status, Task, Vote, ActTiming } from "../../lib/types";
 import { diffLines, pairRewrites, type Change } from "../../lib/changeDiff";
 import { MAPS_PIN_ICON, focusOnMap, glanceOnMap, googleMapsUrl, placeKey } from "../../lib/mapPoints";
-import { COUNTRY, DOW, MON, actParts, mergeFlightsByRoute, mergeHotelsByName } from "../../lib/tripLogic";
+import { COUNTRY, DOW, MON, actParts, flightTileKey, mergeFlightsByRoute, mergeHotelsByName } from "../../lib/tripLogic";
 import type { FlightGroup, HotelGroup } from "../../lib/tripLogic";
 import { TransportBody } from "./TransportBody";
 import { HotelBody } from "./HotelCard";
@@ -42,6 +42,7 @@ import { CALENDAR_NAMES, calendarLink, useCalendarApp } from "../../lib/calendar
 import { describeItemTile, linkedItems } from "./itemTile";
 import { CommentList } from "./ItemComments";
 import { useItemEditing } from "./itemEditingContext";
+import { useEntryEditing, type EntryKind } from "./entryEditingContext";
 
 // What a line is, for telling an edited line from an untouched one (not its
 // ids or ticks, which change without the content changing).
@@ -149,6 +150,7 @@ export function DayCard({
   // The activity being edited, as it was when opened, and the row it was on (lib/findAct).
   const [editingAct, setEditingAct] = useState<{ act: Act; row: number } | null>(null);
   const itemEditor = useItemEditing();
+  const entryEditor = useEntryEditing();
   // A pinned trip map flies to the place of the tile under the pointer (or keyboard focus) once it
   // has stayed there a moment, so sweeping across the list doesn't send the map hopping.
   const glanceTimer = useRef<number | undefined>(undefined);
@@ -429,8 +431,27 @@ export function DayCard({
     icon: s === "booked" ? "uncheck" : "check",
     onSelect: () => onToggle(ids, s),
   });
-  // Hotels and transport can't be edited here yet: say how, rather than offer nothing.
-  const editViaAi: TileMenuItem[] = onEditActivity ? [{ label: "Edit via the AI connector", icon: "edit", disabled: true }] : [];
+  // Edit for a hotel or transport tile: one per booking, when it stands for more than one traveler's.
+  const editEntry = (ids: string[], open?: (id: string) => void): TileMenuItem[] => {
+    if (!open) return [];
+    const bookings = new Map(ids.map((id) => [id.split("|").at(-1)!, id]));
+    return [...bookings].map(([who, id]) => ({
+      label: bookings.size === 1 ? "Edit" : `Edit (${who.split("+").map((w) => groups.find((g) => g.id === w)?.name ?? "everyone").join(", ")})`,
+      icon: "edit" as const,
+      onSelect: () => open(id),
+    }));
+  };
+  const adding: { kind: EntryKind; label: string }[] = [
+    { kind: "activity", label: "Activity" },
+    { kind: "hotel", label: "Hotel" },
+    { kind: "transport", label: "Transport" },
+  ];
+  const addButton = (kind: EntryKind, label: string, route?: string) =>
+    entryEditor && (
+      <button type="button" className="add-btn" onClick={() => entryEditor.add(kind, d.date, route)}>
+        {label}
+      </button>
+    );
   // Each hop's "Add to … Calendar" (the buttons that used to sit on the hop rows).
   const transportCalendarItems = (g: FlightGroup, param: Record<string, string>): TileMenuItem[] => {
     const link = shareUrl(slug, param);
@@ -466,7 +487,7 @@ export function DayCard({
           title,
           menu: [
             bookedItem(g.srcs, s),
-            ...editViaAi,
+            ...editEntry(g.srcs, entryEditor?.editHotel),
             ...(chosen ? [...mapsItem(place), ...rideItems(place)] : []),
             copyItem({ day: d.date, tile: g.srcs[0] }),
             ...(g.phone ? [{ label: `Call ${g.phone}`, icon: "phone" as const, href: phoneHref(g.phone), sameTab: true }] : []),
@@ -510,7 +531,7 @@ export function DayCard({
           now: !!live, progress: live?.progress,
           menu: [
             bookedItem(g.ids, s),
-            ...editViaAi,
+            ...editEntry(g.ids, entryEditor ? (id: string) => entryEditor.editTransport(id, flightTileKey(g)) : undefined),
             copyItem({ day: d.date, tile: g.ids[0] }),
             ...(ticket ? [{ label: "Ticket", icon: "ticket" as const, href: ticket }] : []),
             ...(search ? [{ label: "Search this route", icon: "search" as const, href: search }] : []),
@@ -540,6 +561,7 @@ export function DayCard({
         tile: {
           // One line: the amber label is the title (a title saying the same thing again was redundant).
           icon: "🗓️", title: <TileStatePill state="needed" label="Not planned" />, label: "Not planned", expandable: false, warn: true, className: "tl-gap tl-plan miss",
+          headerEnd: addButton("activity", "+ Add activity"),
           children: null,
         },
       };
@@ -551,7 +573,12 @@ export function DayCard({
           ? { time: ALL_DAY, icon: "🏨", title: "No lodging needed", expandable: false, className: "tl-gap tl-lodging", children: null }
           : {
               time: ALL_DAY, icon: "🏨", title: "Hotel to be decided", warn: true, className: "tl-gap tl-lodging miss", headerEnd: <TileStatePill state="needed" label="None entered" />,
-              children: <div className="cmeta">Add a hotel to the itinerary, or tick it as not needed in Action Items.</div>,
+              children: (
+                <>
+                  <div className="cmeta">Add a hotel to the itinerary, or tick it as not needed in Action Items.</div>
+                  {addButton("hotel", "+ Add hotel")}
+                </>
+              ),
             },
       };
     }
@@ -560,7 +587,13 @@ export function DayCard({
         key: entry.key, ghost: false, defaultOpen: true,
         tile: {
           icon: "↔️", title: entry.task.title, warn: true, className: "tl-gap miss", headerEnd: <TileStatePill state="needed" label="None entered" />,
-          children: <div className="cmeta">Add it to the itinerary, or dismiss it in Action Items.</div>,
+          children: (
+            <>
+              <div className="cmeta">Add it to the itinerary, or dismiss it in Action Items.</div>
+              {/* The task's key ends "|t|From → To". */}
+              {addButton("transport", "+ Add transport", entry.task.key.split("|t|")[1])}
+            </>
+          ),
         },
       };
     }
@@ -767,6 +800,7 @@ export function DayCard({
           ...(expanded && liveTiles.length > 1
             ? [{ label: anyClosed ? "Expand all" : "Collapse all", icon: anyClosed ? ("expand" as const) : ("collapse" as const), onSelect: () => tiles.setMany(liveTiles.map((x) => idOf(x.key)), anyClosed) }]
             : []),
+          ...(entryEditor ? adding.map((a) => ({ label: `Add ${a.label.toLowerCase()}`, icon: "add" as const, onSelect: () => entryEditor.add(a.kind, d.date) })) : []),
           copyItem({ day: d.date }),
           ...(photo?.credit
             ? [photo.credit.uri
@@ -823,6 +857,14 @@ export function DayCard({
           )}
 
 
+
+          {entryEditor && (
+            <div className="day-add" role="group" aria-label="Add to this day">
+              {adding.map((a) => (
+                <Fragment key={a.kind}>{addButton(a.kind, `+ ${a.label}`)}</Fragment>
+              ))}
+            </div>
+          )}
 
           {dayTodos.length > 0 && (
             <div className="day-todos">

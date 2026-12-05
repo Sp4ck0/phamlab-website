@@ -158,3 +158,53 @@ export function TypeField({ tag, setTag }: { tag: string; setTag: (v: string) =>
     </label>
   );
 }
+
+export function TextField({ label, value, onChange, type = "text", name, maxLength, placeholder, inputMode }: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  type?: "text" | "time" | "tel" | "url";
+  // The accessible name, when the visible label alone doesn't say which one.
+  name?: string;
+  maxLength?: number;
+  placeholder?: string;
+  inputMode?: "decimal";
+}) {
+  return (
+    <label className="ai-field">
+      <span className="ai-label">{label}</span>
+      <input className="ai-input" type={type} aria-label={name ?? label} maxLength={maxLength} placeholder={placeholder} inputMode={inputMode} value={value} onChange={(e) => onChange(e.target.value)} />
+    </label>
+  );
+}
+
+export function DateField({ label, value, onChange, min, max, name }: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  min?: string;
+  max?: string;
+  name?: string;
+}) {
+  return (
+    <label className="ai-field">
+      <span className="ai-label">{label}</span>
+      <input className="ai-input" type="date" aria-label={name ?? label} min={min} max={max} value={value} onChange={(e) => onChange(e.target.value)} />
+    </label>
+  );
+}
+
+export function StatusField({ status, onChange }: { status: "booked" | "needed" | ""; onChange: (v: "booked" | "needed") => void }) {
+  return (
+    <div className="ai-row">
+      <span className="ai-label">Booking</span>
+      <div className="ai-who" role="group" aria-label="Booking">
+        {(["needed", "booked"] as const).map((s) => (
+          <button key={s} type="button" className="ai-chip" aria-pressed={status === s} onClick={() => onChange(s)}>
+            {s === "booked" ? "Booked" : "Not booked"}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
