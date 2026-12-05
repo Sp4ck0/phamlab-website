@@ -314,6 +314,8 @@ export function DayCard({
     // not dropped) stands in for it: the day is still a gap in Action Items, but the tile would
     // contradict the proposals right next to it.
     plan: !!gaps?.plan && !dayItems.some((x) => x.task?.outcome !== "dropped"),
+    // A night ticked as needing no lodging is not a gap, so Only gaps leaves it out.
+    lodging: gapsOnly && gaps?.lodging?.done ? undefined : gaps?.lodging,
   });
   // Where the current time falls among the timed tiles (activities and timed transport).
   const nowPos = isToday ? nowPosition(d, now, timelineSpans(entries, d)) : null;
@@ -495,6 +497,17 @@ export function DayCard({
           icon: "🗓️", title: <TileStatePill state="needed" label="Not planned" />, label: "Not planned", expandable: false, warn: true, className: "tl-gap tl-plan miss",
           children: null,
         },
+      };
+    }
+    if (entry.kind === "lodging") {
+      return {
+        key: entry.key, ghost: false, defaultOpen: !entry.done,
+        tile: entry.done
+          ? { time: ALL_DAY, icon: "🏨", title: "No lodging needed", expandable: false, className: "tl-gap tl-lodging", children: null }
+          : {
+              time: ALL_DAY, icon: "🏨", title: "Hotel to be decided", warn: true, className: "tl-gap tl-lodging miss", headerEnd: <TileStatePill state="needed" label="None entered" />,
+              children: <div className="cmeta">Add a hotel to the itinerary, or tick it as not needed in Action Items.</div>,
+            },
       };
     }
     if (entry.kind === "gap") {

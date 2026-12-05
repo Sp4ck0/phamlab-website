@@ -2204,3 +2204,18 @@ test('the day scrubber peeks its knob when it first shows, and a quick tap on th
     under.remove();
   }
 });
+
+test('a night with no hotel shows a hotel tile, which says none is needed once ticked', async () => {
+  const { resolveDays } = await import('../../lib/tripLogic.ts');
+  const [d] = resolveDays({ days: [{ ...day, hotels: [], flights: [], acts: [] }] });
+  const tile = async (lodging, gapsOnly = false) => {
+    const view = mount(React.createElement(DayCard, { ...props, day: d, expanded: true, gapsOnly, gaps: { plan: false, transport: [], details: [], lodging } }));
+    try { return view.container.querySelector('.tl-lodging')?.textContent ?? null; } finally { view.close(); }
+  };
+  const open = await tile({ done: false });
+  assert.ok(open.includes('Hotel to be decided') && open.includes('None entered'));
+  const done = await tile({ done: true });
+  assert.ok(done.includes('No lodging needed') && !done.includes('None entered'));
+  assert.equal(await tile({ done: true }, true), null); // not a gap
+  assert.equal(await tile(undefined), null);
+});
