@@ -291,6 +291,25 @@ export function CardDrawer({
                 ))}
               </div>
 
+              {copy.categories.length > 0 && (
+                <div className="who__block">
+                  <span className="label">Category</span>
+                  <div className="seg seg--lanes" role="group" aria-label="Category">
+                    {copy.categories.map((c) => (
+                      <button
+                        key={c.id}
+                        data-on={card.category === c.id || undefined}
+                        aria-pressed={card.category === c.id}
+                        // Tapping the chosen one again clears it.
+                        onClick={() => onChange(card.id, { category: card.category === c.id ? null : c.id })}
+                      >
+                        {c.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="who__block">
                 <span className="label">{copy.weightLabel(raisedBy)}</span>
                 <div className="seg seg--weight" role="group" aria-label="Weight">
