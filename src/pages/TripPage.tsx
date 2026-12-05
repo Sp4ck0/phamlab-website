@@ -117,23 +117,25 @@ function TripPageEntry() {
       page.style.removeProperty("--pinned-map-h");
     };
   }, [pinned, side, hasTrip]);
+  // Bring the trip map into view: the Map tab on a phone; on desktop the map is already on the page, so
+  // scroll down to it, unless it is pinned (already in view).
+  const openMap = useCallback(() => {
+    if (!desktopRef.current) {
+      if (tabRef.current !== "map") setTab("map");
+    } else if (!pinnedRef.current) document.getElementById(TRIP_MAP_ID)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [setTab]);
   // "Show on the trip map" from the agenda: on a phone open the Map tab, then hand it the place once it
   // is there; on desktop the map is already on the page (it shows the place itself), so scroll down to it.
   const pendingMapKey = useRef<string | null>(null);
   useEffect(() => {
     const onFocus = (e: Event) => {
-      if (desktopRef.current) {
-        // A pinned map is already in view.
-        if (!pinnedRef.current) document.getElementById(TRIP_MAP_ID)?.scrollIntoView({ behavior: "smooth", block: "start" });
-        return;
-      }
-      if (tabRef.current === "map") return;
-      pendingMapKey.current = (e as CustomEvent<string>).detail;
-      setTab("map");
+      // The map isn't there to take the place until its tab is open (desktop shows it itself).
+      if (!desktopRef.current && tabRef.current !== "map") pendingMapKey.current = (e as CustomEvent<string>).detail;
+      openMap();
     };
     window.addEventListener(MAP_FOCUS_EVENT, onFocus);
     return () => window.removeEventListener(MAP_FOCUS_EVENT, onFocus);
-  }, [setTab]);
+  }, [openMap]);
   useEffect(() => {
     if (tab !== "map" || !pendingMapKey.current) return;
     const key = pendingMapKey.current;
@@ -155,10 +157,8 @@ function TripPageEntry() {
     consumeMark(markFocus.nonce, BLINK_MS);
     setMarks((m) => addMarks(m, markFocus.target.places, markFocus.nonce, Date.now(), markFocus.target.icon));
     setFitMarks(markFocus.nonce);
-    if (desktopRef.current) {
-      if (!pinnedRef.current) document.getElementById(TRIP_MAP_ID)?.scrollIntoView({ behavior: "smooth", block: "start" });
-    } else if (tabRef.current !== "map") setTab("map");
-  }, [markFocus, consumeMark, setTab]);
+    openMap();
+  }, [markFocus, consumeMark, openMap]);
   // show_on_map: open the map like a mark does and have it fit these places, adding nothing.
   const [mapView, setMapView] = useState<{ nonce: string; places: Place[] } | null>(null);
   const { focus: viewFocus, consume: consumeView } = useAiFocus("mapView");
@@ -166,10 +166,8 @@ function TripPageEntry() {
     if (!viewFocus) return;
     consumeView(viewFocus.nonce, BLINK_MS);
     setMapView({ nonce: viewFocus.nonce, places: viewFocus.target.places });
-    if (desktopRef.current) {
-      if (!pinnedRef.current) document.getElementById(TRIP_MAP_ID)?.scrollIntoView({ behavior: "smooth", block: "start" });
-    } else if (tabRef.current !== "map") setTab("map");
-  }, [viewFocus, consumeView, setTab]);
+    openMap();
+  }, [viewFocus, consumeView, openMap]);
   const aiReading = useAiReading(slug);
   // clear_map_markers: drop every mark (itinerary pins aren't marks) and tell the AI how many went.
   const { code } = useAccessCode();
