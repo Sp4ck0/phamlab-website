@@ -118,7 +118,7 @@ export type Tag = "" | "move" | "transit" | "event" | undefined;
 export type Act = string | { tag?: string; time?: string; endTime?: string; allDay?: boolean; text: string; description?: string; places?: Place[]; fromItem?: string; who?: Who };
 /** A change to an activity from the editor besides its text and places: each field undefined = unchanged, null = cleared
  *  (the timing, and its description; for `who`, null = everyone). */
-export type ActTiming = { time?: string | null; endTime?: string | null; allDay?: boolean; description?: string | null; who?: string[] | null };
+export type ActTiming = { time?: string | null; endTime?: string | null; allDay?: boolean; description?: string | null; who?: string[] | null; tag?: string | null };
 
 export interface TourDetails {
   summary: string;

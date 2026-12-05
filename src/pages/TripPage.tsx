@@ -7,6 +7,7 @@ import { AlertsPanel } from "../components/trip/AlertsPanel";
 import { DetailedView } from "../components/trip/DetailedView";
 import type { DaysControl } from "../components/trip/DetailedView";
 import { ActionItems } from "../components/trip/ActionItems";
+import { ItemEditingProvider } from "../components/trip/ItemEditing";
 import { TripMap } from "../components/trip/TripMap";
 import { TripNote } from "../components/trip/TripNote";
 import { TripEntryBoundary } from "../components/trip/TripEntryBoundary";
@@ -17,6 +18,8 @@ import { useTasks } from "../hooks/useTasks";
 import { useShareLinkFocus } from "../hooks/useShareLinkFocus";
 import { useActionItemEdits } from "../hooks/useActionItemEdits";
 import { useActivityEdits } from "../hooks/useActivityEdits";
+import { useEntryEdits } from "../hooks/useEntryEdits";
+import { EntryEditingProvider } from "../components/trip/EntryEditing";
 import { useTripWeather } from "../hooks/useTripWeather";
 import { todayISO } from "../lib/dueDates";
 import { assignLegColors } from "../lib/tripLogic";
@@ -251,6 +254,7 @@ function TripPageEntry() {
   const placePhoto = useMemo(() => batchedPhotos((placeId: string) => placeId, (placeIds) => getPlacePhotos({ slug: slug || "", code, placeIds }), undefined, "place"), [getPlacePhotos, slug, code]);
   const itemTasks = useMemo(() => Object.fromEntries(tasks.filter((t) => t.key.startsWith("item:")).map((t) => [t.key.slice("item:".length), t])), [tasks]);
   const { updateActivity, removeActivity } = blockedWhileOffline(useActivityEdits(slug || ""), offline);
+  const entryEdits = blockedWhileOffline(useEntryEdits(slug || ""), offline);
   const weather = useTripWeather(slug);
   const weatherStops = useMemo(() => deriveWeatherStops(resolvedDays, weather), [resolvedDays, weather]);
 
@@ -317,18 +321,7 @@ function TripPageEntry() {
   // The High priority panel and the two lists (action items, proposed items): on desktop part of the one page,
   // on a phone the Tasks tab.
   const alerts = (
-  <AlertsPanel
-    tasks={tasks}
-    items={trip.actionItems || []}
-    groups={trip.groups}
-    tripStart={trip.days[0]?.date ?? today}
-    tripEnd={trip.days[trip.days.length - 1]?.date ?? today}
-    onSetDone={setDone}
-    onSetDue={setDue}
-    onAddItem={addItem}
-    onUpdateItem={updateItem}
-    onRemoveItem={removeItem}
-  />
+    <AlertsPanel tasks={tasks} items={trip.actionItems || []} groups={trip.groups} onSetDone={setDone} />
   );
   const taskLists = (
   <CommentsContext.Provider value={comments}>
@@ -340,11 +333,6 @@ function TripPageEntry() {
     today={today}
     defaultDue={trip.days[0]?.date ?? today}
     onSetDue={setDue}
-    tripStart={trip.days[0]?.date ?? today}
-    tripEnd={trip.days[trip.days.length - 1]?.date ?? today}
-    onAddItem={addItem}
-    onUpdateItem={updateItem}
-    onRemoveItem={removeItem}
     pendingVotes={pendingVotes}
     onVote={vote}
     onSetOutcome={setOutcome}
@@ -365,6 +353,34 @@ function TripPageEntry() {
 
   return (
     <PageShell>
+      <ItemEditingProvider
+        key={trip._id}
+        tasks={tasks}
+        items={trip.actionItems || []}
+        groups={trip.groups}
+        days={resolvedDays}
+        choices={trip.choices}
+        tripStart={trip.days[0]?.date ?? today}
+        tripEnd={trip.days[trip.days.length - 1]?.date ?? today}
+        defaultDue={trip.days[0]?.date ?? today}
+        onAddItem={addItem}
+        onUpdateItem={updateItem}
+        onRemoveItem={removeItem}
+        onSetDone={setDone}
+        onSetDue={setDue}
+      >
+      <EntryEditingProvider
+        key={trip._id}
+        days={trip.days}
+        groups={trip.groups}
+        ticks={ticks}
+        onAddActivity={entryEdits.addActivity}
+        onSaveStay={entryEdits.saveHotelStay}
+        onRemoveStay={entryEdits.removeHotelStay}
+        onSaveTransport={entryEdits.saveTransport}
+        onRemoveTransport={entryEdits.removeTransport}
+        onUnpromote={unpromoteItem}
+      >
       {offline && savedAt !== null && (
         <div className="offline-saved">Showing the copy saved on this device on {savedLabel(savedAt)}.</div>
       )}
@@ -429,9 +445,6 @@ function TripPageEntry() {
               onEditActivity={updateActivity}
               onRemoveActivity={removeActivity}
               itemTasks={itemTasks}
-              storedItems={trip.actionItems || []}
-              onUpdateItem={updateItem}
-              onRemoveItem={removeItem}
               onPromote={promoteItem}
               onUnpromote={unpromoteItem}
               onSetOutcome={setOutcome}
@@ -466,6 +479,8 @@ function TripPageEntry() {
 
         {(desktop || tab !== "notes") && <TripNote slug={slug || ""} />}
       </div>
+      </EntryEditingProvider>
+      </ItemEditingProvider>
     </PageShell>
   );
 }

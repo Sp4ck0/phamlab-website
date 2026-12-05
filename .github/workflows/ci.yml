@@ -23,6 +23,7 @@ jobs:
         with:
           repository: Sp4ck0/phamlab
           token: ${{ secrets.PHAMLAB_BACKEND_TOKEN }}
+          persist-credentials: false
           path: phamlab
 
       - uses: actions/setup-node@v4

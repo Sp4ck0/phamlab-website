@@ -18,6 +18,7 @@ import { useAccessibleTrips } from "./hooks/useAccessibleTrips";
 import { useAccessCode } from "./hooks/useAccessCode";
 import { useKanbanBoards } from "./kanban/useKanbanBoards";
 import { pickStartTab } from "./lib/lastTab";
+import { isOAuthReturn } from "./lib/plaidLink";
 import { RouteScrollPolicy } from "./components/trip/TripEntryBoundary";
 import { FollowAiEdits } from "./components/FollowAiEdits";
 import { AiFavicon } from "./components/AiFavicon";
@@ -41,6 +42,10 @@ function Home() {
   const isFinanceCode = useQuery(api.finance.checkFinanceAccess, code ? { code } : "skip");
   const isManagementCode = useQuery(api.management.checkManagementAccess, code ? { code } : "skip");
   const offline = useOffline();
+
+  // A bank that signed someone in on its own site sends them back to the site's address;
+  // the Transactions page picks up where Plaid Link left off.
+  if (isOAuthReturn(window.location.search)) return <Navigate to="/transactions" replace />;
 
   // Offline only trips can open (from the copies on this device), so go to the last one visited,
   // else the first saved one (or by the start-page choice); the trip page says when one isn't saved.

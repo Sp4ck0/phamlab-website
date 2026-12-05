@@ -74,7 +74,7 @@ export function participantLabel(p: { everyone: boolean; people: Group[] }): str
 // route/name/who is later edited its id changes and the check harmlessly
 // falls back to the data's own status.
 const whoKey = (who: Who) => [...(Array.isArray(who) ? who : [who])].sort().join("+");
-const hotelId = (date: string, h: Pick<Hotel, "name" | "who">) => `${date}|h|${h.name}|${whoKey(h.who)}`;
+export const hotelId = (date: string, h: Pick<Hotel, "name" | "who">) => `${date}|h|${h.name}|${whoKey(h.who)}`;
 export const flightId = (date: string, f: Pick<Flight, "route" | "who">) => `${date}|f|${f.route}|${whoKey(f.who)}`;
 
 export const statusOf = (ticks: Record<string, Status>, id: string, raw: Status): Status => ticks[id] ?? raw;
@@ -246,6 +246,10 @@ export interface FlightGroup {
 const segmentsKey = (segs?: Segment[]) =>
   (segs ?? []).map((s) => `${s.airline ?? s.carrier ?? ""}${s.number ?? ""}@${s.depart ?? ""}`).join(",");
 
+/** What makes two transport rows the same tile. */
+export const flightTileKey = (f: Pick<Flight, "mode" | "route" | "detail" | "segments">) =>
+  `${f.mode || "flight"}|${f.route}|${f.detail || ""}|${segmentsKey(f.segments)}`;
+
 export function mergeFlightsByRoute(
   allFlights: Flight[],
   date: string,
@@ -259,7 +263,7 @@ export function mergeFlightsByRoute(
     const id = flightId(date, f);
     const ids = Array.isArray(f.who) ? f.who : [f.who];
     const status = statusOf(ticks, id, f.status);
-    const key = `${f.mode || "flight"}|${f.route}|${f.detail || ""}|${segmentsKey(f.segments)}`;
+    const key = flightTileKey(f);
     if (byKey.has(key)) {
       const g = byKey.get(key)!;
       g.who.push(...ids);

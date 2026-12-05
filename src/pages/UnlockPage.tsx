@@ -32,11 +32,11 @@ export function UnlockPage() {
       setTimeout(() => setPaused(false), result.retryAfterSeconds * 1000);
       return;
     }
-    if (!result.valid) {
+    if (!result.valid || !result.session) {
       setError("That code didn't unlock anything — double check it and try again.");
       return;
     }
-    set(code);
+    set(result.session);
     if (result.trips.length > 0) {
       navigate(`/trip/${result.trips[0].slug}`);
     } else if (result.hasDatingAccess) {
