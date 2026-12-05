@@ -5,7 +5,6 @@ import { api } from "@convex/api";
 import type { Id } from "@convex/dataModel";
 import { useAccessCode } from "../hooks/useAccessCode";
 import { serverMessage } from "../lib/serverError";
-import { SettingsSection } from "./SettingsSection";
 
 type Connection = {
   _id: Id<"mcp_tokens">;
@@ -28,8 +27,8 @@ const day = (ms: number) => new Date(ms).toLocaleDateString(undefined, { month: 
 // The MCP server address: the Convex deployment's HTTP origin plus /mcp.
 const MCP_URL = `${String(import.meta.env.VITE_CONVEX_URL).replace(".convex.cloud", ".convex.site")}/mcp`;
 
-// How to connect an AI assistant, and the apps already connected. Renders
-// nothing when an admin hasn't enabled MCP for the viewer.
+// Rows for the AI assistants section: how to connect one, and the apps already
+// connected. Renders nothing when an admin hasn't enabled MCP for the viewer.
 export function McpTokens() {
   const { code } = useAccessCode();
   const args = code ? { code } : {};
@@ -66,7 +65,7 @@ export function McpTokens() {
   const access = info.mcpAccess === "write" ? "look up and edit your trips" : "look up your trips (read-only)";
 
   return (
-    <SettingsSection title="AI assistants">
+    <>
       <div className="setting-row" style={{ alignItems: "flex-start" }}>
         <div style={{ minWidth: 0, flex: 1 }}>
           <div className="setting-label">AI assistant access (MCP)</div>
@@ -121,6 +120,6 @@ export function McpTokens() {
           </button>
         </div>
       ))}
-    </SettingsSection>
+    </>
   );
 }

@@ -270,6 +270,14 @@ a{color:inherit}
 .settings-section__desc{margin-bottom:10px}
 .settings-card{border:1px solid var(--border);border-radius:12px;background:var(--card);padding:0 20px}
 .settings-card>.setting-row:first-child{border-top:0}
+.settings-section{scroll-margin-top:72px}
+.settings-page .sdek.notif-zone{margin:0}
+.setting-tag{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:var(--chip-bg);color:var(--text-secondary);font-size:11px;font-weight:500;white-space:nowrap;vertical-align:1px}
+.settings-page>.sdek .setting-tag{margin-left:0}
+.settings-jump{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.settings-jump .btn{flex:none}
+/* Phones: each control goes under its text instead of squeezing it. The notification rows already wrap or stack. */
+@media(max-width:560px){.settings-page .setting-row:not(.notif-add):not(.notif-boards):not(.notif-help){flex-direction:column;align-items:flex-start;gap:10px}}
 /* /manage → Google features */
 .gfeatures{max-width:560px}
 .gfeatures .settings-section{margin-top:20px}

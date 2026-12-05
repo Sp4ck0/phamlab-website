@@ -111,7 +111,7 @@ export function PushDevice({ channelIds }: { channelIds: string[] }) {
     <div className="setting-row" style={{ alignItems: "flex-start" }}>
       <div style={{ minWidth: 0 }}>
         <div className="setting-label">Get notifications on this device</div>
-        <div className="sdek">You'll get a push for the boards you choose below.</div>
+        <div className="sdek">You'll get a push for what you choose below.</div>
         {message && <div className="sdek" role="status">{message}</div>}
       </div>
       <button className="btn" disabled={busy} onClick={() => void turnOn()}>
