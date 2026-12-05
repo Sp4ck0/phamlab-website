@@ -2,48 +2,39 @@ import { ConvexError } from "convex/values";
 import { Fragment, type MouseEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Act, ActionItem, Group, LegColor, Outcome, Place, ResolvedDay, Status, Task, Vote, ActTiming } from "../../lib/types";
 import { diffLines, pairRewrites, type Change } from "../../lib/changeDiff";
-import { MAPS_PIN_ICON, focusOnMap, glanceOnMap, googleMapsUrl, placeKey } from "../../lib/mapPoints";
-import { COUNTRY, DOW, MON, actParts, flightTileKey, mergeFlightsByRoute, mergeHotelsByName } from "../../lib/tripLogic";
+import { MAPS_PIN_ICON, glanceOnMap } from "../../lib/mapPoints";
+import { COUNTRY, DOW, MON, actParts, mergeFlightsByRoute, mergeHotelsByName } from "../../lib/tripLogic";
 import type { FlightGroup, HotelGroup } from "../../lib/tripLogic";
-import { TransportBody } from "./TransportBody";
-import { HotelBody } from "./HotelCard";
-import { hotelHeader, isPlaceholderHotel, segmentsOf, transportHeader } from "../../lib/tileHeaders";
-import { copyShareLink, shareUrl } from "../../lib/shareLink";
-import { TileMenu, type TileMenuItem } from "./TileMenu";
-import { routeSearchUrl } from "../../lib/segments";
-import { RIDE_APPS, rideAppsFor, rideUrl } from "../../lib/rideHail";
-import { cachedLatLng, geocodePlace } from "../../hooks/useGeocodedPoints";
+import { TileMenu } from "./TileMenu";
 import { useDayDistances } from "../../hooks/useDayDistances";
 import { DistancePill } from "./DistancePill";
-import { ALL_DAY, OWN_CLICK, TileStatePill, TimelineTile, type TimelineTileProps, type TileState } from "./TimelineTile";
+import { OWN_CLICK, TimelineTile } from "./TimelineTile";
 import { buildTimeline, timelineConflicts, timelineSpans, type ActRow, type DayItem, type TimelineEntry } from "../../lib/timeline";
 import type { TileOpen } from "../../hooks/useTileOpen";
 import { countdownText, nextUp } from "../../lib/nextUp";
 import { useNow } from "../../lib/useNow";
-import { gapMinutes, hotelSearchUrl, phoneHref, stayInfo } from "../../lib/stay";
 import { TourBox } from "./TourBox";
 import { WeatherBlock } from "./WeatherBadge";
-import type { CityPhoto, CityPhotoFetcher, PlacePhotoFetcher } from "../../lib/cityPhoto";
-import type { TilePlace } from "../../hooks/usePlacePhotos";
-import { TAG_EMOJI, actUrl, hotelUrl, legUrl, plain, segmentUrl, zoneNow } from "../../lib/calendar";
+import type { CityPhotoFetcher, PlacePhotoFetcher } from "../../lib/cityPhoto";
+import { plain, zoneNow } from "../../lib/calendar";
 import { NOW_EMOJI, dayZone, nowPosition, untilText, viewerHint, type NowPosition } from "../../lib/nowMarker";
 import { sanitizeHtml } from "../../lib/sanitizeHtml";
 import type { DayWeather } from "../../lib/weather";
 import { useParams } from "react-router-dom";
-import { voteTally } from "../../lib/tasks";
 import type { DayGaps } from "../../lib/tasks";
 import { useShowAiFocus } from "../../hooks/useAiFocus";
 import { useUntilFound } from "../../hooks/useUntilFound";
 import { ActivityEditor } from "./ActivityEditor";
-import { ParticipantPill } from "./ParticipantPill";
-import { tileDomId } from "../../lib/tileId";
 import { findAct } from "../../lib/findAct";
 import { InlineDiff } from "./InlineDiff";
-import { CALENDAR_NAMES, calendarLink, useCalendarApp } from "../../lib/calendarApp";
-import { describeItemTile, linkedItems } from "./itemTile";
-import { CommentList } from "./ItemComments";
+import { useCalendarApp } from "../../lib/calendarApp";
+import { linkedItems } from "./itemTile";
 import { useItemEditing } from "./itemEditingContext";
 import { useEntryEditing, type EntryKind } from "./entryEditingContext";
+import { useCityPhoto } from "../../hooks/useCityPhoto";
+import { useStickyDayHeader } from "../../hooks/useStickyDayHeader";
+import { dayMenuItems } from "./dayMenuItems";
+import { dayTiles, type Described } from "./describeDayTile";
 
 // What a line is, for telling an edited line from an untouched one (not its
 // ids or ticks, which change without the content changing).
@@ -51,13 +42,8 @@ const actKey = (a: Act) => JSON.stringify(a);
 const flightKey = (g: FlightGroup) => JSON.stringify([g.mode, g.route, g.title, g.price, g.detail, g.legs, g.layovers, g.segments]);
 const hotelKey = (g: HotelGroup) => JSON.stringify([g.name, g.address, g.placeId, g.detail, g.checkIn, g.checkOut]);
 const unchanged = <T,>(items: T[]): Change<T>[] => items.map((item) => ({ item, state: "same" }));
-// A tile's places that can show a photo (those with a Google Place ID), each once.
-const photoPlacesOf = (places: Place[] | undefined): TilePlace[] => {
-  const seen = new Set<string>();
-  return (places ?? []).flatMap((p) => (p.placeId && !seen.has(p.placeId) && seen.add(p.placeId) ? [{ name: p.name, placeId: p.placeId }] : []));
-};
 
-interface Props {
+export interface Props {
   day: ResolvedDay;
   // How this day looked before an AI edit, to show what changed (see useRecentChanges).
   changedFrom?: ResolvedDay;
@@ -189,55 +175,9 @@ export function DayCard({
       </span>
     </li>
   );
-  // The city's photo, asked for once the day's header nears the screen (each city once per page),
-  // so a page view pays only for the days someone scrolls to.
   const headRef = useRef<HTMLHeadingElement>(null);
-  const [photo, setPhoto] = useState<CityPhoto | null>(null);
-  useEffect(() => {
-    const el = headRef.current;
-    if (!el || !cityPhoto || typeof IntersectionObserver === "undefined") return;
-    let live = true;
-    const seen = new IntersectionObserver((hits) => {
-      if (!hits.some((h) => h.isIntersecting)) return;
-      seen.disconnect();
-      void cityPhoto(d.city, d.country).then((p) => live && setPhoto(p));
-    }, { rootMargin: "300px 0px" });
-    seen.observe(el);
-    return () => { live = false; seen.disconnect(); };
-  }, [cityPhoto, d.city, d.country]);
-  // On a phone the header pins under the date strip while its day scrolls by. It is marked
-  // (data-stuck) while pinned, so the tiles fade as they slide under it instead of being cut off
-  // at its edge (CSS). It pins somewhere between the strip's bottom (--daynav-bottom, the bars shown)
-  // and the site's top bar (the bars slid away), moving with the scroll in between. One observer per
-  // end, each with its top edge 1px below that line: a header cut off at either is pinned.
-  useEffect(() => {
-    const el = headRef.current;
-    if (!el || typeof IntersectionObserver === "undefined") return;
-    let observers: IntersectionObserver[] = [];
-    const watch = () => {
-      observers.forEach((o) => o.disconnect());
-      const shown = parseFloat(window.getComputedStyle(document.documentElement).getPropertyValue("--daynav-bottom")) || 0;
-      const bar = Math.max(0, document.querySelector(".mobile-topbar")?.getBoundingClientRect().bottom ?? 0);
-      const cut = new Map<number, boolean>();
-      observers = [...new Set([shown, bar])].map((line) => {
-        const io = new IntersectionObserver((hits) => {
-          const hit = hits[hits.length - 1];
-          // Cut off at the top, not at the bottom of the screen.
-          cut.set(line, !!hit && hit.isIntersecting && hit.intersectionRatio < 1 && hit.boundingClientRect.top < (hit.rootBounds?.top ?? line + 1));
-          if ([...cut.values()].some(Boolean)) el.dataset.stuck = "";
-          else delete el.dataset.stuck;
-        }, { rootMargin: `${-(line + 1)}px 0px 0px 0px`, threshold: [0, 1] });
-        io.observe(el);
-        return io;
-      });
-    };
-    watch();
-    window.addEventListener("resize", watch);
-    return () => {
-      observers.forEach((o) => o.disconnect());
-      window.removeEventListener("resize", watch);
-    };
-  }, []);
+  const photo = useCityPhoto(headRef, cityPhoto, d.city, d.country);
+  useStickyDayHeader(headRef);
   // A collapsed panel is hidden="until-found": still in the page, so Ctrl+F finds its text,
   // and a match opens the day.
   const panelRef = useUntilFound(expanded, onExpandedChange);
@@ -282,29 +222,6 @@ export function DayCard({
     .map((i) => ({ id: i.id, todo: i, time: i.date === d.date ? i.time : undefined }));
   const openTodos = dayTodos.filter((x) => !actionItemsDone[x.id]);
   const doneTodos = dayTodos.filter((x) => actionItemsDone[x.id]);
-  // An entry approved from an item: what was weighed and how the votes went, folded away at the end of the tile.
-  const history = (fromItem?: string) => {
-    const t = fromItem ? itemTasks?.[fromItem] : undefined;
-    if (!fromItem || !t) return null;
-    const { yes, no } = voteTally(t, pendingVotes[fromItem]);
-    return (
-      <details className="tl-history">
-        <summary>History</summary>
-        <div className="tl-history-body">
-          <div className="cmeta"><b>{t.kind === "proposed" ? "Proposed as" : "From the to-do"}:</b> {plain(sanitizeHtml(t.title))}</div>
-          {t.detail && <div className="cmeta" dangerouslySetInnerHTML={{ __html: sanitizeHtml(t.detail) }} />}
-          {t.kind === "proposed" && (
-            <div className="cmeta">
-              {t.choice ? "Picks: " : "👍 "}{yes}{t.votes?.yes.length ? ` (${t.votes.yes.join(", ")})` : ""}
-              {t.choice ? "" : ` · 👎 ${no}${t.votes?.no.length ? ` (${t.votes.no.join(", ")})` : ""}`}
-              {t.outcome === "chosen" ? " · Chosen" : ""}
-            </div>
-          )}
-          {t.kind === "proposed" && <CommentList comments={t.comments ?? []} />}
-        </div>
-      </details>
-    );
-  };
   const actChanges = old ? diffLines(old.acts ?? [], d.acts ?? [], actKey) : unchanged(d.acts ?? []);
   // Edit buttons, share links and ids use an activity's real index; a ghost has none.
   let actIndex = 0;
@@ -369,79 +286,8 @@ export function DayCard({
   // The first activity a "now" line with no timed activity to sit beside goes above.
   const firstActKey = entries.find((e) => e.kind === "activity" && e.row.ai >= 0)?.key;
 
-  // How one tile reads: its header, whether it starts open (unresolved ones do: not booked, missing
-  // details, nothing entered), and what it shows when open. A removed ghost has no element id.
-  type Described = { key: string; ghost: boolean; defaultOpen: boolean; tile: Omit<TimelineTileProps, "open" | "onToggle" | "onReveal"> };
-  // The pieces of a card's "⋯" menu, which holds every action the card has.
-  const copyItem = (param: Record<string, string>): TileMenuItem => ({ label: "Copy link", icon: "link", onSelect: () => copyShareLink(slug, param) });
-  // "Add to Google Calendar" or "… Apple Calendar", as chosen in Settings; `what` names one hop.
-  const calendarItem = (url: string | null, what = ""): TileMenuItem[] =>
-    url ? [{ label: `Add ${what ? `${what} ` : ""}to ${CALENDAR_NAMES[calendarApp]}`, icon: "calendar", ...calendarLink(url, calendarApp) }] : [];
-  const onMapItems = (places: Place[]): TileMenuItem[] =>
-    places.flatMap((p) => (placeKey(p) ? [{ label: places.length > 1 ? `Show ${p.name} on the trip map` : "Show on the trip map", icon: "map" as const, onSelect: () => focusOnMap(p) }] : []));
-  // Opens a place in Google Maps (what the row's pin button did).
-  const mapsItem = (p: Place | undefined, label = "Open in Google Maps"): TileMenuItem[] => (p?.name ? [{ label, icon: "pin", href: googleMapsUrl(p) }] : []);
-  // "Grab to …" / "Uber to …" for a place, for the apps that work in this day's country (both
-  // countries on a travel day). Grab has no website, so it only shows on a touch device. The link
-  // needs coordinates: the trip map has usually looked them up already (a plain link); if not, the
-  // tap looks them up, and a second tap opens it if the browser blocked the new tab.
-  const rideApps = rideAppsFor([d.country, d.toCountry]);
-  const touch = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
-  // The label says "to location"; a card with several places names each one (cut short) instead.
-  // In China, where DiDi has no link that takes a destination, the item copies the name and opens DiDi.
-  const rideItems = (p: Place | undefined, several = false): TileMenuItem[] => {
-    if (!p?.name) return [];
-    const short = several ? (p.name.length > 22 ? `${p.name.slice(0, 21).trimEnd()}…` : p.name) : "";
-    return rideApps.filter((app) => app === "uber" || touch).flatMap((app): TileMenuItem[] => {
-      // DiDi takes no destination in a link, so the name goes on the clipboard to paste into its destination box.
-      if (app === "didi") {
-        return [{
-          label: `Copy ${short || "name"} & open DiDi`,
-          icon: "didi",
-          onSelect: async () => {
-            try {
-              await navigator.clipboard.writeText(p.name);
-            } catch {
-              return "Couldn't copy the name";
-            }
-            window.location.href = "diditaxi://";
-          },
-        }];
-      }
-      if (!placeKey(p)) return [];
-      const label = `${RIDE_APPS[app].label} to ${short || "location"}`;
-      const target = (at: { lat: number; lng: number }) => ({ ...at, name: p.name, address: p.address });
-      const known = cachedLatLng(p);
-      if (known) return [{ label, icon: app, href: rideUrl(app, target(known)), sameTab: app === "grab" }];
-      return [{
-        label,
-        icon: app,
-        onSelect: async () => {
-          const at = await geocodePlace(p);
-          if (!at) return "Couldn't find this place on the map";
-          const url = rideUrl(app, target(at));
-          if (app === "grab") window.location.href = url;
-          else if (!window.open(url, "_blank", "noopener")) return "Tap again to open Uber";
-        },
-      }];
-    });
-  };
-  // The booked toggle (the check that used to sit on the row).
-  const bookedItem = (ids: string[], s: Status): TileMenuItem => ({
-    label: s === "booked" ? "Mark as not booked" : "Mark as booked",
-    icon: s === "booked" ? "uncheck" : "check",
-    onSelect: () => onToggle(ids, s),
-  });
-  // Edit for a hotel or transport tile: one per booking, when it stands for more than one traveler's.
-  const editEntry = (ids: string[], open?: (id: string) => void): TileMenuItem[] => {
-    if (!open) return [];
-    const bookings = new Map(ids.map((id) => [id.split("|").at(-1)!, id]));
-    return [...bookings].map(([who, id]) => ({
-      label: bookings.size === 1 ? "Edit" : `Edit (${who.split("+").map((w) => groups.find((g) => g.id === w)?.name ?? "everyone").join(", ")})`,
-      icon: "edit" as const,
-      onSelect: () => open(id),
-    }));
-  };
+  const menu = dayMenuItems({ d, dayNumber, groups, slug, calendarApp, entryEditor, onToggle });
+  const { copyItem } = menu;
   const adding: { kind: EntryKind; label: string }[] = [
     { kind: "activity", label: "Activity" },
     { kind: "hotel", label: "Hotel" },
@@ -453,238 +299,11 @@ export function DayCard({
         {label}
       </button>
     );
-  // Each hop's "Add to … Calendar" (the buttons that used to sit on the hop rows).
-  const transportCalendarItems = (g: FlightGroup, param: Record<string, string>): TileMenuItem[] => {
-    const link = shareUrl(slug, param);
-    const { legs, segments } = segmentsOf(g);
-    const name = (from?: string, to?: string) => (segments.length + legs.length > 1 && from && to ? `${from} → ${to}` : "");
-    return [
-      ...segments.flatMap((seg, i) => calendarItem(segmentUrl(seg, g.mode, d, dayNumber, { first: i === 0, last: i === segments.length - 1, link }), name(seg.from, seg.to))),
-      ...legs.flatMap((leg, i) => calendarItem(legUrl(leg, i, legs.length, g.mode, d, dayNumber, g.detail, link), legs.length > 1 ? leg.route : "")),
-    ];
-  };
   // Where to save or delete it, looked up in the live days (`d` may be held at an older version for Follow AI edits).
   const openedNow = () => findAct((days?.find((x) => x.date === d.date) ?? d).acts ?? [], editingAct!.act, editingAct!.row);
-  const describe = (entry: Exclude<TimelineEntry, { kind: "tour" }>): Described => {
-    if (entry.kind === "hotel") {
-      const { item: g, state } = entry.change;
-      const s: Status = g.statuses.includes("needed") ? "needed" : "booked";
-      const stay = days ? stayInfo(days, dayNumber, g.name) : null;
-      // Moving hotels today: how long between leaving the other one and getting into this one.
-      const leaving = g.checkIn ? hotelGroups.find((o) => o !== g && o.checkOut && !o.checkIn && o.name !== g.name) : undefined;
-      const wait = leaving ? gapMinutes(leaving.checkOutTime, g.checkInTime) : null;
-      const gapAfter = leaving && wait !== null ? { name: leaving.name, minutes: wait, checkOutTime: leaving.checkOutTime } : undefined;
-      const unresolved = s === "needed" && !g.tentative;
-      const pill: TileState = g.tentative ? "maybe" : s;
-      const { title, meta } = hotelHeader(g, stay);
-      // A chosen hotel opens in Google Maps from the pin on its row; a placeholder has no place yet.
-      const place = { name: g.name, address: g.address, placeId: g.placeId };
-      const chosen = !isPlaceholderHotel(g);
-      return {
-        key: entry.key, ghost: state === "gone", defaultOpen: unresolved,
-        tile: {
-          domId: entry.domKey && tileDomId(rowId, entry.domKey), mapKey: chosen ? placeKey(place) : undefined, time: ALL_DAY, icon: "🏨", meta, change: state, warn: unresolved,
-          participants: state !== "gone" && <ParticipantPill who={g.who} groups={groups} date={d.date} />,
-          title,
-          menu: [
-            bookedItem(g.srcs, s),
-            ...editEntry(g.srcs, entryEditor?.editHotel),
-            ...(chosen ? [...mapsItem(place), ...rideItems(place)] : []),
-            copyItem({ day: d.date, tile: g.srcs[0] }),
-            ...(g.phone ? [{ label: `Call ${g.phone}`, icon: "phone" as const, href: phoneHref(g.phone), sameTab: true }] : []),
-            ...calendarItem(days ? hotelUrl(g.name, g.address, days, dayNumber, shareUrl(slug, { day: d.date, tile: g.srcs[0] })) : null),
-            ...(chosen ? onMapItems([place]) : []),
-            ...(s === "needed" && !g.tentative && !chosen && g.area
-              ? [{ label: "Search hotels here", icon: "search" as const, href: hotelSearchUrl(g.area, stay?.checkIn, stay?.checkOut) }]
-              : []),
-          ],
-          className: `tl-hotel${unresolved ? " miss" : ""}`, nextUpLine: upText(g.srcs),
-          photoPlaces: chosen ? photoPlacesOf([place]) : undefined,
-          distance: distancePill(entry.key),
-          headerEnd: <TileStatePill state={pill} label={pill === "needed" && !g.name ? "Not chosen" : undefined} />,
-          children: (
-            <>
-              <HotelBody g={g} status={s} stay={stay} gapAfter={gapAfter} groups={groups} date={d.date} days={days} dayNumber={dayNumber} actions={false} showWho={false} />
-              {history(g.fromItem)}
-            </>
-          ),
-        },
-      };
-    }
-    if (entry.kind === "transport") {
-      const { item: g, state } = entry.change;
-      const s: Status = g.statuses.includes("needed") ? "needed" : "booked";
-      const detailsMissing = !g.tentative && missingDetails(g);
-      const unresolved = !g.tentative && (s === "needed" || detailsMissing);
-      const pill: TileState = g.tentative ? "maybe" : s === "needed" ? "needed" : detailsMissing ? "details" : "booked";
-      const { icon, title, meta } = transportHeader(g);
-      const live = nowBits(entry.key);
-      const first = segmentsOf(g).segments[0];
-      const ticket = g.ticketUrl?.startsWith("https://") ? g.ticketUrl : undefined;
-      const ground = !!g.mode && g.mode !== "flight";
-      const search = ground && s === "needed" && !g.tentative && first?.from && first.to ? routeSearchUrl(first.from, first.to) : undefined;
-      return {
-        key: entry.key, ghost: state === "gone", defaultOpen: unresolved,
-        tile: {
-          domId: entry.domKey && tileDomId(rowId, entry.domKey), time: entry.time, conflict: clashText(entry.key), icon, title, meta, change: state, warn: unresolved,
-          participants: state !== "gone" && <ParticipantPill who={g.who} groups={groups} date={d.date} />,
-          className: `tl-transport${s === "needed" && !g.tentative ? " miss" : ""}${g.tentative ? " maybe" : ""}`, nextUpLine: upText(g.ids),
-          now: !!live, progress: live?.progress,
-          menu: [
-            bookedItem(g.ids, s),
-            ...editEntry(g.ids, entryEditor ? (id: string) => entryEditor.editTransport(id, flightTileKey(g)) : undefined),
-            copyItem({ day: d.date, tile: g.ids[0] }),
-            ...(ticket ? [{ label: "Ticket", icon: "ticket" as const, href: ticket }] : []),
-            ...(search ? [{ label: "Search this route", icon: "search" as const, href: search }] : []),
-            ...transportCalendarItems(g, { day: d.date, tile: g.ids[0] }),
-          ],
-          headerEnd: (
-            <>
-              {live?.pill}
-              <TileStatePill state={pill} />
-            </>
-          ),
-          children: (
-            <>
-              {clashNote(entry.key)}
-              <TransportBody group={g} groups={groups} day={d} dayNumber={dayNumber} actions={false} showWho={false} />
-              {history(g.fromItem)}
-            </>
-          ),
-        },
-      };
-    }
-    if (entry.kind === "item") return describeItem(entry);
-    if (entry.kind === "plan") {
-      // A row like any other on the rail, so an empty day reads as a gap in the plan, not a stray note.
-      return {
-        key: entry.key, ghost: false, defaultOpen: false,
-        tile: {
-          // One line: the amber label is the title (a title saying the same thing again was redundant).
-          icon: "🗓️", title: <TileStatePill state="needed" label="Not planned" />, label: "Not planned", expandable: false, warn: true, className: "tl-gap tl-plan miss",
-          headerEnd: addButton("activity", "+ Add activity"),
-          children: null,
-        },
-      };
-    }
-    if (entry.kind === "lodging") {
-      return {
-        key: entry.key, ghost: false, defaultOpen: !entry.done,
-        tile: entry.done
-          ? { time: ALL_DAY, icon: "🏨", title: "No lodging needed", expandable: false, className: "tl-gap tl-lodging", children: null }
-          : {
-              time: ALL_DAY, icon: "🏨", title: "Hotel to be decided", warn: true, className: "tl-gap tl-lodging miss", headerEnd: <TileStatePill state="needed" label="None entered" />,
-              children: (
-                <>
-                  <div className="cmeta">Add a hotel to the itinerary, or tick it as not needed in Action Items.</div>
-                  {addButton("hotel", "+ Add hotel")}
-                </>
-              ),
-            },
-      };
-    }
-    if (entry.kind === "gap") {
-      return {
-        key: entry.key, ghost: false, defaultOpen: true,
-        tile: {
-          icon: "↔️", title: entry.task.title, warn: true, className: "tl-gap miss", headerEnd: <TileStatePill state="needed" label="None entered" />,
-          children: (
-            <>
-              <div className="cmeta">Add it to the itinerary, or dismiss it in Action Items.</div>
-              {/* The task's key ends "|t|From → To". */}
-              {addButton("transport", "+ Add transport", entry.task.key.split("|t|")[1])}
-            </>
-          ),
-        },
-      };
-    }
-    const { item: a, state, ai, prev } = entry.row;
-    const { tag, text, description, places } = actParts(a);
-    const gone = state === "gone";
-    const live = nowBits(entry.key);
-    // The sentence is the row's title; its places open from the menu.
-    // With nothing more to open, the row has no chevron: it opens only for the editor, the
-    // description, or the History of an approved suggestion.
-    const fromItem = typeof a === "string" ? undefined : a.fromItem;
-    const hist = history(fromItem);
-    const title = plain(text);
-    // The description is not on the card: it is what the card opens to, above any History.
-    const sub = description ? plain(description) : "";
-    const named = (places ?? []).filter((p) => p.name);
-    const clash = clashNote(entry.key);
-    return {
-      key: entry.key, ghost: gone, defaultOpen: false,
-      tile: {
-        // An all-day activity reads All day, like a hotel.
-        domId: entry.domKey && tileDomId(rowId, entry.domKey), time: typeof a !== "string" && a.allDay ? ALL_DAY : entry.time,
-        conflict: clashText(entry.key),
-        participants: !gone && <ParticipantPill who={typeof a === "string" ? undefined : a.who} groups={groups} date={d.date} />,
-        mapKey: named.map(placeKey).find(Boolean),
-        // The tag (Food, Sightsee…) is the icon; its name is the icon's tooltip, not a second line.
-        icon: (tag && TAG_EMOJI[tag]) || "📍", iconLabel: tag, change: state, now: !!live,
-        label: title,
-        expandable: !!hist || !!sub || !!clash,
-        title: prev ? <InlineDiff prev={sanitizeHtml(actParts(prev).text)} next={sanitizeHtml(text)} paused={changePaused} ms={changeMs}>{title}</InlineDiff> : title,
-        menu: [
-          ...(onEditActivity ? [{ label: "Edit", icon: "edit" as const, onSelect: () => setEditingAct({ act: a, row: ai }) }] : []),
-          ...mapsItem(named[0], named.length > 1 ? `Open ${named[0]?.name} in Google Maps` : undefined),
-          ...rideItems(named[0], named.length > 1),
-          copyItem({ day: d.date, tile: `act:${ai}` }),
-          ...calendarItem(actUrl(a, d, dayNumber, ai, shareUrl(slug, { day: d.date, tile: `act:${ai}` }))),
-          ...named.slice(1).flatMap((p) => [...mapsItem(p, `Open ${p.name} in Google Maps`), ...rideItems(p, true)]),
-          ...onMapItems(named),
-        ],
-        distance: distancePill(entry.key),
-        headerEnd: live?.pill,
-        progress: live?.progress,
-        photoPlaces: photoPlacesOf(named),
-        children: sub || clash ? (
-          <>
-            {clash}
-            {sub && <p className="activity-desc">{sub}</p>}
-            {hist}
-          </>
-        ) : hist,
-      },
-    };
-  };
-  // A proposed item on the timeline, or a to-do in the day's block (itemTile.tsx, shared with the Proposed items list).
-  function describeItem(entry: Extract<TimelineEntry, { kind: "item" }>): Described {
-    const { id, task, todo } = entry.item;
-    const proposes = task?.proposes ?? todo?.proposes;
-    // A proposed hotel's or transport's own links (its Maps page, each hop's calendar).
-    const draftItems: TileMenuItem[] = !proposes
-      ? []
-      : proposes.type === "hotel"
-        ? (() => {
-            const place = { name: proposes.entry.name, address: proposes.entry.address, placeId: proposes.entry.placeId };
-            return isPlaceholderHotel(proposes.entry) ? [] : [...mapsItem(place, `Open ${place.name} in Google Maps`), ...rideItems(place), ...onMapItems([place])];
-          })()
-        : proposes.type === "transport"
-          ? transportCalendarItems({ ...proposes.entry, who: [proposes.entry.who].flat(), ids: [`item:${id}`], statuses: [proposes.entry.status] }, { task: `item:${id}` })
-          : [];
-    const places = task?.places ?? todo?.places;
-    const stored = itemEditor;
-    const x = describeItemTile({
-      item: entry.item, domId: tileDomId(rowId, entry.domKey), time: entry.time, conflict: clashText(entry.key), day: { day: d, dayNumber }, onDay: d.date,
-      groups, pendingVotes, onVote, done: !!actionItemsDone[id], linkedOn: linkedOn.get(id), promoteDays: [d.date],
-      onToggleActionItem, onPromote, onUnpromote, onSetOutcome,
-      menu: [
-        ...mapsItem((places ?? [])[0]),
-        ...rideItems((places ?? [])[0]),
-        stored
-          ? { label: "Edit", icon: "edit" as const, onSelect: () => stored.edit(id) }
-          : { label: task ? "Edit in list" : "Open in list", icon: task ? "edit" as const : "list" as const, onSelect: () => { if (slug) showFocus({ slug, target: { kind: "task", key: `item:${id}` }, nonce: `${Date.now()}` }); } },
-        // The way down to its row in the lists (the Tasks tab on a phone).
-        // A task pointer, not an action item one: the AI's action item pointer at a proposal comes back here.
-        ...(stored && slug ? [{ label: task ? "Show in proposed items" : "Show in action items", icon: "list" as const, onSelect: () => showFocus({ slug, target: { kind: "task", key: `item:${id}` }, nonce: `${Date.now()}` }) }] : []),
-        copyItem({ task: `item:${id}` }),
-        ...draftItems,
-        ...(stored ? [{ label: "Delete", onSelect: () => stored.remove(id) }] : []),
-      ],
-    });
-    return { key: entry.key, ghost: false, ...x, tile: { ...x.tile, photoPlaces: photoPlacesOf(places) } };
-  }
+  const { describe, describeItem } = dayTiles({
+    days, dayNumber, rowId, groups, changeMs, itemTasks, pendingVotes, onVote, actionItemsDone, onToggleActionItem, onEditActivity, onPromote, onUnpromote, onSetOutcome, d, changePaused, slug, menu, hotelGroups, missingDetails, linkedOn, entryEditor, itemEditor, showFocus, setEditingAct, upText, clashText, clashNote, nowBits, distancePill, addButton,
+  });
   // The open activity editor. It is a sheet of its own, so what happens to the day underneath
   // (an activity added above, the row moving) can't carry the typing to another activity.
   function activityEditor() {
