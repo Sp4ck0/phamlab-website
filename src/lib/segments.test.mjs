@@ -108,3 +108,24 @@ test('two different flights on the same route and day are not merged', () => {
   assert.equal(groups.length, 2);
   assert.deepEqual(groups[0].who, ['tony', 'an']);
 });
+
+test('a hop\'s calendar event carries its terminals and flight facts and the link, never the seat', () => {
+  const day = { date: '2026-11-04', city: 'Seattle', country: 'US' };
+  const seg = { ...overnight, fromTerminal: '2', toTerminal: '1', cabin: 'Economy', aircraft: 'Airbus A350', note: 'Synthetic note', seat: 'SYNTHSEAT' };
+  const url = segmentUrl(seg, 'flight', day, 3, { first: true, link: 'https://example.test/#/trip/x?day=2026-11-04' });
+  const q = new URL(url).searchParams;
+  assert.equal(q.get('location'), 'SEA, Terminal 2');
+  assert.equal(q.get('details'), [
+    'China Airlines CI 21', 'From: SEA, Terminal 2', 'To: TPE, Terminal 1', 'Cabin: Economy', 'Aircraft: Airbus A350', 'Synthetic note', '',
+    'Open in Pham Lab: https://example.test/#/trip/x?day=2026-11-04', 'Pham Lab · Day 3',
+  ].join('\n'));
+  assert.doesNotMatch(decodeURIComponent(url), /SYNTHSEAT/);
+});
+
+test('a very long note gives way so the link stays whole', () => {
+  const day = { date: '2026-11-04', city: 'Seattle', country: 'US' };
+  const url = segmentUrl({ ...overnight, note: 'x'.repeat(3000) }, 'flight', day, 0, { first: true, link: 'https://example.test/#/end' });
+  const details = new URL(url).searchParams.get('details');
+  assert.equal(Array.from(details).length, 1500);
+  assert.ok(details.endsWith('…\n\nOpen in Pham Lab: https://example.test/#/end\nPham Lab · Day 0'));
+});
