@@ -187,9 +187,10 @@ const where = (d: Pick<ResolvedDay, "city" | "country">) => [d.city, d.country].
 export const detailsFor = (dayNumber: number) => `Pham Lab · Day ${dayNumber}`;
 
 // Default length per tag, capped at the next timed act that day so back-to-back
-// events don't overlap in the calendar. An explicit endTime wins, but only when
-// it falls after the start on the same day.
-export function actWindow(a: Act, day: Pick<ResolvedDay, "acts">, index = -1): { start: Clock; end?: Clock; minutes: number } | null {
+// events don't overlap in the calendar. An explicit endTime wins unless it equals
+// the start; one earlier than the start is the next day. `endMinutes` is the end in
+// minutes from the day's midnight (past 1440 when it runs into the next day).
+export function actWindow(a: Act, day: Pick<ResolvedDay, "acts">, index = -1): { start: Clock; end?: Clock; minutes: number; endMinutes: number } | null {
   if (typeof a === "string") return null;
   const start = parseTime(a.time);
   if (!start) return null;
@@ -203,8 +204,10 @@ export function actWindow(a: Act, day: Pick<ResolvedDay, "acts">, index = -1): {
     break;
   }
   const explicitEnd = parseTime(a.endTime);
-  const end = explicitEnd && explicitEnd.h * 60 + explicitEnd.m > startMin ? explicitEnd : undefined;
-  return { start, end, minutes };
+  const endMin = explicitEnd ? explicitEnd.h * 60 + explicitEnd.m : startMin;
+  const end = explicitEnd && endMin !== startMin ? explicitEnd : undefined;
+  const endMinutes = !end ? startMin + minutes : endMin > startMin ? endMin : endMin + 24 * 60;
+  return { start, end, minutes, endMinutes };
 }
 
 export function actUrl(a: Act, day: ResolvedDay, dayNumber: number, index = -1): string | null {

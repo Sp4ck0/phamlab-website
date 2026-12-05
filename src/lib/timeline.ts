@@ -149,7 +149,7 @@ export function timelineSpans(entries: TimelineEntry[], day: Pick<ResolvedDay, "
   for (const e of entries) {
     if (e.kind === "activity" && e.domKey && e.minutes !== undefined) {
       const w = actWindow(e.row.item, day, e.row.ai);
-      if (w) out.push({ key: e.key, start: e.minutes, end: w.end ? w.end.h * 60 + w.end.m : e.minutes + w.minutes });
+      if (w) out.push({ key: e.key, start: e.minutes, end: w.endMinutes });
     } else if (e.kind === "transport" && e.domKey && e.minutes !== undefined) {
       out.push({ key: e.key, start: e.minutes, end: arrivalMinutes(e.change.item, day.date, e.minutes) });
     } else if (e.kind === "item" && e.minutes !== undefined) {
@@ -179,9 +179,8 @@ export function timelineConflicts(entries: TimelineEntry[], day: Pick<ResolvedDa
     if (e.kind === "activity" && e.domKey && e.minutes !== undefined) {
       const a = e.row.item;
       if (typeof a !== "string" && a.allDay) continue;
-      const end = typeof a === "string" ? null : parseTime(a.endTime);
-      const guess = end ? null : actWindow(a, day, e.row.ai);
-      planned.push({ key: e.key, start: e.minutes, end: end ? end.h * 60 + end.m : e.minutes + (guess?.minutes ?? 0), guessed: !!guess, who: typeof a === "string" ? undefined : a.who });
+      const w = actWindow(a, day, e.row.ai);
+      planned.push({ key: e.key, start: e.minutes, end: w?.endMinutes ?? e.minutes, guessed: !!w && !w.end, who: typeof a === "string" ? undefined : a.who });
     } else if (e.kind === "transport" && e.domKey && e.minutes !== undefined) {
       planned.push({ key: e.key, start: e.minutes, end: arrivalMinutes(e.change.item, day.date, e.minutes), who: e.change.item.who });
     }

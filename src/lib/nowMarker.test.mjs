@@ -29,6 +29,11 @@ test('an explicit endTime is honoured', () => {
   assert.equal(nowPosition(d, bkk('10:45')).kind, 'during');
 });
 
+test('an end after midnight keeps the activity under way for the rest of the day', () => {
+  const d = day([{ time: '23:00', endTime: '01:00', text: 'a' }]);
+  assert.deepEqual(nowPosition(d, bkk('23:30')), { kind: 'during', key: 'act:0', hhmm: '23:30', progress: 0.25 });
+});
+
 test('progress runs from 0 at the start toward 1 at the end', () => {
   assert.equal(nowPosition(day(acts), bkk('09:00')).progress, 0);
   assert.equal(nowPosition(day(acts), bkk('09:45')).progress, 0.5);
