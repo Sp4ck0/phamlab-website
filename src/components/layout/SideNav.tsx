@@ -17,6 +17,8 @@ export function SideNav() {
   const { trips } = useAccessibleTrips();
   const { slug: activeSlug, boardId: activeBoardId } = useParams();
   const location = useLocation();
+  // /expenses/:slug has a slug too; it highlights Expenses, not the trip.
+  const onExpenses = location.pathname.startsWith("/expenses");
   const { code } = useAccessCode();
   const isManagementCode = useQuery(api.management.checkManagementAccess, code ? { code } : "skip");
   const isDatingCode = useQuery(api.dating.checkDatingAccess, code ? { code } : "skip");
@@ -146,7 +148,7 @@ export function SideNav() {
                 <Link
                   key={t.slug}
                   className="navitem"
-                  data-active={t.slug === activeSlug ? "true" : undefined}
+                  data-active={!onExpenses && t.slug === activeSlug ? "true" : undefined}
                   to={`/trip/${t.slug}`}
                   title={t.title}
                 >
@@ -166,6 +168,12 @@ export function SideNav() {
                   </span>
                 </Link>
               ))}
+              <Link className="navitem" data-active={onExpenses ? "true" : undefined} to="/expenses" title="Expenses">
+                <span className="navicon">💵</span>
+                <span className="navtext">
+                  <span className="navname">Expenses</span>
+                </span>
+              </Link>
             </div>
           </div>
         )}

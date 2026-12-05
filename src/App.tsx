@@ -14,6 +14,7 @@ import { KanbanBoardsPage } from "./pages/KanbanBoardsPage";
 import { KanbanPage } from "./pages/KanbanPage";
 import { DatingSimulatorPage } from "./pages/DatingSimulatorPage";
 import { TransactionsPage } from "./pages/TransactionsPage";
+import { ExpensesPage } from "./pages/ExpensesPage";
 import { useAccessibleTrips } from "./hooks/useAccessibleTrips";
 import { useAccessCode } from "./hooks/useAccessCode";
 import { useKanbanBoards } from "./kanban/useKanbanBoards";
@@ -106,6 +107,8 @@ export default function App() {
       <Route path="/trip/:slug/export" element={<TripPrintPage />} />
       {/* Original URL of the export page — kept so existing links still work. */}
       <Route path="/trip/:slug/print" element={<TripPrintPage />} />
+      <Route path="/expenses" element={<ExpensesPage />} />
+      <Route path="/expenses/:slug" element={<ExpensesPage />} />
       <Route path="/kanban" element={<KanbanBoardsPage />} />
       <Route path="/kanban/:boardId" element={<KanbanPage />} />
       <Route path="/manage" element={<ManagePage />} />

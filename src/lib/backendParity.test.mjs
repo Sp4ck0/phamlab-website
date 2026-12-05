@@ -7,6 +7,7 @@ import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { splitRow } from './expenseMath.ts';
 import { bookingKey } from './tasks.ts';
 import { missingTransportFields } from './tbd.ts';
 import { flightId, resolveDays } from './tripLogic.ts';
@@ -15,6 +16,20 @@ const generated = realpathSync(fileURLToPath(new URL('../_generated', import.met
 const backend = (file) => import(pathToFileURL(path.resolve(generated, '..', file)).href);
 const tasks = await backend('travel/tasks.ts');
 const rules = await backend('travel/rules.ts');
+const expenses = await backend('travel/expenseMath.ts');
+
+test("the editor's preview splits an expense exactly as the backend does", () => {
+  const people = ['a', 'b', 'c', 'd'];
+  const weights = [[1, 1, 0, 0], [1, 1, 3, 0], [0.5, 1, 1, 1], [0, 0, 1, 0]];
+  for (let usdCents = 0; usdCents < 400; usdCents += 7) {
+    for (const w of weights) {
+      for (const paidBy of people) {
+        const row = { usdCents, paidBy, shares: people.map((person, i) => ({ person, weight: w[i] })) };
+        assert.deepEqual([...splitRow(row)], [...expenses.splitRow(row)]);
+      }
+    }
+  }
+});
 
 const flight = { who: ['b', 'a'], route: 'Synthetic A → Synthetic B', status: 'booked', segments: [{ from: 'A', to: 'B' }] };
 const hotel = { who: 'all', name: 'Synthetic Inn', status: 'needed' };

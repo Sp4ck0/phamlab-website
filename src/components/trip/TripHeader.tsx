@@ -1,4 +1,4 @@
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import type { RefObject } from "react";
 import type { Day, Group, HighlightStat } from "../../lib/types";
 import { assignLegColors, dateRangeFromDays, deriveCountries, deriveRoute, renderCountdown } from "../../lib/tripLogic";
@@ -55,6 +55,11 @@ export function TripHeader({
           <button type="button" className="btn" onClick={daysControl.toggle}>
             {daysControl.allOpen ? "Collapse all" : "Expand all"}
           </button>
+        )}
+        {slug && (
+          <Link className="btn view-link" to={`/expenses/${slug}`}>
+            Expenses
+          </Link>
         )}
         {slug && <ExportMenu slug={slug} />}
       </div>
