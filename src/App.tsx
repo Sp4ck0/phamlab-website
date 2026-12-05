@@ -19,6 +19,8 @@ import { useKanbanBoards } from "./kanban/useKanbanBoards";
 import { pickStartTab } from "./lib/lastTab";
 import { RouteScrollPolicy } from "./components/trip/TripEntryBoundary";
 import { FollowAiEdits } from "./components/FollowAiEdits";
+import { AiFavicon } from "./components/AiFavicon";
+import { AiWorkingProvider } from "./hooks/useAiWorking";
 import { PageLoading } from "./components/layout/PageLoading";
 import { AiFocusProvider } from "./hooks/useAiFocus";
 import { useOffline } from "./hooks/useOffline";
@@ -81,6 +83,8 @@ function MapsSwitch() {
 export default function App() {
   return (
     <AiFocusProvider>
+    <AiWorkingProvider>
+    <AiFavicon />
     <RouteScrollPolicy />
     <FollowAiEdits />
     <MapsSwitch />
@@ -101,6 +105,7 @@ export default function App() {
       <Route path="/dating-simulator" element={<DatingSimulatorPage />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </AiWorkingProvider>
     </AiFocusProvider>
   );
 }
