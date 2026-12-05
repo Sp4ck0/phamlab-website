@@ -11,10 +11,30 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="phamlab" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="color-scheme" content="light dark" />
     <title>phamlab — Itinerary</title>
+    <!-- Shown until the app renders over it. Inline so it needs no other file;
+         the colours are --page, --border and --accent-1 in styles/globals.css. -->
+    <style>
+      html:has(#splash) { background: #f9f9f7; }
+      #splash { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; background: #f9f9f7; }
+      #splash img { border-radius: 22px; }
+      #splash div { box-sizing: border-box; width: 28px; height: 28px; border-radius: 50%; border: 3px solid rgba(11,11,11,.1); border-top-color: #2a78d6; animation: splash-spin .8s linear infinite; }
+      @keyframes splash-spin { to { transform: rotate(360deg); } }
+      @media (prefers-color-scheme: dark) {
+        html:has(#splash), #splash { background: #0d0d0d; }
+        #splash div { border-color: rgba(255,255,255,.1); border-top-color: #3987e5; }
+      }
+      @media (prefers-reduced-motion: reduce) { #splash div { animation-duration: 2.4s; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div id="splash" role="status" aria-label="Loading">
+        <img src="/icons/icon-192.png" width="96" height="96" alt="" />
+        <div></div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
