@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import { useQuery } from "convex-helpers/react/cache";
 import { api } from "@convex/api";
 import { useAccessibleTrips } from "../../hooks/useAccessibleTrips";
+import { useExpenseTrips } from "../../hooks/useExpenseTrips";
 import { useAccessCode } from "../../hooks/useAccessCode";
 import { useTheme } from "../../hooks/useTheme";
 import { useKanbanBoardUnread } from "../../kanban/useKanbanBoards";
@@ -15,6 +16,7 @@ import { AiButton } from "./AiButton";
 
 export function SideNav() {
   const { trips } = useAccessibleTrips();
+  const expenseTrips = useExpenseTrips();
   const { slug: activeSlug, boardId: activeBoardId } = useParams();
   const location = useLocation();
   // /expenses/:slug has a slug too; it highlights Expenses, not the trip.
@@ -168,12 +170,14 @@ export function SideNav() {
                   </span>
                 </Link>
               ))}
-              <Link className="navitem" data-active={onExpenses ? "true" : undefined} to="/expenses" title="Expenses">
-                <span className="navicon">💵</span>
-                <span className="navtext">
-                  <span className="navname">Expenses</span>
-                </span>
-              </Link>
+              {!!expenseTrips?.length && (
+                <Link className="navitem" data-active={onExpenses ? "true" : undefined} to="/expenses" title="Expenses">
+                  <span className="navicon">💵</span>
+                  <span className="navtext">
+                    <span className="navname">Expenses</span>
+                  </span>
+                </Link>
+              )}
             </div>
           </div>
         )}
