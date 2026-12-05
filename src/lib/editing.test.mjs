@@ -2,16 +2,8 @@
 // pointers it held once they are done.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createRequire } from 'node:module';
 import React, { act } from 'react';
-import { createRoot } from 'react-dom/client';
-const require = createRequire(import.meta.url);
-const { JSDOM } = require('jsdom');
-const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost' });
-globalThis.React = React;
-globalThis.window = dom.window;
-globalThis.document = dom.window.document;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+import { mount as render } from '../test/dom.mjs';
 const { isEditing } = await import('./editing.ts');
 const { AiFocusProvider, useAiFocusFeed, useShowAiFocus, useAiFocus } = await import('../hooks/useAiFocus.tsx');
 const { MemoryRouter, Route, Routes } = await import('react-router-dom');
@@ -43,12 +35,9 @@ function mount() {
     out.clear = useAiFocus('clearMarks').focus?.nonce ?? null;
     return null;
   }
-  const container = add('');
-  const root = createRoot(container);
   const route = React.createElement(Route, { path: '/trip/:slug', element: React.createElement(Probe) });
-  act(() => root.render(React.createElement(AiFocusProvider, null,
-    React.createElement(MemoryRouter, { initialEntries: ['/trip/synthetic'] }, React.createElement(Routes, null, route)))));
-  out.close = () => { act(() => root.unmount()); container.remove(); };
+  out.close = render(React.createElement(AiFocusProvider, null,
+    React.createElement(MemoryRouter, { initialEntries: ['/trip/synthetic'] }, React.createElement(Routes, null, route)))).close;
   return out;
 }
 

@@ -1,29 +1,16 @@
 // Synthetic-only checks for the date strip's pinned Today / Now button.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createRequire } from 'node:module';
 import React, { act } from 'react';
-import { createRoot } from 'react-dom/client';
-const require = createRequire(import.meta.url);
-const { JSDOM } = require('jsdom');
-const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost' });
-globalThis.React = React;
-globalThis.window = dom.window;
-globalThis.document = dom.window.document;
-globalThis.HTMLElement = dom.window.HTMLElement;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-dom.window.matchMedia = () => ({ matches: false });
+import { mount as render } from '../../test/dom.mjs';
 const { DayNav } = await import('./DayNav.tsx');
 
 const day = (date) => ({ date, _d: new Date(`${date}T12:00:00`) });
 const rows = [{ id: 'd1', day: day('2026-03-01') }, { id: 'd2', day: day('2026-03-02') }];
 
 function mount(props) {
-  const container = document.createElement('div');
-  document.body.append(container);
-  const root = createRoot(container);
-  act(() => root.render(React.createElement(DayNav, { rows, todayId: 'd2', ...props })));
-  return { container, button: container.querySelector('.daynav-jump'), close() { act(() => root.unmount()); container.remove(); } };
+  const view = render(React.createElement(DayNav, { rows, todayId: 'd2', ...props }));
+  return { ...view, button: view.container.querySelector('.daynav-jump') };
 }
 const shown = (button) => button.querySelector('span:not(.daynav-jump-off)').textContent;
 

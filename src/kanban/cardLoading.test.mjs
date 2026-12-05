@@ -1,33 +1,18 @@
 // Synthetic-only checks: the card pane opens at once, before the full card has loaded.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createRequire } from 'node:module';
 import React, { act } from 'react';
-import { createRoot } from 'react-dom/client';
-const require = createRequire(import.meta.url);
-const { JSDOM } = require('jsdom');
-const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost' });
-globalThis.React = React;
-dom.window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
-globalThis.window = dom.window;
-globalThis.document = dom.window.document;
-globalThis.HTMLElement = dom.window.HTMLElement;
-globalThis.Node = dom.window.Node;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+import { mount } from '../test/dom.mjs';
 const { CardDrawer } = await import('./components/CardDrawer.tsx');
 
 function drawer(props) {
   const closed = [];
-  const container = document.createElement('div');
-  document.body.append(container);
-  const root = createRoot(container);
-  const render = (next) =>
-    act(() => root.render(React.createElement(CardDrawer, {
-      openId: 'c1', board: { type: 'features', people: { a: { name: 'Ann' }, b: { name: 'Bo' } }, lanes: {}, cards: {}, unread: {}, fresh: [] }, lane: null,
-      onClose: () => closed.push(true), ...next,
-    })));
-  render(props);
-  return { container, closed, render, done() { act(() => root.unmount()); container.remove(); } };
+  const element = (next) => React.createElement(CardDrawer, {
+    openId: 'c1', board: { type: 'features', people: { a: { name: 'Ann' }, b: { name: 'Bo' } }, lanes: {}, cards: {}, unread: {}, fresh: [] }, lane: null,
+    onClose: () => closed.push(true), ...next,
+  });
+  const view = mount(element(props));
+  return { container: view.container, closed, render: (next) => view.rerender(element(next)), done: view.close };
 }
 
 test('still loading: the pane is up with the title, a spinner and a way to close', (t) => {

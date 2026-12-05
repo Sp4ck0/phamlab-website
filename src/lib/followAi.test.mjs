@@ -2,6 +2,7 @@
 // jumps are never replayed after a reload.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { fakeStorage } from '../test/storage.mjs';
 import { activityFocus, activityGlowUntil, activityKey, bubblePosition, GLOW_AFTER_MS, GLOW_MAX_MS, loadFollowAi, loadFollowAiReads, loadShowAiActivity, newSignal, READ_SWEEP_MS, readGlowUntil, saveFollowAi, saveFollowAiReads, saveShowAiActivity } from './followAi.ts';
 
 test('the first signal after a page load is only a baseline, so a reload does not bring marks back', () => {
@@ -29,9 +30,8 @@ test('a call starting and ending are each a new signal; a running one glows unti
 });
 
 test('each switch keeps its own key and default, and stores only the other choice', () => {
-  const store = new Map();
+  const { store, state, restore } = fakeStorage();
   globalThis.window = new EventTarget();
-  globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) };
   const switches = [
     ['phamlab.followAi', false, '1', loadFollowAi, saveFollowAi],
     ['phamlab.followAiReads', false, '1', loadFollowAiReads, saveFollowAiReads],
@@ -47,15 +47,12 @@ test('each switch keeps its own key and default, and stores only the other choic
     assert.equal(store.has(key), false, key);
   }
   // Blocked storage leaves each at its default, and saving doesn't throw.
-  const blocked = () => {
-    throw new Error('blocked');
-  };
-  globalThis.localStorage = { getItem: blocked, setItem: blocked, removeItem: blocked };
+  state.blocked = true;
   for (const [key, byDefault, , load, save] of switches) {
     save(!byDefault);
     assert.equal(load(), byDefault, key);
   }
-  delete globalThis.localStorage;
+  restore();
   delete globalThis.window;
 });
 

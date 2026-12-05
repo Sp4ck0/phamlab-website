@@ -58,6 +58,15 @@ or how our defenses work (rate limits, validation, CSP) — put the latter in
 `manage`. The backend rejects emails, long numbers, token-looking text and any
 link that is not a `github.com/Sp4ck0` PR or commit.
 
+## Shared helpers
+
+- A choice remembered per browser goes through `src/lib/storedChoice.ts`
+  (`storedSwitch` for on/off, `readStored`/`writeStored`/`subscribeStored`
+  otherwise), not its own `localStorage` try/catch.
+- Tests that need a browser import `src/test/dom.mjs` (jsdom globals and
+  `mount`) before loading the code under test with `await import(...)`;
+  `src/test/storage.mjs` is a stand-in `localStorage`, optionally blocked.
+
 ## Before pushing to git
 
 The app is designed so this repo never needs to contain real trip data —

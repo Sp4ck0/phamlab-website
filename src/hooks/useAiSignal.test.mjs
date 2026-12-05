@@ -1,21 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createRequire } from 'node:module';
 import React, { act } from 'react';
-import { createRoot } from 'react-dom/client';
-const { JSDOM } = createRequire(import.meta.url)('jsdom');
-const dom = new JSDOM('<!doctype html><html><body></body></html>');
-globalThis.React = React;
-globalThis.window = dom.window;
-globalThis.document = dom.window.document;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+import { mount as render } from '../test/dom.mjs';
 const { useNewSignal, useGlowEnd } = await import('./useAiSignal.ts');
 
 function mount(Component, props) {
-  const root = createRoot(document.createElement('div'));
-  const render = (next) => act(() => root.render(React.createElement(Component, next)));
-  render(props);
-  return { render, close: () => act(() => root.unmount()) };
+  const view = render(React.createElement(Component, props));
+  return { render: (next) => view.rerender(React.createElement(Component, next)), close: view.close };
 }
 
 test('only signals that arrive while watching are acted on, and turning off forgets the baseline', () => {

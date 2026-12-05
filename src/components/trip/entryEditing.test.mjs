@@ -2,19 +2,8 @@
 import { ConvexError } from 'convex/values';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createRequire } from 'node:module';
 import React, { act } from 'react';
-
-const require = createRequire(import.meta.url);
-const { JSDOM } = require('jsdom');
-const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost' });
-globalThis.React = React;
-for (const name of ['window', 'document', 'HTMLElement', 'localStorage', 'DOMParser', 'Node', 'Element', 'NodeFilter', 'Event', 'KeyboardEvent', 'MouseEvent']) {
-  globalThis[name] = name === 'window' ? dom.window : dom.window[name];
-}
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-// After the document exists, so react-dom finds it.
-const { createRoot } = await import('react-dom/client');
+import { mount as render } from '../../test/dom.mjs';
 const { EntryEditingProvider } = await import('./EntryEditing.tsx');
 const { useEntryEditing } = await import('./entryEditingContext.ts');
 const { storedFlight, storedStay } = await import('../../lib/entryEdit.ts');
@@ -44,15 +33,11 @@ function mount(calls, extra = {}) {
       h('button', { onClick: () => editor.add('transport', D2, 'BBB → CCC') }, 'add-transport'),
       h('button', { onClick: () => editor.add('activity', D2) }, 'add-activity'));
   }
-  const container = document.createElement('div');
-  document.body.append(container);
-  const root = createRoot(container);
-  act(() => root.render(h(EntryEditingProvider, {
+  return render(h(EntryEditingProvider, {
     days, groups: [{ id: 'a', name: 'Group A', color: '#000' }], ticks: {},
     onAddActivity: save('activity'), onSaveStay: save('stay'), onRemoveStay: save('removeStay'),
     onSaveTransport: save('transport'), onRemoveTransport: save('removeTransport'), onUnpromote: save('unpromote'), ...extra,
-  }, h(Surface))));
-  return () => { act(() => root.unmount()); container.remove(); };
+  }, h(Surface))).close;
 }
 
 const button = (text) => [...document.querySelectorAll('button')].find((b) => b.textContent === text);

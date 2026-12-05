@@ -1,13 +1,7 @@
 // Synthetic-only checks for where the Today / Now button lands.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-const { JSDOM } = require('jsdom');
-const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost' });
-globalThis.window = dom.window;
-globalThis.document = dom.window.document;
-globalThis.getComputedStyle = dom.window.getComputedStyle.bind(dom.window);
+import { dom } from '../test/dom.mjs';
 dom.window.matchMedia = () => ({ matches: true }); // reduced motion: "instant"
 const { scrollToNow } = await import('./nowScroll.ts');
 

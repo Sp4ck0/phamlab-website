@@ -1,14 +1,10 @@
 // Where the app opens: the last visited tab by default, or the section chosen in Settings.
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
+import { fakeStorage } from '../test/storage.mjs';
 import { clearLastTab, loadStartPage, pickStartTab, saveLastTab, saveStartPage } from './lastTab.ts';
 
-const store = new Map();
-globalThis.localStorage = {
-  getItem: (k) => store.get(k) ?? null,
-  setItem: (k, v) => store.set(k, String(v)),
-  removeItem: (k) => store.delete(k),
-};
+const { store } = fakeStorage();
 beforeEach(() => store.clear());
 
 const tabs = ['/trip/a', '/trip/b', '/kanban/1', '/kanban/2', '/manage'];

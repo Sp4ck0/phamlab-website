@@ -2,33 +2,15 @@
 import { ConvexError } from 'convex/values';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createRequire } from 'node:module';
 import React, { act } from 'react';
-
-const require = createRequire(import.meta.url);
-const { JSDOM } = require('jsdom');
-const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost' });
-globalThis.React = React;
-for (const name of ['window', 'document', 'HTMLElement', 'localStorage', 'DOMParser', 'Node', 'Element', 'NodeFilter', 'Event', 'KeyboardEvent', 'MouseEvent']) {
-  globalThis[name] = name === 'window' ? dom.window : dom.window[name];
-}
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-// After the document exists, so react-dom finds it.
-const { createRoot } = await import('react-dom/client');
-
+import { dom, mount as render } from '../../test/dom.mjs';
 const { ItemEditingProvider } = await import('./ItemEditing.tsx');
 const { useItemEditing } = await import('./itemEditingContext.ts');
 const { ActionItemEditor } = await import('./ActionItemEditor.tsx');
 const h = React.createElement;
 const DATE = '2040-01-02';
 
-function mount(element) {
-  const container = document.createElement('div');
-  document.body.append(container);
-  const root = createRoot(container);
-  act(() => root.render(element));
-  return () => { act(() => root.unmount()); container.remove(); };
-}
+const mount = (element) => render(element).close;
 const buttons = () => [...document.querySelectorAll('button')];
 const button = (text) => buttons().find((b) => b.textContent === text);
 const click = (el) => act(async () => el.click());

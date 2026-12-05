@@ -1,18 +1,8 @@
 // Synthetic-only checks: the category filter, and dragging while cards are hidden.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createRequire } from 'node:module';
 import React, { act } from 'react';
-import { createRoot } from 'react-dom/client';
-const require = createRequire(import.meta.url);
-const { JSDOM } = require('jsdom');
-const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost' });
-globalThis.React = React;
-globalThis.window = dom.window;
-globalThis.document = dom.window.document;
-globalThis.HTMLElement = dom.window.HTMLElement;
-globalThis.Node = dom.window.Node;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+import { mount } from '../test/dom.mjs';
 const { applyShownMove, filterLanes } = await import('./lib.ts');
 const { CategoryFilter } = await import('./components/CategoryFilter.tsx');
 
@@ -55,15 +45,12 @@ test('the menu hides a category and shows all again, with no Only buttons', () =
   window.HTMLElement.prototype.getBoundingClientRect = () => ({ top: 0, bottom: 0, left: 0 });
   window.innerWidth = 800;
   const changes = [];
-  const container = document.createElement('div');
-  document.body.append(container);
-  const root = createRoot(container);
-  const render = (hidden) =>
-    act(() => root.render(React.createElement(CategoryFilter, { hidden: new Set(hidden), onChange: (h) => changes.push(h) })));
+  const element = (hidden) => React.createElement(CategoryFilter, { hidden: new Set(hidden), onChange: (h) => changes.push(h) });
+  const view = mount(element([]));
+  const render = (hidden) => view.rerender(element(hidden));
   const button = (name) => [...document.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent) === name);
   const click = (name) => act(() => button(name).click());
   try {
-    render([]);
     click('Categories');
     click('Dating Sim');
     assert.deepEqual(changes.pop(), ['dating']);
@@ -74,7 +61,6 @@ test('the menu hides a category and shows all again, with no Only buttons', () =
     click('Show all');
     assert.deepEqual(changes.pop(), []);
   } finally {
-    act(() => root.unmount());
-    container.remove();
+    view.close();
   }
 });

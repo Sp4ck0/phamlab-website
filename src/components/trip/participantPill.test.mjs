@@ -1,29 +1,13 @@
 // Synthetic-only checks for who is joining an activity: the label, the pill's list, and the editor's picker.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createRequire } from 'node:module';
 import React, { act } from 'react';
-import { createRoot } from 'react-dom/client';
-const require = createRequire(import.meta.url);
-const { JSDOM } = require('jsdom');
-const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost' });
-globalThis.React = React;
-globalThis.window = dom.window;
-globalThis.document = dom.window.document;
-globalThis.HTMLElement = dom.window.HTMLElement;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+import { dom, mount } from '../../test/dom.mjs';
 const { participants, participantLabel } = await import('../../lib/tripLogic.ts');
 const { ParticipantPill } = await import('./ParticipantPill.tsx');
 const { ActivityEditor } = await import('./ActivityEditor.tsx');
 
 const h = React.createElement;
-function mount(element) {
-  const container = document.createElement('div');
-  document.body.append(container);
-  const root = createRoot(container);
-  act(() => root.render(element));
-  return { container, close() { act(() => root.unmount()); container.remove(); } };
-}
 
 const g = (id, name, extra = {}) => ({ id, name, members: 1, color: '#336699', ...extra });
 const GROUPS = [g('a', 'Alpha'), g('b', 'Bravo'), g('c', 'Charlie'), g('d', 'Delta'), g('e', 'Echo', { from: '2040-01-05' })];

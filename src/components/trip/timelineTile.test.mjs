@@ -1,26 +1,10 @@
 // Synthetic-only checks for the shared timeline tile: one accordion for every kind of entry.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createRequire } from 'node:module';
 import React, { act, useState } from 'react';
-import { createRoot } from 'react-dom/client';
-const require = createRequire(import.meta.url);
-const { JSDOM } = require('jsdom');
-const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost' });
-globalThis.React = React;
-globalThis.window = dom.window;
-globalThis.document = dom.window.document;
-globalThis.HTMLElement = dom.window.HTMLElement;
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+import { dom, mount } from '../../test/dom.mjs';
 const { TimelineTile } = await import('./TimelineTile.tsx');
 
-function mount(element) {
-  const container = document.createElement('div');
-  document.body.append(container);
-  const root = createRoot(container);
-  act(() => root.render(element));
-  return { container, close() { act(() => root.unmount()); container.remove(); } };
-}
 const h = React.createElement;
 
 // A tile that owns its open state, the way DayCard will through useTileOpen.
