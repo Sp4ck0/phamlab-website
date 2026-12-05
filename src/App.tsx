@@ -19,18 +19,10 @@ import { useKanbanBoards } from "./kanban/useKanbanBoards";
 import { pickStartTab } from "./lib/lastTab";
 import { RouteScrollPolicy } from "./components/trip/TripEntryBoundary";
 import { FollowAiEdits } from "./components/FollowAiEdits";
+import { PageLoading } from "./components/layout/PageLoading";
 import { AiFocusProvider } from "./hooks/useAiFocus";
 import { useOffline } from "./hooks/useOffline";
 import { setMapsEnabled } from "./lib/googleMaps";
-
-// Shown while the entry redirect waits on auth/access, instead of a blank page.
-function BootSpinner() {
-  return (
-    <div className="boot" role="status" aria-label="Loading">
-      <div className="boot-spinner" />
-    </div>
-  );
-}
 
 // Base-URL entry: resume the last visited tab (or the section chosen in
 // Settings) if it is still accessible, otherwise the first accessible tab (same
@@ -64,8 +56,8 @@ function Home() {
 
   // Queries skipped for lack of a code stay undefined forever, so only wait on
   // them when a code exists. Unknown is never treated as "no access".
-  if (authLoading || tripsLoading || boardsLoading) return <BootSpinner />;
-  if (code && (isDatingCode === undefined || isManagementCode === undefined)) return <BootSpinner />;
+  if (authLoading || tripsLoading || boardsLoading) return <PageLoading />;
+  if (code && (isDatingCode === undefined || isManagementCode === undefined)) return <PageLoading />;
 
   const tabs = [
     ...(trips ?? []).map((t) => `/trip/${t.slug}`),
