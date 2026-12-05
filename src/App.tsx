@@ -16,7 +16,7 @@ import { DatingSimulatorPage } from "./pages/DatingSimulatorPage";
 import { useAccessibleTrips } from "./hooks/useAccessibleTrips";
 import { useAccessCode } from "./hooks/useAccessCode";
 import { useKanbanBoards } from "./kanban/useKanbanBoards";
-import { loadLastTab } from "./lib/lastTab";
+import { pickStartTab } from "./lib/lastTab";
 import { RouteScrollPolicy } from "./components/trip/TripEntryBoundary";
 import { FollowAiEdits } from "./components/FollowAiEdits";
 import { AiFavicon } from "./components/AiFavicon";
@@ -34,10 +34,11 @@ function BootSpinner() {
   );
 }
 
-// Base-URL entry: resume the last visited tab if it is still accessible,
-// otherwise the first accessible tab (same order as the side nav: trips,
-// boards, dating, manage), otherwise /unlock. A code doesn't need any trips to
-// be valid (e.g. dating-only or boards-only access), so every tab type counts.
+// Base-URL entry: resume the last visited tab (or the section chosen in
+// Settings) if it is still accessible, otherwise the first accessible tab (same
+// order as the side nav: trips, boards, dating, manage), otherwise /unlock. A
+// code doesn't need any trips to be valid (e.g. dating-only or boards-only
+// access), so every tab type counts.
 function Home() {
   const { trips, isLoading: tripsLoading } = useAccessibleTrips();
   const { code } = useAccessCode();
@@ -48,11 +49,10 @@ function Home() {
   const offline = useOffline();
 
   // Offline only trips can open (from the copies on this device), so go to the last one visited,
-  // else the first saved one; the trip page says when one isn't saved.
+  // else the first saved one (or by the start-page choice); the trip page says when one isn't saved.
   if (offline && trips) {
     const tripTabs = trips.map((t) => `/trip/${t.slug}`);
-    const last = loadLastTab();
-    const target = last && tripTabs.includes(last) ? last : tripTabs[0];
+    const target = pickStartTab(tripTabs);
     if (target) return <Navigate to={target} replace />;
     return (
       <div className="boot">
@@ -75,10 +75,7 @@ function Home() {
     ...(isDatingCode ? ["/dating-simulator"] : []),
     ...(isManagementCode ? ["/manage"] : []),
   ];
-  // Only a path that exactly matches a currently accessible tab is used, so a
-  // stale, revoked or tampered stored value falls through to the top tab.
-  const last = loadLastTab();
-  const target = last && tabs.includes(last) ? last : tabs[0];
+  const target = pickStartTab(tabs);
   return <Navigate to={target ?? "/unlock"} replace />;
 }
 
