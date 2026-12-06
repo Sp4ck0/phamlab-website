@@ -25,7 +25,7 @@ export function SideNav() {
   const isManagementCode = useQuery(api.management.checkManagementAccess, code ? { code } : "skip");
   const isDatingCode = useQuery(api.dating.checkDatingAccess, code ? { code } : "skip");
   const isFinanceCode = useQuery(api.finance.checkFinanceAccess, code ? { code } : "skip");
-  const { boards } = useKanbanBoardUnread();
+  const { boards } = useKanbanBoardUnread(activeBoardId);
   const { isDark, toggle: toggleTheme } = useTheme();
   const [isOpen, setIsOpen] = useState(false);
   const [showLog, setShowLog] = useState(false);
