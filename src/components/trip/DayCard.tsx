@@ -19,6 +19,8 @@ import type { CityPhotoFetcher, PlacePhotoFetcher } from "../../lib/cityPhoto";
 import { plain, zoneNow } from "../../lib/calendar";
 import { NOW_EMOJI, dayZone, nowPosition, untilText, viewerHint, type NowPosition } from "../../lib/nowMarker";
 import { sanitizeHtml } from "../../lib/sanitizeHtml";
+import { flash, scrollBehavior } from "../../lib/flash";
+import { tileDomId } from "../../lib/tileId";
 import type { DayWeather } from "../../lib/weather";
 import { useParams } from "react-router-dom";
 import type { DayGaps } from "../../lib/tasks";
@@ -248,21 +250,52 @@ export function DayCard({
     : e.kind === "transport" ? `${e.time} ${e.change.item.route}`
     : e.kind === "item" ? `proposal ${e.time} ${plain(sanitizeHtml(e.item.task!.title))}`
     : "";
-  const clashText = (key: string) => {
+  // What a tile clashes with, surely and maybe: each other tile's name, and its element id when
+  // it is on the page to jump to (Only gaps leaves the activities out; a removed ghost has none).
+  const clashParts = (key: string) => {
     const others = conflicts.get(key);
     if (!others) return undefined;
-    const names = (maybe: boolean) => others.filter((o) => o.maybe === maybe).map((o) => clashName(planned.find((e) => e.key === o.key)!)).join(", ");
-    const sure = names(false);
-    const maybe = names(true);
+    const part = (maybe: boolean) => others.filter((o) => o.maybe === maybe).map((o) => {
+      const e = planned.find((x) => x.key === o.key)!;
+      const domKey = "domKey" in e ? e.domKey : undefined;
+      return { name: clashName(e), domId: domKey && entries.some((x) => x.key === o.key) ? tileDomId(rowId, domKey) : undefined };
+    });
     // On a proposal, say why it is only a maybe; on the activity, the other tile is the proposal.
-    const run = maybe && `may run into ${maybe}${key.startsWith("item:") ? " (no end time)" : ""}`;
-    if (!sure) return run.charAt(0).toUpperCase() + run.slice(1);
-    return `Clashes with ${sure}${run ? `; ${run}` : ""}`;
+    return { sure: part(false), maybe: part(true), why: key.startsWith("item:") ? " (no end time)" : "" };
+  };
+  const clashText = (key: string) => {
+    const p = clashParts(key);
+    if (!p) return undefined;
+    const names = (list: typeof p.sure) => list.map((n) => n.name).join(", ");
+    const run = p.maybe.length ? `may run into ${names(p.maybe)}${p.why}` : "";
+    if (!p.sure.length) return run.charAt(0).toUpperCase() + run.slice(1);
+    return `Clashes with ${names(p.sure)}${run ? `; ${run}` : ""}`;
+  };
+  // Tapping a name in the note scrolls to that tile and blinks it.
+  const jumpTo = (domId: string) => {
+    const el = document.getElementById(domId);
+    if (!el) return;
+    el.scrollIntoView({ block: "center", behavior: scrollBehavior() });
+    flash(el);
   };
   // A planned tile says it inside its body too: a phone has no hover for the ⚠'s tooltip.
-  const clashNote = (key: string) => {
-    const text = clashText(key);
-    return text && <p className="tl-clash-note">⚠&#xFE0E; {text}.</p>;
+  // `tail` is any sentence after it (a proposal's "Adding it keeps both.").
+  const clashNote = (key: string, tail = "") => {
+    const p = clashParts(key);
+    if (!p) return undefined;
+    const names = (list: typeof p.sure) =>
+      list.map((n, i) => (
+        <Fragment key={i}>
+          {i > 0 && ", "}
+          {n.domId ? <button type="button" className="tl-clash-link" onClick={() => jumpTo(n.domId!)}>{n.name}</button> : n.name}
+        </Fragment>
+      ));
+    const run = p.maybe.length > 0 && <>{p.sure.length ? "may run into " : "May run into "}{names(p.maybe)}{p.why}</>;
+    return (
+      <p className="tl-clash-note">
+        ⚠&#xFE0E; {p.sure.length ? <>Clashes with {names(p.sure)}{run && <>; {run}</>}</> : run}.{tail}
+      </p>
+    );
   };
   // Where the current time falls among the timed tiles (activities and timed transport).
   const spans = isToday ? timelineSpans(entries, d) : [];
