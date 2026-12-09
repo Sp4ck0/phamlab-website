@@ -64,3 +64,17 @@ test('the menu hides a category and shows all again, with no Only buttons', () =
     view.close();
   }
 });
+
+test('on phones the menu button is shorter but still read out in full', () => {
+  const element = (hidden) => React.createElement(CategoryFilter, { hidden: new Set(hidden), onChange: () => {}, compact: true });
+  const view = mount(element(['dating', 'trips']));
+  try {
+    const b = document.querySelector('button');
+    assert.equal(b.textContent, 'Categories · 2');
+    assert.equal(b.getAttribute('aria-label'), 'Categories · 2 hidden');
+    view.rerender(element([]));
+    assert.equal(b.textContent, 'Categories');
+  } finally {
+    view.close();
+  }
+});
