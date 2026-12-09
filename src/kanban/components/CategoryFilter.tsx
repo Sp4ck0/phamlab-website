@@ -8,14 +8,19 @@ const OPTIONS: { id: CategoryKey; label: string }[] = [...CATEGORIES, { id: "non
 export function CategoryFilter({
   hidden,
   onChange,
+  compact,
 }: {
   hidden: ReadonlySet<CategoryKey>;
   onChange: (hidden: CategoryKey[]) => void;
+  /** Phones: a shorter label, so the header's buttons fit on one line. */
+  compact?: boolean;
 }) {
   const toggle = (id: CategoryKey) => onChange(hidden.has(id) ? [...hidden].filter((x) => x !== id) : [...hidden, id]);
+  const full = hidden.size ? `Categories · ${hidden.size} hidden` : "Categories";
   return (
     <HeaderPopover
-      label={hidden.size ? `Categories · ${hidden.size} hidden` : "Categories"}
+      label={compact && hidden.size ? `Categories · ${hidden.size}` : full}
+      ariaLabel={compact ? full : undefined}
       title="Choose which categories to show"
       quiet={!hidden.size}
     >
