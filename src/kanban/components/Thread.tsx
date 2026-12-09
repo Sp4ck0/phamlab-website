@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Board, Card } from '../types';
 import { dayLabel, isMine, pastedImages, replyAuthor, viewerSeat } from '../lib';
 import { serverMessage } from '../../lib/serverError';
+import { todayISO } from '../../lib/dueDates';
 import { ImageGallery } from './ImageGallery';
 import { ImagePicker } from './ImagePicker';
 import { useImageDrop } from '../useImageDrop';
@@ -58,13 +59,15 @@ export function Thread({ card, board, raisedBy, onReply, onRemoveReply, onRead }
   }, [draft]);
 
   // Anything on screen has been read — on open, and again whenever their
-  // reply lands while the card is open.
+  // reply lands while the card is open. Opening a card that's due to check
+  // back on counts as checking back (for this viewer only).
   const unread = board.unread[card.id] ?? 0;
   const isNew = board.fresh.includes(card.id);
+  const isDue = board.followUps.some((f) => f.id === card.id && f.followUp <= todayISO());
   useEffect(() => {
-    if (unread > 0 || isNew) onRead(card.id);
+    if (unread > 0 || isNew || isDue) onRead(card.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- onRead is a fresh closure each render
-  }, [card.id, unread, isNew]);
+  }, [card.id, unread, isNew, isDue]);
 
   // When a reply lands while the card is open (theirs or the one just
   // sent), bring it into view — but not on open, which would jump past the
