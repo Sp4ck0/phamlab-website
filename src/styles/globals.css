@@ -495,6 +495,14 @@ button.route-chip[aria-expanded=true]{box-shadow:inset 0 0 0 1.5px var(--text-mu
 .daynav{display:flex;gap:6px;overflow-x:auto;padding:2px 0;scrollbar-width:none;scroll-snap-type:x mandatory}
 .daynav button:not(.daynav-jump){scroll-snap-align:start}
 .daynav::-webkit-scrollbar{display:none}
+/* With a mouse, a thin scrollbar under the chips shows where along the trip the strip is. It takes
+   the bar's bottom padding, so the bar stays the height the days' scroll margins expect. */
+@media(hover:hover) and (pointer:fine){
+  .daynav-shell{padding-bottom:0}
+  .daynav{scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+  .daynav::-webkit-scrollbar{display:block;height:6px}
+  .daynav::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+}
 .daynav button{
   flex:1 0 92px;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;
   text-decoration:none;font-size:14px;font-weight:600;line-height:1.2;color:var(--text-primary);

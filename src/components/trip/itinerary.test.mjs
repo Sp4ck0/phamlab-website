@@ -2147,6 +2147,55 @@ test('date strip: opens on today with yesterday first, outlines today, fills the
   try { assert.equal(first.container.querySelector('nav.daynav').scrollLeft, 0); } finally { first.close(); restore(); }
 });
 
+test('date strip: the mouse wheel glides a day per notch and pauses at either end before the page scrolls', async () => {
+  const { DayNav } = await import('./DayNav.tsx');
+  const rows = ['a', 'b', 'c', 'd', 'e', 'f'].map((id, i) => ({ id, day: { ...day, date: `2040-01-0${i + 1}`, _d: new Date(2040, 0, i + 1) } }));
+  const restore = stubStripLayout();
+  const realNow = Date.now, realMatch = window.matchMedia;
+  let now = 1_000_000;
+  Date.now = () => now;
+  window.matchMedia = () => ({ matches: false }); // no reduced-motion setting: glides are smooth
+  const view = mount(React.createElement(DayNav, { rows, onJump() {} }));
+  try {
+    const strip = view.container.querySelector('nav.daynav');
+    Object.defineProperty(strip, 'scrollWidth', { value: 600 });
+    Object.defineProperty(strip, 'clientWidth', { value: 300 });
+    const glides = [];
+    strip.scrollTo = ({ left, behavior }) => { glides.push(behavior); strip.scrollLeft = left; };
+    // Returns whether the page was kept from scrolling.
+    const wheel = (deltaY, deltaX = 0, after = 50) => {
+      now += after;
+      const e = new window.WheelEvent('wheel', { deltaY, deltaX, bubbles: true, cancelable: true });
+      act(() => { strip.dispatchEvent(e); });
+      return e.defaultPrevented;
+    };
+    // Already at the start: wheeling up scrolls the page.
+    assert.equal(wheel(-100, 0, 1000), false);
+    assert.equal(strip.scrollLeft, 0);
+    // A notch down: the next chip, smoothly. Small trackpad deltas add up to a day.
+    assert.equal(wheel(100, 0, 1000), true);
+    assert.equal(strip.scrollLeft, 100);
+    assert.equal(glides[0], 'smooth');
+    assert.equal(wheel(30), true);
+    assert.equal(strip.scrollLeft, 100);
+    assert.equal(wheel(30), true);
+    assert.equal(strip.scrollLeft, 200);
+    assert.equal(wheel(100), true);
+    assert.equal(strip.scrollLeft, 300); // the last stop: the strip's end
+    // Still the same burst: the end holds, the page doesn't lurch.
+    assert.equal(wheel(100), true);
+    assert.equal(wheel(100), true);
+    assert.equal(strip.scrollLeft, 300);
+    // After a pause, a fresh wheel scrolls the page.
+    assert.equal(wheel(100, 0, 1000), false);
+    // A sideways swipe is left to the browser.
+    assert.equal(wheel(5, 80, 1000), false);
+    // Wheeling back up glides back a day.
+    assert.equal(wheel(-100, 0, 1000), true);
+    assert.equal(strip.scrollLeft, 200);
+  } finally { view.close(); restore(); Date.now = realNow; window.matchMedia = realMatch; }
+});
+
 test('date strip follows the page: a clicked day stays filled until the reader scrolls, then the day under the strip is', async () => {
   const { DetailedView } = await import('./DetailedView.tsx');
   window.HTMLElement.prototype.scrollIntoView = function () {};
