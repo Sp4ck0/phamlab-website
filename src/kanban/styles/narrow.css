@@ -23,9 +23,25 @@
   .top__brand .notify {
     align-self: flex-start;
   }
+  /* One line of buttons (short labels on phones): if they still don't fit, the row scrolls
+     sideways rather than stacking. Left to right here, since a reversed row scrolls badly. */
   .top__tools {
     flex: 1;
     min-width: 0;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    gap: 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .top__tools::-webkit-scrollbar {
+    display: none;
+  }
+  .top__tools > * {
+    flex: none;
+  }
+  .top .nudge {
+    white-space: nowrap;
   }
 
   /* One lane at a time, chosen from the tabs. */

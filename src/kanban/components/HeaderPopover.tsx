@@ -11,10 +11,13 @@ export function HeaderPopover({
   label,
   title,
   quiet,
+  ariaLabel,
   children,
 }: {
   label: string;
   title: string;
+  /** What a screen reader says, when `label` is shortened (e.g. just an emoji on phones). */
+  ariaLabel?: string;
   /** Draw the button without its colour, for a menu with nothing to point out. */
   quiet?: boolean;
   children: ReactNode;
@@ -63,6 +66,7 @@ export function HeaderPopover({
         className={quiet ? "nudge nudge--quiet" : "nudge"}
         aria-expanded={open}
         aria-haspopup="true"
+        aria-label={ariaLabel}
         onClick={() => setOpen((o) => !o)}
         title={title}
       >
