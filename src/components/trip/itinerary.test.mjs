@@ -2415,6 +2415,39 @@ test('a planned item in a clash says in its card what it clashes with, even when
   } finally { view.close(); localStorage.clear(); }
 });
 
+test('tapping a name in a clash note scrolls to that tile and blinks it', () => {
+  const acts = [{ text: 'Synthetic museum', time: '13:00' }];
+  const dayProposed = [proposedTask('lunch', { title: 'Synthetic lunch', time: '13:00' })];
+  const scrolled = [];
+  window.HTMLElement.prototype.scrollIntoView = function () { scrolled.push(this); };
+  localStorage.clear();
+  const view = mount(React.createElement(Stateful, { ...props, day: { ...day, acts }, dayProposed, expanded: true, onPromote: async () => {} }));
+  try {
+    const entry = (proposed) => [...view.container.querySelectorAll('li.tl-entry')].find((li) => !!li.querySelector('.tl-proposed') === proposed);
+    // On the activity, the proposal's name is the link; on the proposal, the activity's.
+    const toLunch = entry(false).querySelector('.tl-clash-note .tl-clash-link');
+    assert.equal(toLunch.textContent, 'proposal 13:00 Synthetic lunch');
+    act(() => toLunch.click());
+    assert.equal(scrolled.at(-1), entry(true));
+    assert.ok(entry(true).classList.contains('ai-focus-flash'));
+    const toMuseum = entry(true).querySelector('.tl-clash-note .tl-clash-link');
+    assert.equal(toMuseum.textContent, '13:00 Synthetic museum');
+    assert.match(entry(true).querySelector('.tl-clash-note').textContent, /Clashes with 13:00 Synthetic museum\. Adding it keeps both\./);
+    act(() => toMuseum.click());
+    assert.equal(scrolled.at(-1), entry(false));
+    assert.ok(entry(false).classList.contains('ai-focus-flash'));
+  } finally { view.close(); localStorage.clear(); }
+});
+
+test('Only gaps names a hidden activity in a clash note without a link to it', () => {
+  const planned = { ...day, acts: [{ text: 'Synthetic museum', time: '13:00' }] };
+  const view = mount(React.createElement(DayCard, { ...props, day: planned, expanded: true, gapsOnly: true, dayProposed: [proposedTask('lunch', { time: '13:00' })], onPromote: async () => {} }));
+  try {
+    assert.ok(view.container.querySelector('.tl-clash-note').textContent.includes('Clashes with 13:00 Synthetic museum'));
+    assert.equal(view.container.querySelector('.tl-clash-link'), null);
+  } finally { view.close(); }
+});
+
 test('an activity\'s calendar event carries its place, description, map and link back', async () => {
   const { actUrl } = await import('../../lib/calendar.ts');
   const act = { time: '12:00', text: 'Synthetic lunch', description: 'First line<br>Second line', places: [{ name: 'Synthetic Cafe', address: '1 Synthetic Street' }, { name: 'Synthetic Park' }] };

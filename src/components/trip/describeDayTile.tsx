@@ -40,7 +40,7 @@ interface DayTileContext extends Pick<DayCardProps, "days" | "dayNumber" | "rowI
   setEditingAct: (editing: { act: Act; row: number }) => void;
   upText: (ids: string[]) => string | undefined;
   clashText: (key: string) => string | undefined;
-  clashNote: (key: string) => ReactNode;
+  clashNote: (key: string, tail?: string) => ReactNode;
   nowBits: (key: string) => { pill: ReactNode; progress: ReactNode } | null;
   distancePill: (key: string) => ReactNode;
   addButton: (kind: EntryKind, label: string, route?: string) => ReactNode;
@@ -284,7 +284,7 @@ export function dayTiles(context: DayTileContext) {
     const places = task?.places ?? todo?.places;
     const stored = itemEditor;
     const x = describeItemTile({
-      item: entry.item, domId: tileDomId(rowId, entry.domKey), time: entry.time, conflict: clashText(entry.key), day: { day: d, dayNumber }, onDay: d.date,
+      item: entry.item, domId: tileDomId(rowId, entry.domKey), time: entry.time, conflict: clashText(entry.key), clashNote: clashNote(entry.key, " Adding it keeps both."), day: { day: d, dayNumber }, onDay: d.date,
       groups, pendingVotes, onVote, done: !!actionItemsDone[id], linkedOn: linkedOn.get(id), promoteDays: [d.date],
       onToggleActionItem, onPromote, onUnpromote, onSetOutcome,
       menu: [
