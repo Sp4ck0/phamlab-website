@@ -86,14 +86,17 @@ export function BoardNotifyChips({ boardId }: { boardId: Id<"kanban_boards"> }) 
 }
 
 // Bell in the board header: which events on this board to be notified about.
-export function NotifyMenu({ boardId }: { boardId: Id<"kanban_boards"> }) {
+// `compact` (phones) shows only the bell, so the header's buttons fit on one line.
+export function NotifyMenu({ boardId, compact }: { boardId: Id<"kanban_boards">; compact?: boolean }) {
   const { args, current } = useSubscribedEvents("board", boardId);
   const channels = useQuery(api.notifications.listChannels, args) as { status: "pending" | "verified" }[] | null | undefined;
   const hasVerified = (channels ?? []).some((c) => c.status === "verified");
+  const on = current.length > 0;
 
   return (
     <HeaderPopover
-      label={current.length > 0 ? "🔔 Notifying" : "🔕 Notify me"}
+      label={compact ? (on ? "🔔" : "🔕") : on ? "🔔 Notifying" : "🔕 Notify me"}
+      ariaLabel={compact ? (on ? "Notifying" : "Notify me") : undefined}
       title="Notification settings for this board"
     >
       <BoardNotifyOptions boardId={boardId} />

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { Group, Outcome, ResolvedDay, Task, Vote } from "../../lib/types";
 import type { DayItem } from "../../lib/timeline";
 import type { TileMenuItem } from "./TileMenu";
@@ -18,6 +18,8 @@ export interface ItemTileArgs {
   time?: string;
   // "Clashes with …": the itinerary entries at this proposal's time.
   conflict?: string;
+  // The same in the tile's body, each entry's name a link to it.
+  clashNote?: ReactNode;
   // The day the tile sits on (a day card), or the day its draft is drawn against (the list).
   day?: { day: ResolvedDay; dayNumber: number };
   // A day card: "Add to itinerary" adds it to this day. The list: the reader picks one of `promoteDays`.
@@ -177,7 +179,7 @@ export function describeItemTile(a: ItemTileArgs): DescribedItem {
               {draftBody}
             </div>
           )}
-          {a.conflict && <p className="tl-clash-note">⚠&#xFE0E; {a.conflict}. Adding it keeps both.</p>}
+          {a.clashNote}
           {proposed ? (
             <ProposedActions
               id={id}

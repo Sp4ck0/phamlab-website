@@ -156,3 +156,13 @@ test('a whole-trip proposal whose draft has an end time can still be saved', asy
     assert.deepEqual(saved[0].proposes.entry, entry);
   } finally { done(); }
 });
+
+// jsdom does no layout, so this reads the rule: with flex:1 (a 0% basis) inside the
+// content-sized sheet, Safari draws the editor 0px tall and only the dimmed backdrop shows.
+test('the editor inside the sheet takes its content height, not a 0% basis', async () => {
+  const { readFileSync } = await import('node:fs');
+  const css = readFileSync(new URL('../../styles/globals.css', import.meta.url), 'utf8');
+  const rule = css.match(/\.edit-sheet \.ai-editor\{([^}]*)\}/)?.[1];
+  assert.ok(rule, 'the .edit-sheet .ai-editor rule exists');
+  assert.match(rule, /flex:1 1 auto/);
+});
