@@ -381,7 +381,7 @@ export function KanbanPage() {
                     {due.length} to check{narrow ? "" : " back on"}
                   </button>
                 )}
-                {(unread.length > 0 || board.fresh.length > 0) && (
+                {(unread.length > 0 || board.fresh.length > 0 || due.length > 0) && (
                   <button className="nudge nudge--quiet" onClick={markAllRead}>
                     {narrow ? "Mark read" : "Mark all as read"}
                   </button>

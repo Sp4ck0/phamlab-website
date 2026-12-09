@@ -5,6 +5,7 @@ import { api } from "@convex/api";
 import type { Id } from "@convex/dataModel";
 import { useAccessCode } from "../hooks/useAccessCode";
 import { serverMessage } from "../lib/serverError";
+import { todayISO } from "../lib/dueDates";
 import { DONE_PREVIEW, uploadImages } from "./lib";
 import type { Board, Card, LaneId, QuickAddDraft } from "./types";
 
@@ -166,15 +167,16 @@ export function useKanbanBoard(boardId: Id<"kanban_boards"> | undefined, { allDo
     report(removeReplyMut({ code, boardId, cardId: id as Id<"kanban_cards">, replyId }));
   }
 
+  // `today` (the viewer's own date) also clears the card's check-back once it's due.
   function markRead(id: string) {
     if (!code || !boardId) return;
-    void markReadMut({ code, boardId, cardId: id as Id<"kanban_cards"> });
+    void markReadMut({ code, boardId, cardId: id as Id<"kanban_cards">, today: todayISO() });
   }
 
-  // Clears every unread/new badge on the board, for this viewer only.
+  // Clears every unread/new badge and due check-back on the board, for this viewer only.
   function markAllRead() {
     if (!code || !boardId) return;
-    report(markAllReadMut({ code, boardId }));
+    report(markAllReadMut({ code, boardId, today: todayISO() }));
   }
 
   return {

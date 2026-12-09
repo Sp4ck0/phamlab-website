@@ -8,7 +8,7 @@ const { CardDrawer } = await import('./components/CardDrawer.tsx');
 function drawer(props) {
   const closed = [];
   const element = (next) => React.createElement(CardDrawer, {
-    openId: 'c1', board: { type: 'features', people: { a: { name: 'Ann' }, b: { name: 'Bo' } }, lanes: {}, cards: {}, unread: {}, fresh: [] }, lane: null,
+    openId: 'c1', board: { type: 'features', people: { a: { name: 'Ann' }, b: { name: 'Bo' } }, lanes: {}, cards: {}, unread: {}, fresh: [], followUps: [] }, lane: null,
     onClose: () => closed.push(true), ...next,
   });
   const view = mount(element(props));
