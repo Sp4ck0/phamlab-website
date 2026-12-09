@@ -3,6 +3,10 @@ import type { ItineraryRow } from "../../lib/itineraryState";
 import { DOW, MON } from "../../lib/tripLogic";
 import { scrollBehavior } from "../../lib/flash";
 
+// The mouse wheel over the strip (see DayNav): wheel distance per day, the pause that ends a burst,
+// and how long a smooth glide is assumed to still be under way.
+const STEP_PX = 60, BURST_MS = 250, GLIDE_MS = 600;
+
 // Scrolls the strip (not the page) so chip `i` sits second from the left: the day before it
 // first, just right of the Today button. Then you can see where you came from and what's next.
 function lineUp(n: HTMLElement, i: number, smooth: boolean) {
@@ -49,18 +53,56 @@ export function DayNav({ rows, todayId, currentId, todayOpen = false, onJump, on
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentId]);
   // A mouse wheel sends vertical deltas, which a horizontal-only strip ignores. While the pointer is
-  // over the bar, turn them into sideways scrolling; at either end let the page scroll as usual.
+  // over the bar, turn them into sideways scrolling: a glide of one day per notch (about 60px of
+  // wheel), landing on a whole chip so the strip's snapping never fights it. Wheel turns less than
+  // BURST_MS apart are one burst: a burst that started at either end scrolls the page as usual, but
+  // one that moved the strip stops at the end, so the page only moves after a pause.
   // Native listener: React's onWheel is passive, so it couldn't preventDefault.
   const shell = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const s = shell.current, n = nav.current;
     if (!s || !n) return;
+    let last = 0, lastGlide = 0, acc = 0, target = 0, moved = false;
+    // Where the strip rests with each chip first after the Today button (as lineUp), clamped and deduplicated.
+    const stops = () => {
+      const max = Math.max(0, n.scrollWidth - n.clientWidth);
+      const pad = parseFloat(n.style.scrollPaddingLeft) || 0, box = n.getBoundingClientRect().left;
+      const out: number[] = [];
+      for (const c of n.querySelectorAll<HTMLElement>("[data-row]")) {
+        const p = Math.min(max, Math.max(0, Math.round(n.scrollLeft + c.getBoundingClientRect().left - box - pad)));
+        if (out[out.length - 1] !== p) out.push(p);
+      }
+      return out;
+    };
     const onWheel = (e: WheelEvent) => {
       if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
-      const max = n.scrollWidth - n.clientWidth;
-      if ((e.deltaY < 0 && n.scrollLeft <= 0) || (e.deltaY > 0 && n.scrollLeft >= max - 1)) return;
+      const dy = e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? n.clientWidth : 1);
+      const now = Date.now();
+      if (now - last > BURST_MS) {
+        // A new burst starts from where the strip is, or from where the last glide is still heading.
+        if (now - lastGlide > GLIDE_MS) target = n.scrollLeft;
+        acc = 0;
+        moved = false;
+      }
+      last = now;
+      const at = stops();
+      if (!at.length) return;
+      let i = 0;
+      at.forEach((p, k) => { if (Math.abs(p - target) < Math.abs(at[i] - target)) i = k; });
+      const next = i + Math.sign(dy);
+      if (next < 0 || next >= at.length) {
+        if (moved) e.preventDefault();
+        return;
+      }
       e.preventDefault();
-      n.scrollLeft += e.deltaY;
+      moved = true;
+      acc += dy;
+      if (Math.abs(acc) < STEP_PX) return;
+      acc = 0;
+      target = at[next];
+      lastGlide = now;
+      if (typeof n.scrollTo === "function") n.scrollTo({ left: target, behavior: scrollBehavior() });
+      else n.scrollLeft = target;
     };
     s.addEventListener("wheel", onWheel, { passive: false });
     return () => s.removeEventListener("wheel", onWheel);
