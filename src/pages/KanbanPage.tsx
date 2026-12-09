@@ -186,6 +186,9 @@ export function KanbanPage() {
   const lanes = dragLanes ?? board.lanes;
   const displayBoard = dragLanes ? { ...board, lanes } : board;
   const unread = board.unreadOrder;
+  const repliesLabel = `${
+    board.type === "pair" ? `${board.people[viewerSeat(board) === "a" ? "b" : "a"].name} replied` : "New replies"
+  } on ${unread.length} ${unread.length === 1 ? "card" : "cards"}`;
   // The category filter changes only what the lanes draw. Everything that reads or saves the
   // arrangement (the drawer, moves, drops) keeps using the full lanes.
   const categorized = BOARD_COPY[board.type].categories.length > 0;
@@ -349,31 +352,38 @@ export function KanbanPage() {
                     {board.people.b.name}
                   </span>
                 )}
-                {categorized && <CategoryFilter hidden={hiddenCategories} onChange={setHiddenCategories} />}
+                {categorized && (
+                  <CategoryFilter hidden={hiddenCategories} onChange={setHiddenCategories} compact={narrow} />
+                )}
               </div>
 
+              {/* On phones the labels are shorter (full text kept for screen readers), so the
+                  buttons fit on one line under the board's name. */}
               <div className="top__tools">
-                <NotifyMenu boardId={boardId as Id<"kanban_boards">} />
+                <NotifyMenu boardId={boardId as Id<"kanban_boards">} compact={narrow} />
                 {unread.length > 0 && (
                   <button
                     className="nudge nudge--replies"
                     onClick={() => setOpenId(unread[0])}
                     title="Longest-waiting one first"
+                    aria-label={narrow ? repliesLabel : undefined}
                   >
-                    {board.type === "pair"
-                      ? `${board.people[viewerSeat(board) === "a" ? "b" : "a"].name} replied`
-                      : "New replies"}{" "}
-                    on {unread.length} {unread.length === 1 ? "card" : "cards"}
+                    {narrow ? `💬 ${unread.length}` : repliesLabel}
                   </button>
                 )}
                 {due.length > 0 && (
-                  <button className="nudge" onClick={() => setOpenId(due[0].id)} title="Oldest one first">
-                    {due.length} to check back on
+                  <button
+                    className="nudge"
+                    onClick={() => setOpenId(due[0].id)}
+                    title="Oldest one first"
+                    aria-label={narrow ? `${due.length} to check back on` : undefined}
+                  >
+                    {due.length} to check{narrow ? "" : " back on"}
                   </button>
                 )}
                 {(unread.length > 0 || board.fresh.length > 0) && (
                   <button className="nudge nudge--quiet" onClick={markAllRead}>
-                    Mark all as read
+                    {narrow ? "Mark read" : "Mark all as read"}
                   </button>
                 )}
               </div>
