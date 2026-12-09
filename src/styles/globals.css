@@ -1440,7 +1440,9 @@ textarea.ai-input{display:block;width:100%;max-height:50vh;resize:none;overflow:
 .edit-sheet[open]{display:flex;flex-direction:column}
 .edit-sheet::backdrop{background:rgba(0,0,0,.5)}
 body:has(.edit-sheet){overflow:hidden}
-.edit-sheet .ai-editor{flex:1;min-height:0;gap:0}
+/* Basis auto, not flex:1's 0%: the sheet's height is its content's, and Safari (every iPhone
+   browser) sizes a 0% basis to nothing, leaving a 1px sheet behind the dimmed page. */
+.edit-sheet .ai-editor{flex:1 1 auto;min-height:0;gap:0}
 .edit-head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 12px 12px 18px;border-bottom:1px solid var(--border)}
 .edit-head h2{margin:0;font-size:16px;font-weight:700}
 .edit-close{flex:none;width:36px;height:36px;font:inherit;font-size:16px;color:var(--text-secondary);background:var(--chip-bg);border:none;border-radius:50%;cursor:pointer}
