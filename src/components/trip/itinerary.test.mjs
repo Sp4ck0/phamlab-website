@@ -327,9 +327,11 @@ test('structured segments render as boarding-pass rows with a computed layover a
     assert.ok(box.querySelector('.conf-chip').textContent.includes('SYNTH1'));
   } finally { view.close(); }
 });
+const undecidedHasLink = (cards) => cards.find((c) => c.textContent.includes('Hotel to be decided'))?.querySelector('.booking-link');
+
 test('hotel tiles show their stay facts and a tap-to-reveal confirmation; a not-chosen hotel says what is to be decided', async () => {
   const { resolveDays } = await import('../../lib/tripLogic.ts');
-  const booked = { who: 'all', name: 'Synthetic Hotel', address: 'Synthetic street', status: 'booked', checkInTime: '15:00', checkOutTime: '11:00', room: 'Synthetic twin', price: { amount: 131.03, currency: 'USD', per: 'night' }, confirmation: 'SYNTH1', detail: 'Synthetic leftover' };
+  const booked = { who: 'all', name: 'Synthetic Hotel', address: 'Synthetic street', status: 'booked', checkInTime: '15:00', checkOutTime: '11:00', room: 'Synthetic twin', price: { amount: 131.03, currency: 'USD', per: 'night' }, confirmation: 'SYNTH1', bookingUrl: 'https://www.booking.com/hotel/synthetic?aid=SECRET', detail: 'Synthetic leftover' };
   const open = { who: 'all', name: 'TBD — Synthetic hotel', status: 'needed', area: 'Synthetic area', detail: 'Synthetic free-form note' };
   // Two nights, so the first day is the check-in day and not also the check-out day.
   const days = resolveDays({ days: [{ ...day, hotels: [booked, open] }, { ...day, date: '2040-01-03', hotels: [{ ...booked, checkInTime: undefined, confirmation: undefined }] }] });
@@ -344,6 +346,11 @@ test('hotel tiles show their stay facts and a tap-to-reveal confirmation; a not-
     act(() => stay.querySelector('.conf-chip').click());
     assert.ok(stay.querySelector('.conf-chip').textContent.includes('SYNTH1'));
     assert.ok(!stay.querySelector('.tbd')); // a booked tile never says "to be decided"
+    const book = stay.querySelector('.booking-link'); // where it was booked: the site's name, one tap
+    assert.equal(book.getAttribute('href'), 'https://www.booking.com/hotel/synthetic?aid=SECRET');
+    assert.equal(book.textContent, 'Booking.com');
+    assert.equal(book.getAttribute('target'), '_blank');
+    assert.ok(!undecidedHasLink(cards)); // a hotel with no link shows none
     const undecided = cards.find((c) => c.textContent.includes('Hotel to be decided'));
     assert.ok(!undecided.textContent.includes('TBD')); // the typed placeholder is not shown
     assert.equal(undecided.querySelector('.cmain').textContent, 'Hotel to be decided');
@@ -755,7 +762,7 @@ test('a booked train, ferry or bus has a mode and state header, the operator as 
     assert.equal(box.querySelector('.seg-terminal').textContent, 'Platform 4');
     assert.ok([...box.querySelectorAll('.seg-chip')].some((c) => c.textContent === 'Coach 5 · 12A'));
     const items = openMenu(box);
-    assert.equal(menuItem(items, 'Ticket').getAttribute('href'), 'https://example.com/ticket');
+    assert.equal(menuItem(items, 'Open example.com').getAttribute('href'), 'https://example.com/ticket');
     assert.ok(menuItem(items, 'Mark as not booked')); // booked: the menu can only un-book it
     assert.equal(menuItem(items, 'Search this route'), undefined);
     assert.ok(!box.querySelector('.status')); // no check: a plain card is a booked one
@@ -763,7 +770,7 @@ test('a booked train, ferry or bus has a mode and state header, the operator as 
   // Only an https ticket link is ever rendered.
   const bad = resolveDays({ days: [{ ...day, flights: [{ ...row, ticketUrl: 'javascript:alert(1)' }], hotels: [] }] });
   const view2 = mount(React.createElement(DayCard, { ...props, day: bad[0], days: bad, expanded: true }));
-  try { assert.equal(menuItem(openMenu(view2.container.querySelector('.tl-entry')), 'Ticket'), undefined); } finally { view2.close(); }
+  try { assert.equal(menuItem(openMenu(view2.container.querySelector('.tl-entry')), 'Open example.com'), undefined); } finally { view2.close(); }
 });
 
 test('an unbooked train shows its route as the title, a route search; its menu books it; the flight tile is unchanged', async () => {
@@ -842,7 +849,7 @@ test('find-in-page: structured tile fields are findable; confirmations, phone nu
   const { resolveDays } = await import('../../lib/tripLogic.ts');
   const { AIRLINES } = await import('../../lib/airlines.ts');
   const hotel = { who: 'all', name: 'Synthetic Grand', address: 'Synthetic Street 1', status: 'booked', checkInTime: '15:00', checkOutTime: '11:00', room: 'Synthetic Twin Room', price: { amount: 900, currency: 'USD', per: 'stay' },
-    freeCancelUntil: '2999-01-01T23:59', phone: '+00 777 888 9999', confirmation: 'SECRETHOTEL1', detail: 'Synthetic hotel note' };
+    freeCancelUntil: '2999-01-01T23:59', phone: '+00 777 888 9999', confirmation: 'SECRETHOTEL1', bookingUrl: 'https://example.com/secret-hotel-booking', detail: 'Synthetic hotel note' };
   const unbooked = { who: 'all', name: 'TBD — Synthetic placeholder', status: 'needed', area: 'Synthetic Area', budget: { amount: 400, currency: 'USD', per: 'night' } };
   const flight = { who: 'all', route: 'SEA → ICN', status: 'booked', title: 'Synthetic flight title', confirmation: 'SECRETFLIGHT1', ticketUrl: 'https://example.com/secret-flight-ticket',
     segments: [{ from: 'SEA', to: 'ICN', airline: 'DL', number: '197', depart: '2040-01-02T12:30', arrive: '2040-01-03T17:45', aircraft: 'Synthetic Jet', cabin: 'Synthetic Economy', seat: '42F', toTerminal: 'T2' }] };
@@ -860,7 +867,7 @@ test('find-in-page: structured tile fields are findable; confirmations, phone nu
     };
     for (const [what, needle] of Object.entries(findable)) assert.ok(text.includes(needle), `${what}: "${needle}" is not findable in the page text`);
     // Never in the text: a code, a phone number, a ticket link (the code appears only after a tap).
-    for (const secret of ['SECRETHOTEL1', 'SECRETFLIGHT1', 'SECRETTRAIN1', '777 888 9999', '7778889999', 'secret-flight-ticket', 'secret-train-ticket', 'https://']) {
+    for (const secret of ['SECRETHOTEL1', 'SECRETFLIGHT1', 'SECRETTRAIN1', '777 888 9999', '7778889999', 'secret-flight-ticket', 'secret-train-ticket', 'secret-hotel-booking', 'https://']) {
       assert.ok(!text.includes(secret), `${secret} leaked into the page text`);
     }
     assert.ok(text.includes('••••••')); // the chip shows a mask

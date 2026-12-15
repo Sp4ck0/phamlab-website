@@ -51,6 +51,7 @@ export function HotelEditor({ groups, minDate, maxDate, stay, date, status, onSa
       cancelTime,
       phone: h?.phone ?? "",
       confirmation: h?.confirmation ?? "",
+      bookingUrl: h?.bookingUrl ?? "",
       detail: h?.detail ?? "",
     };
   });
@@ -61,7 +62,7 @@ export function HotelEditor({ groups, minDate, maxDate, stay, date, status, onSa
 
   function changes(): HotelChanges {
     const out: Record<string, unknown> = {};
-    for (const key of ["name", "address", "placeId", "checkInTime", "checkOutTime", "room", "phone", "confirmation", "detail"] as const) {
+    for (const key of ["name", "address", "placeId", "checkInTime", "checkOutTime", "room", "phone", "confirmation", "bookingUrl", "detail"] as const) {
       if (!opened ? form[key].trim() : form[key] !== start[key]) out[key] = form[key].trim() || null;
     }
     // A new address needs its own Place ID: don't send back the old one.
@@ -125,6 +126,7 @@ export function HotelEditor({ groups, minDate, maxDate, stay, date, status, onSa
       <TextField label="Address" value={form.address} maxLength={300} placeholder="Address, city, country" onChange={(v) => setForm((f) => ({ ...f, address: v, placeId: v === start.address ? start.placeId : "" }))} />
       <div className="edit-section">
         <TextField label="Confirmation number" value={form.confirmation} maxLength={200} onChange={set("confirmation")} />
+        <TextField label="Booking link" type="url" value={form.bookingUrl} maxLength={2000} placeholder="https://…" onChange={set("bookingUrl")} />
         <TextField label="Room" value={form.room} maxLength={200} placeholder="Twin, 2BR villa…" onChange={set("room")} />
         <div className="ai-row">
           <span className="ai-label">Price</span>

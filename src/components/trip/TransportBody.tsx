@@ -6,6 +6,7 @@ import { AddToCalendar } from "./AddToCalendar";
 import { legUrl } from "../../lib/calendar";
 import { ShareLinkButton } from "./ShareLinkButton";
 import { ConfirmationChip } from "./ConfirmationChip";
+import { BookingLink } from "./BookingLink";
 import { SegmentRow } from "./SegmentRow";
 import { TbdLine } from "./TbdLine";
 import { fmtDuration, layoverMin, routeSearchUrl } from "../../lib/segments";
@@ -57,12 +58,13 @@ export function TransportBody({ group, groups, day, dayNumber = 0, actions = tru
 
   return (
     <div className="transport-body">
-      {(whoPill || group.price || group.confirmation) && (
+      {(whoPill || group.price || group.confirmation || ticket) && (
         <div className="transport-top">
           <span className="ctype">{modeLabel(group.mode)}</span>
           {whoPill}
           {group.price && <span className="flight-box-price">{group.price}</span>}
           {group.confirmation && <ConfirmationChip code={group.confirmation} />}
+          {ticket && <BookingLink url={ticket} />}
         </div>
       )}
       {segments.map((seg, i) => {
@@ -93,10 +95,9 @@ export function TransportBody({ group, groups, day, dayNumber = 0, actions = tru
       {status === "needed" && !legs.length && <TbdLine fields={missingTransportFields({ mode: group.mode, segments })} />}
       {/* The free-form note goes last: the hops and what is open come first. */}
       {(segments.length > 0 || derived) && group.detail && <div className="fl-meta">{group.detail}</div>}
-      {actions && (day || ticket || search) && (
+      {actions && (day || search) && (
         <div className="tl-actions">
           {day && <ShareLinkButton param={{ day: day.date, tile: group.ids[0] }} label={`Share link to ${group.title || group.route}`} />}
-          {ticket && <a className="tl-link" href={ticket} target="_blank" rel="noopener noreferrer">Ticket</a>}
           {search && <a className="tl-link" href={search} target="_blank" rel="noopener noreferrer">Search this route</a>}
         </div>
       )}

@@ -173,7 +173,7 @@ export function TransportEditor({ groups, minDate, maxDate, row, date, route, st
       )}
       <div className="edit-section">
         <TextField label="Confirmation number" value={form.confirmation} maxLength={200} onChange={set("confirmation")} />
-        <TextField label="Ticket link" type="url" value={form.ticketUrl} maxLength={2000} placeholder="https://…" onChange={set("ticketUrl")} />
+        <TextField label="Booking or ticket link" type="url" value={form.ticketUrl} maxLength={2000} placeholder="https://…" onChange={set("ticketUrl")} />
         <TextField label="Price" value={form.price} maxLength={200} onChange={set("price")} />
         <DetailsField value={form.detail} onChange={set("detail")} maxLength={2000} />
       </div>

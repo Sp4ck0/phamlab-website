@@ -6,7 +6,7 @@ import type { Flight, Hotel, Place, Who } from "../lib/types";
 export type NewActivity = { text: string; tag?: string; time?: string; endTime?: string; allDay?: boolean; description?: string; places?: Place[]; who?: Who };
 /** Only the hotel fields the form changed; null clears one. A stay always has a name, travelers and status. */
 export type HotelChanges = Partial<Pick<Hotel, "name" | "who" | "status">> & {
-  [K in "address" | "placeId" | "checkInTime" | "checkOutTime" | "room" | "price" | "freeCancelUntil" | "phone" | "confirmation" | "detail"]?: Hotel[K] | null;
+  [K in "address" | "placeId" | "checkInTime" | "checkOutTime" | "room" | "price" | "freeCancelUntil" | "phone" | "confirmation" | "bookingUrl" | "detail"]?: Hotel[K] | null;
 };
 export type SeenStay = { date: string; name: string; who: Who; start: string; end: string };
 export type StaySave = { start: string; end: string; changes: HotelChanges; original?: SeenStay; expected?: HotelChanges };

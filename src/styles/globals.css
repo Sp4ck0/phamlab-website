@@ -1620,3 +1620,5 @@ body:has(.edit-sheet){overflow:hidden}
 .exp-person .ai-btn{flex:none;min-width:84px}
 .edit-sheet textarea.exp-paste{resize:vertical;overflow:auto;white-space:pre;font-family:ui-monospace,monospace;font-size:12px}
 .exp-bad{margin-left:18px;font-size:13px;color:var(--text-secondary);overflow-wrap:anywhere}
+.booking-link{display:inline-flex;align-items:center;gap:6px}
+.booking-icon{width:16px;height:16px;border-radius:3px;flex:none}

@@ -119,7 +119,7 @@ export function resolveDays(trip: Pick<Trip, "days">): ResolvedDay[] {
   // its entries; a carried day copies the whole entry, and a transition day has
   // its own. Give every entry of a contiguous run of the same hotel the first
   // value found in the run, so the tile never depends on which day it was typed on.
-  const STAY_FACTS = ["checkInTime", "checkOutTime", "room", "price", "freeCancelUntil", "phone", "budget", "confirmation", "area"] as const;
+  const STAY_FACTS = ["checkInTime", "checkOutTime", "room", "price", "freeCancelUntil", "phone", "budget", "confirmation", "bookingUrl", "area"] as const;
   days.forEach((d, di) => {
     d.hotels = d.hotels.map((h) => {
       if (!h.name) return h;
@@ -159,6 +159,7 @@ export interface HotelGroup {
   phone?: string;
   budget?: HotelPrice;
   confirmation?: string;
+  bookingUrl?: string;
   area?: string;
   tentative?: boolean; // maybe: only if every merged entry is
   who: string[];
@@ -184,6 +185,7 @@ export function mergeHotelsByName(hotels: ResolvedDay["hotels"], ticks: Record<s
       // The ID may be on a later day's entry of the same hotel, not the first.
       g.placeId ??= h.placeId;
       g.confirmation ??= h.confirmation;
+      g.bookingUrl ??= h.bookingUrl;
       g.fromItem ??= h.fromItem;
       g.tentative = g.tentative && !!h.tentative;
     } else {
@@ -200,6 +202,7 @@ export function mergeHotelsByName(hotels: ResolvedDay["hotels"], ticks: Record<s
         phone: h.phone,
         budget: h.budget,
         confirmation: h.confirmation,
+        bookingUrl: h.bookingUrl,
         area: h.area,
         tentative: h.tentative,
         fromItem: h.fromItem,

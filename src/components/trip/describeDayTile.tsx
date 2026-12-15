@@ -25,6 +25,13 @@ import { ParticipantPill } from "./ParticipantPill";
 import type { TileMenuItem } from "./TileMenu";
 import { ALL_DAY, TileStatePill, type TimelineTileProps, type TileState } from "./TimelineTile";
 import { TransportBody } from "./TransportBody";
+import { bookingSite } from "../../lib/bookingSite";
+
+// A hotel's "Open <site>" menu entry; none without a valid https booking link.
+const hotelBookingItem = (url: string | undefined): TileMenuItem[] => {
+  const site = bookingSite(url);
+  return site ? [{ label: `Open ${site.name}`, icon: "ticket" as const, href: site.href }] : [];
+};
 
 interface DayTileContext extends Pick<DayCardProps, "days" | "dayNumber" | "rowId" | "groups" | "changeMs" | "itemTasks" | "pendingVotes" | "onVote" | "actionItemsDone" | "onToggleActionItem" | "onEditActivity" | "onPromote" | "onUnpromote" | "onSetOutcome"> {
   d: ResolvedDay;
@@ -109,6 +116,7 @@ export function dayTiles(context: DayTileContext) {
             ...editEntry(g.srcs, entryEditor?.editHotel),
             ...(chosen ? [...mapsItem(place), ...rideItems(place)] : []),
             copyItem({ day: d.date, tile: g.srcs[0] }),
+            ...hotelBookingItem(g.bookingUrl),
             ...(g.phone ? [{ label: `Call ${g.phone}`, icon: "phone" as const, href: phoneHref(g.phone), sameTab: true }] : []),
             ...calendarItem(days ? hotelUrl(g.name, g.address, days, dayNumber, shareUrl(slug, { day: d.date, tile: g.srcs[0] })) : null),
             ...(chosen ? onMapItems([place]) : []),
@@ -152,7 +160,7 @@ export function dayTiles(context: DayTileContext) {
             bookedItem(g.ids, s),
             ...editEntry(g.ids, entryEditor ? (id: string) => entryEditor.editTransport(id, flightTileKey(g)) : undefined),
             copyItem({ day: d.date, tile: g.ids[0] }),
-            ...(ticket ? [{ label: "Ticket", icon: "ticket" as const, href: ticket }] : []),
+            ...(ticket ? [{ label: `Open ${bookingSite(ticket)?.name ?? "booking"}`, icon: "ticket" as const, href: ticket }] : []),
             ...(search ? [{ label: "Search this route", icon: "search" as const, href: search }] : []),
             ...transportCalendarItems(g, { day: d.date, tile: g.ids[0] }),
           ],
