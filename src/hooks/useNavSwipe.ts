@@ -10,13 +10,15 @@ type Parts = {
   nav: RefObject<HTMLElement | null>;
   backdrop: RefObject<HTMLElement | null>;
   button: RefObject<HTMLButtonElement | null>;
+  /** The bottom bar, which moves with the page; not there for someone with nothing to open. */
+  bar?: RefObject<HTMLElement | null>;
 };
 
 // Phones: the menu and the page move together, under the finger while it is down and eased to fully
 // open or shut once it lifts. Positions are written straight to the elements, so a drag renders nothing.
 // The page is only moved (and the page only marked, data-nav-moved) while the menu is not fully shut:
 // a moved element is what its position:fixed children are placed against, so it must not stay that way.
-export function useNavSwipe({ page, nav, backdrop, button }: Parts, on: boolean, isOpen: boolean, setOpen: (open: boolean) => void) {
+export function useNavSwipe({ page, nav, backdrop, button, bar }: Parts, on: boolean, isOpen: boolean, setOpen: (open: boolean) => void) {
   const shift = useRef(0);
   const openRef = useRef(isOpen);
   const move = useRef<{ to: (x: number, animate: boolean) => void; settle: (open: boolean) => void } | null>(null);
@@ -26,13 +28,15 @@ export function useNavSwipe({ page, nav, backdrop, button }: Parts, on: boolean,
     const pageEl = page, navEl = nav.current, dimEl = backdrop.current, buttonEl = button.current;
     if (!on || !pageEl || !navEl || !dimEl || !buttonEl) return;
     const root = document.documentElement;
-    const all = [pageEl, navEl, dimEl, buttonEl];
+    // Looked up each time: the bar comes once the trips and boards have loaded.
+    const withPage = () => [pageEl, buttonEl, bar?.current].filter((el) => !!el);
+    const all = () => [...withPage(), navEl, dimEl];
     const width = () => navEl.offsetWidth || 1;
     let done: ReturnType<typeof setTimeout> | undefined;
 
     const clear = () => {
       clearTimeout(done);
-      for (const el of all) for (const prop of ["translate", "transition", "opacity"]) el.style.removeProperty(prop);
+      for (const el of all()) for (const prop of ["translate", "transition", "opacity"]) el.style.removeProperty(prop);
       root.removeAttribute("data-nav-moved");
       shift.current = 0;
     };
@@ -40,8 +44,8 @@ export function useNavSwipe({ page, nav, backdrop, button }: Parts, on: boolean,
       clearTimeout(done);
       shift.current = x;
       root.setAttribute("data-nav-moved", "");
-      for (const el of all) el.style.transition = animate ? `translate ${SETTLE_MS}ms ${EASE}, opacity ${SETTLE_MS}ms ${EASE}` : "none";
-      pageEl.style.translate = buttonEl.style.translate = `${x}px 0`;
+      for (const el of all()) el.style.transition = animate ? `translate ${SETTLE_MS}ms ${EASE}, opacity ${SETTLE_MS}ms ${EASE}` : "none";
+      for (const el of withPage()) el.style.translate = `${x}px 0`;
       navEl.style.translate = `${x - width()}px 0`;
       dimEl.style.opacity = String(x / width());
     };
@@ -143,7 +147,7 @@ export function useNavSwipe({ page, nav, backdrop, button }: Parts, on: boolean,
       clear();
       move.current = null;
     };
-  }, [on, page, nav, backdrop, button, setOpen]);
+  }, [on, page, nav, backdrop, button, bar, setOpen]);
 
   // What is off screen or behind the menu can't be reached by keyboard or screen reader.
   useLayoutEffect(() => {
