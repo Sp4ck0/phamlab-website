@@ -1,10 +1,12 @@
 import { netTone, signedUsd, usd } from "../../lib/expenseMath";
 import { formatDay } from "../../lib/transactions";
+import { PencilIcon } from "../trip/taskParts";
 import type { Expense, Person } from "../../hooks/useExpenses";
 
 // Expenses as a spreadsheet, newest first (the order the backend sends), with a
 // column per person: their portions and their + or −. With a person selected,
-// only the ones they are part of. The totals add up the rows shown.
+// only the ones they are part of. The totals add up the rows shown. Nothing in a
+// row opens on a click, so text can be selected and copied; the pencil opens it.
 export function ExpenseList({ expenses, people, selected, onOpen }: {
   expenses: Expense[];
   people: Person[];
@@ -38,11 +40,13 @@ export function ExpenseList({ expenses, people, selected, onOpen }: {
           {shown.map((e) => {
             const weight = new Map(e.shares.map((s) => [s.person, s.weight]));
             return (
-              // The item's button is the keyboard way in; its click lands here too.
-              <tr key={e.id} onClick={() => onOpen(e)}>
+              <tr key={e.id}>
                 <td className="exp-col-date">{formatDay(e.date, thisYear)}</td>
                 <th scope="row" className="exp-col-item">
-                  <button type="button" className="exp-open">{e.item}</button>
+                  {e.item}
+                  <button type="button" className="icon-btn exp-edit" aria-label={`Edit ${e.item}`} onClick={() => onOpen(e)}>
+                    <PencilIcon />
+                  </button>
                 </th>
                 <td className="exp-col-text">{e.city}</td>
                 <td>
