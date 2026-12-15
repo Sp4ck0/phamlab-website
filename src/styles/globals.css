@@ -1599,11 +1599,10 @@ body:has(.edit-sheet){overflow:hidden}
 .exp-table .exp-col-text{text-align:left}
 .exp-table .exp-col-date{position:sticky;left:0;z-index:1;width:76px;min-width:76px;max-width:76px;text-align:left;white-space:normal}
 .exp-table .exp-col-item{position:sticky;left:76px;z-index:1;min-width:112px;max-width:220px;text-align:left;white-space:normal;overflow-wrap:anywhere;border-right:1px solid var(--gridline)}
-.exp-table tbody tr{cursor:pointer}
 .exp-table tbody tr:hover>*,.exp-table [data-selected]{background:var(--chip-bg)}
 .exp-table tfoot th,.exp-table tfoot td{font-weight:700}
-.exp-open{font:inherit;font-weight:600;color:inherit;text-align:left;background:none;border:0;padding:0;cursor:pointer;overflow-wrap:anywhere}
-.exp-open:focus-visible{outline:2px solid var(--accent-1);outline-offset:2px}
+.exp-edit{display:inline-flex;vertical-align:middle;margin-left:6px;padding:2px;color:var(--text-muted);opacity:.6}
+.exp-table tbody tr:hover .exp-edit,.exp-edit:focus-visible{opacity:1}
 .exp-sub{display:block;font-size:12px;color:var(--text-secondary)}
 .exp-weight{color:var(--text-secondary)}
 .exp-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
