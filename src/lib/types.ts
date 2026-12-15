@@ -66,7 +66,7 @@ export interface Flight {
   segments?: Segment[];
   // Booking reference, shown behind a tap. Never part of the export.
   confirmation?: string;
-  ticketUrl?: string; // an https link; shown as "Ticket", never exported
+  ticketUrl?: string; // an https link to where it was booked or the ticket; shown with the site's logo and name, never exported
   fromItem?: string; // the action item it was approved from (its votes and earlier wording)
 }
 
@@ -102,6 +102,7 @@ export interface Hotel extends Place {
   phone?: string; // for a Call link; never exported
   budget?: HotelPrice; // a target while the stay isn't booked yet
   confirmation?: string; // behind a tap; never exported
+  bookingUrl?: string; // an https link to the reservation; shown with the site's logo and name, never exported
   area?: string; // where a not-yet-chosen hotel will be; the name stays as typed (it is the identity)
   fromItem?: string; // the action item it was approved from
 }
