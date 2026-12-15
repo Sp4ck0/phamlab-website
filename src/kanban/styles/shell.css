@@ -28,6 +28,13 @@
   line-height: 1;
 }
 
+/* Tablets: beside the floating menu button (narrow.css does the same for phones). */
+@media (min-width: 721px) and (max-width: 780px) {
+  .top {
+    padding-left: 40px;
+  }
+}
+
 .top__pair {
   display: inline-flex;
   align-items: center;

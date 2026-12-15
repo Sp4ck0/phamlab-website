@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type TouchEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useQuery } from "convex-helpers/react/cache";
 import { api } from "@convex/api";
@@ -6,6 +6,9 @@ import { useAccessibleTrips } from "../../hooks/useAccessibleTrips";
 import { useExpenseTrips } from "../../hooks/useExpenseTrips";
 import { useAccessCode } from "../../hooks/useAccessCode";
 import { useTheme } from "../../hooks/useTheme";
+import { useAiWorking } from "../../hooks/useAiWorking";
+import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { useNavSwipe } from "../../hooks/useNavSwipe";
 import { useKanbanBoardUnread } from "../../kanban/useKanbanBoards";
 import { flagEmoji, navCountdown, navMonthLabel } from "../../lib/tripLogic";
 import { loadNavCollapsed, saveNavCollapsed, subscribeNavCollapsed } from "../../lib/navCollapsed";
@@ -14,7 +17,7 @@ import { VersionLog } from "./VersionLog";
 import { ThemeIcon } from "./ThemeIcon";
 import { AiButton } from "./AiButton";
 
-export function SideNav() {
+export function SideNav({ page }: { page: HTMLElement | null }) {
   const { trips } = useAccessibleTrips();
   const expenseTrips = useExpenseTrips();
   const { slug: activeSlug, boardId: activeBoardId } = useParams();
@@ -38,17 +41,19 @@ export function SideNav() {
     return () => document.documentElement.removeAttribute("data-nav-collapsed");
   }, [collapsed]);
 
-  // Close the mobile drawer whenever the route changes (link tap, back/forward).
+  // Phones: the menu is off screen until the floating button or a swipe brings it in.
+  const phone = useMediaQuery("(max-width: 780px)");
+  const nav = useRef<HTMLElement>(null);
+  const backdrop = useRef<HTMLDivElement>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  useNavSwipe({ page, nav, backdrop, button: menuButton }, phone, isOpen, setIsOpen);
+  const { working } = useAiWorking();
+  const hasNew = !!unseen?.count || boards.some((b) => b.unread > 0);
+
+  // Close the phone menu whenever the route changes (back/forward; a tapped link closes it itself).
   useEffect(() => {
     setIsOpen(false);
   }, [location.pathname]);
-
-  useEffect(() => {
-    document.body.style.overflow = isOpen ? "hidden" : "";
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, [isOpen]);
 
   // Escape closes the drawer, matching standard dialog/drawer behavior.
   useEffect(() => {
@@ -60,72 +65,37 @@ export function SideNav() {
     return () => window.removeEventListener("keydown", onKey);
   }, [isOpen]);
 
-  // A leftward swipe on the open drawer (or its backdrop) closes it.
-  const swipeStart = useRef<{ x: number; y: number } | null>(null);
-  function onTouchStart(e: TouchEvent) {
-    const t = e.touches[0];
-    swipeStart.current = { x: t.clientX, y: t.clientY };
-  }
-  function onTouchEnd(e: TouchEvent) {
-    const start = swipeStart.current;
-    swipeStart.current = null;
-    if (!start || !isOpen) return;
-    const t = e.changedTouches[0];
-    const dx = t.clientX - start.x;
-    const dy = t.clientY - start.y;
-    if (dx < -50 && Math.abs(dx) > Math.abs(dy) * 1.5) setIsOpen(false);
-  }
-
-  const headerButtons = (
-    <span className="nav-actions">
-      <AiButton />
-      <button
-        className="btn btn-icon"
-        onClick={toggleTheme}
-        aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
-        title={isDark ? "Light mode" : "Dark mode"}
-      >
-        <ThemeIcon isDark={isDark} />
-      </button>
-    </span>
-  );
-
   return (
     <>
-      <div className="mobile-topbar">
-        <button
-          className="navtoggle"
-          aria-label={isOpen ? "Close menu" : "Open menu"}
-          aria-expanded={isOpen}
-          onClick={() => setIsOpen((v) => !v)}
-        >
-          {isOpen ? (
-            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              <path d="M4 4l12 12M16 4L4 16" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-            </svg>
-          ) : (
-            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              <path d="M3 5.5h14M3 10h14M3 14.5h14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-            </svg>
-          )}
-        </button>
-        <span className="navmark"><img src={`${import.meta.env.BASE_URL}icons/icon-192.png`} alt="" /></span>
-        <span className="navtitle">Pham Lab</span>
-        {headerButtons}
-      </div>
-      <div
-        className="navbackdrop"
-        data-open={isOpen ? "true" : undefined}
-        onClick={() => setIsOpen(false)}
-        onTouchStart={onTouchStart}
-        onTouchEnd={onTouchEnd}
-      />
+      <button
+        ref={menuButton}
+        type="button"
+        className="navtoggle"
+        aria-label={hasNew ? "Open menu (something new)" : "Open menu"}
+        aria-expanded={isOpen}
+        data-working={working ? "true" : undefined}
+        onClick={() => setIsOpen(true)}
+      >
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M3 6.5h14M3 13.5h9" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+        </svg>
+        {hasNew && <span className="navtoggle-dot" aria-hidden="true" />}
+      </button>
+      <div ref={backdrop} className="navbackdrop" data-open={isOpen ? "true" : undefined} onClick={() => setIsOpen(false)} />
 
       <nav
+        ref={nav}
         className="sidenav"
-        data-open={isOpen ? "true" : undefined}
-        onTouchStart={onTouchStart}
-        onTouchEnd={onTouchEnd}
+        aria-label="Site"
+        tabIndex={-1}
+        // Phones: picking the page already open only shuts the menu, back to the same place on it (following
+        // the link would start the page over, at its top). Captured, to get in before the link does.
+        onClickCapture={(e) => {
+          const link = phone && (e.target as Element).closest("a");
+          if (!link) return;
+          if (link.hash === `#${location.pathname}`) e.preventDefault();
+          setIsOpen(false);
+        }}
       >
         <div className="navhead">
           {/* Desktop: the P shrinks the menu to an icon strip and expands it again. */}
@@ -140,7 +110,17 @@ export function SideNav() {
             <img src={`${import.meta.env.BASE_URL}icons/icon-192.png`} alt="" />
           </button>
           <span className="navtitle">Pham Lab</span>
-          {headerButtons}
+          <span className="nav-actions">
+            <AiButton phoneAnchor={menuButton} />
+            <button
+              className="btn btn-icon"
+              onClick={toggleTheme}
+              aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+              title={isDark ? "Light mode" : "Dark mode"}
+            >
+              <ThemeIcon isDark={isDark} />
+            </button>
+          </span>
         </div>
         {trips && trips.length > 0 && (
           <div className="navgroup">
@@ -263,7 +243,14 @@ export function SideNav() {
         )}
 
         <div className="navfooter">
-          <button className="btn" onClick={() => setShowLog(true)} title="What's new">
+          <button
+            className="btn"
+            onClick={() => {
+              setIsOpen(false);
+              setShowLog(true);
+            }}
+            title="What's new"
+          >
             <span className="navfoot-icon" aria-hidden="true">✨</span>
             <span className="navfoot-label">What's new</span>
             {!!unseen?.count && (
@@ -278,11 +265,6 @@ export function SideNav() {
           </Link>
         </div>
       </nav>
-      {isOpen && (
-        <button className="navhandle" onClick={() => setIsOpen(false)} aria-label="Minimize menu">
-          ‹
-        </button>
-      )}
       {showLog && <VersionLog onClose={() => setShowLog(false)} />}
     </>
   );

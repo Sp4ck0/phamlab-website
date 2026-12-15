@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useAiFocusFeed } from "../../hooks/useAiFocus";
 import { useAiWorking } from "../../hooks/useAiWorking";
@@ -10,7 +10,8 @@ import { activityFocus, bubblePosition, loadFollowAi, loadShowAiActivity, saveFo
 // bubble under it saying what the AI is doing (Settings can turn the bubble off). It dims while
 // following waits for the reader to finish editing. Turning following on here while an AI is
 // working also goes to what it is working on.
-export function AiButton() {
+// On phones it is inside the shut menu, so the bubble sits under the menu button (`phoneAnchor`) instead.
+export function AiButton({ phoneAnchor }: { phoneAnchor: RefObject<HTMLElement | null> }) {
   const on = useSyncExternalStore(subscribeFollowAi, loadFollowAi);
   const { working, activity } = useAiWorking();
   const { enqueue } = useAiFocusFeed();
@@ -21,8 +22,11 @@ export function AiButton() {
   const button = useRef<HTMLButtonElement>(null);
   const [at, setAt] = useState<ReturnType<typeof bubblePosition>>(null);
   useLayoutEffect(() => {
-    if (showBubble && button.current) setAt(bubblePosition(button.current.getBoundingClientRect(), window.innerWidth));
-  }, [showBubble, activity]);
+    if (!showBubble || !button.current) return;
+    // The menu button has no size where it isn't shown.
+    const anchor = phoneAnchor.current?.offsetWidth ? phoneAnchor.current : button.current;
+    setAt(bubblePosition(anchor.getBoundingClientRect(), window.innerWidth));
+  }, [showBubble, activity, phoneAnchor]);
 
   const paused = useEditing() && on;
   const label = `Follow AI edits: ${paused ? "paused while you edit" : on ? "on" : "off"}${working ? " (an AI is working now)" : ""}`;

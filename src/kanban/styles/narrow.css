@@ -19,6 +19,8 @@
   }
   .top__brand h1 {
     flex-basis: 100%;
+    /* Beside the floating menu button. */
+    padding-left: 38px;
   }
   .top__brand .notify {
     align-self: flex-start;

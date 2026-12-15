@@ -64,14 +64,13 @@ export const activityGlowUntil = (activity: NonNullable<AiActivity>, now: number
   now + (activity.endedAt === null ? GLOW_MAX_MS : GLOW_AFTER_MS);
 
 // Where the thinking bubble goes: just under the button, lined up with whichever of its sides
-// keeps the bubble on screen. Null for a button that isn't shown (the header is in the page
-// twice, once for phones and once for the side menu).
+// keeps the bubble on screen. Null for a button that isn't shown.
 export function bubblePosition(
   button: { left: number; right: number; bottom: number; width: number },
   viewportWidth: number
 ): { top: number; left: number } | { top: number; right: number } | null {
   if (!button.width) return null;
-  const top = button.bottom + 8; // clears the phone's top bar, which is layered above the bubble
+  const top = button.bottom + 8;
   return button.left < viewportWidth / 2
     ? { top, left: Math.max(8, button.left) }
     : { top, right: Math.max(8, viewportWidth - button.right) };
