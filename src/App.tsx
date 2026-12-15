@@ -15,6 +15,7 @@ import { KanbanPage } from "./pages/KanbanPage";
 import { DatingSimulatorPage } from "./pages/DatingSimulatorPage";
 import { TransactionsPage } from "./pages/TransactionsPage";
 import { ExpensesPage } from "./pages/ExpensesPage";
+import { AllPage } from "./pages/AllPage";
 import { useAccessibleTrips } from "./hooks/useAccessibleTrips";
 import { useAccessCode } from "./hooks/useAccessCode";
 import { useKanbanBoards } from "./kanban/useKanbanBoards";
@@ -111,6 +112,7 @@ export default function App() {
       <Route path="/expenses/:slug" element={<ExpensesPage />} />
       <Route path="/kanban" element={<KanbanBoardsPage />} />
       <Route path="/kanban/:boardId" element={<KanbanPage />} />
+      <Route path="/all" element={<AllPage />} />
       <Route path="/manage" element={<ManagePage />} />
       <Route path="/settings" element={<SettingsPage />} />
       <Route path="/guide" element={<GuidePage />} />

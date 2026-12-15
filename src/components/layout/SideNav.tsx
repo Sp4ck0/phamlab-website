@@ -16,6 +16,7 @@ import { useVersionLogUnseen } from "../../hooks/useVersionLog";
 import { VersionLog } from "./VersionLog";
 import { ThemeIcon } from "./ThemeIcon";
 import { AiButton } from "./AiButton";
+import { BottomBar } from "./BottomBar";
 
 export function SideNav({ page }: { page: HTMLElement | null }) {
   const { trips } = useAccessibleTrips();
@@ -46,7 +47,8 @@ export function SideNav({ page }: { page: HTMLElement | null }) {
   const nav = useRef<HTMLElement>(null);
   const backdrop = useRef<HTMLDivElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
-  useNavSwipe({ page, nav, backdrop, button: menuButton }, phone, isOpen, setIsOpen);
+  const bar = useRef<HTMLElement>(null);
+  useNavSwipe({ page, nav, backdrop, button: menuButton, bar }, phone, isOpen, setIsOpen);
   const { working } = useAiWorking();
   const hasNew = !!unseen?.count || boards.some((b) => b.unread > 0);
 
@@ -81,6 +83,7 @@ export function SideNav({ page }: { page: HTMLElement | null }) {
         </svg>
         {hasNew && <span className="navtoggle-dot" aria-hidden="true" />}
       </button>
+      {phone && <BottomBar bar={bar} trips={trips ?? []} boards={boards} covered={isOpen} />}
       <div ref={backdrop} className="navbackdrop" data-open={isOpen ? "true" : undefined} onClick={() => setIsOpen(false)} />
 
       <nav

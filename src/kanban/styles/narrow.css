@@ -221,7 +221,7 @@
   .fab {
     position: fixed;
     right: 16px;
-    bottom: calc(16px + env(safe-area-inset-bottom) + var(--offline-bottom, 0px));
+    bottom: calc(16px + env(safe-area-inset-bottom) + var(--offline-bottom, 0px) + var(--bar-h, 0px));
     width: 56px;
     height: 56px;
     border: none;
