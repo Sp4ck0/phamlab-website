@@ -45,7 +45,7 @@ function sameLanes(a: Board["lanes"], b: Board["lanes"]) {
 }
 
 // Ref callback: tells the board how much page sits above and below it
-// (mobile top bar, wrap padding) so its CSS height can fill the rest of the
+// (the offline bar, wrap padding) so its CSS height can fill the rest of the
 // viewport. Re-measured on resize.
 function fitToViewport(el: HTMLDivElement | null) {
   if (!el) return;
@@ -403,6 +403,8 @@ export function KanbanPage() {
             <main
               className="board"
               data-slide={narrow ? slide ?? undefined : undefined}
+              // A swipe right goes back a lane; only on the first one does it open the site menu (navSwipe.ts).
+              data-nav-swipe={narrow && activeLane !== laneList[0].id ? "off" : undefined}
               onTouchStart={narrow ? (e) => swipeTouch(e, "start") : undefined}
               onTouchEnd={narrow ? (e) => swipeTouch(e, "end") : undefined}
               onTouchCancel={() => (touchStart.current = null)}

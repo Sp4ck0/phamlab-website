@@ -1,16 +1,17 @@
 import { useEffect, type RefObject } from "react";
+import { topLine } from "./topLine";
 
 // Phones: the trip tabs and the date strip move with the reader's own scrolling, like a phone
-// browser's address bar, while the site's top bar stays put.
+// browser's address bar. "The top" below is the top of the screen, or the bottom of the offline bar.
 //
 // For it to be smooth, nothing here moves the bars frame by frame: the page's own scrolling does.
-// - Shown, the bars are pinned (sticky) under the site bar, and the day header pins under them, all
+// - Shown, the bars are pinned (sticky) at the top, and the day header pins under them, all
 //   in CSS.
 // - When the reader scrolls down, the bars are "released": made position:relative with a fixed
 //   offset that keeps them exactly where they are, so from then on they scroll away with the
 //   content, at the same pace, on the browser's scrolling thread.
 // - When the reader scrolls back up after they have gone, they are placed just above the screen,
-//   behind the site bar, so the same scrolling brings them back in. Once fully back they pin again.
+//   so the same scrolling brings them back in. Once fully back they pin again.
 // - If scrolling stops with them half shown, they ease to the nearer end.
 // The only thing that follows the bars frame by frame, while they are released and partly on
 // screen, is the pinned day header (a transform: no layout).
@@ -21,8 +22,8 @@ export function releaseOffset(screenTop: number, naturalTop: number): number {
   return Math.max(0, screenTop - naturalTop);
 }
 
-// Offsets that place the bars, stacked, with their bottom at `line` (just hidden behind the site
-// bar) or their top at `line` (`from: "top"`, fully shown). `bars` are their natural tops and heights.
+// Offsets that place the bars, stacked, with their bottom at `line` (just hidden above the
+// top) or their top at `line` (`from: "top"`, fully shown). `bars` are their natural tops and heights.
 export function stackOffsets(bars: { natural: number; height: number }[], line: number, from: "top" | "bottom"): number[] {
   const total = bars.reduce((h, b) => h + b.height, 0);
   let at = from === "top" ? line : line - total;
@@ -46,18 +47,18 @@ export function headerOffset(top: number, line: number, maxTop: number): number 
 
 // The day scrubber (DayScrubber) sends this, with `active` true while it is being dragged.
 export const SCRUBBER_EVENT = "day-scrubber";
-// The offline bar opened or closed, so the site bar moved: the bars pin again from the new line.
+// The offline bar opened or closed, so the top moved: the bars pin again from the new line.
 export const BARS_MOVED_EVENT = "bars-moved";
 
 const SETTLE_AFTER_MS = 120; // no scroll events for this long (and no finger down): scrolling has stopped
 const SETTLE_MS = 180;
+const MENU_BUTTON_PX = 50; // how far down the screen the floating menu button reaches (globals.css .navtoggle)
 
 export function useScrollLinkedBars(page: RefObject<HTMLElement | null>, on: boolean) {
   useEffect(() => {
     const el = page.current;
     if (!on || !el) return;
     const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const siteBar = () => Math.max(0, document.querySelector(".mobile-topbar")?.getBoundingClientRect().bottom ?? 0);
     // The bars on screen, top to bottom (the date strip is only there on the Agenda tab).
     const bars = () => [...el.querySelectorAll<HTMLElement>(".trip-tabs-bar, .daynav-shell")].filter((b) => b.offsetParent !== null);
     let released = false;
@@ -123,11 +124,13 @@ export function useScrollLinkedBars(page: RefObject<HTMLElement | null>, on: boo
         return { b, natural, height: b.offsetHeight };
       });
 
-    // Day headers: pinned by CSS at the site bar while the bars are released; each one up there is
+    // Day headers: pinned by CSS at the top while the bars are released; each one up there is
     // moved down to sit under whatever is left of the bars.
     const placeHeaders = () => {
       const list = bars();
-      const line = Math.max(siteBar(), list.length ? list[list.length - 1].getBoundingClientRect().bottom : 0);
+      const line = Math.max(topLine(), list.length ? list[list.length - 1].getBoundingClientRect().bottom : 0);
+      // With the bars gone, the pinned day header is what the floating menu button sits on: it makes room (CSS).
+      el.toggleAttribute("data-bars-away", released && line < topLine() + MENU_BUTTON_PX);
       const reads: [HTMLElement, number][] = [];
       for (const card of el.querySelectorAll<HTMLElement>(".day-card")) {
         const head = card.querySelector<HTMLElement>(":scope > .day-heading");
@@ -152,7 +155,7 @@ export function useScrollLinkedBars(page: RefObject<HTMLElement | null>, on: boo
         if (by) moved.set(head, by);
         else moved.delete(head);
         head.style.transform = by ? `translateY(${by}px)` : "";
-        // The space it was moved down from (up to the site bar), filled with the page's colour: when
+        // The space it was moved down from (up to the top), filled with the page's colour: when
         // the bars scroll away faster than this follows, that shows instead of the tiles behind.
         if (by) head.style.setProperty("--under-bars", `${by}px`);
         else head.style.removeProperty("--under-bars");
@@ -170,8 +173,8 @@ export function useScrollLinkedBars(page: RefObject<HTMLElement | null>, on: boo
       const naturalTops = list.map(naturalOf);
       list.forEach((b, i) => setOffset(b, releaseOffset(at[i], naturalTops[i]), naturalTops[i]));
       released = true;
-      // The day headers now pin at the site bar (CSS), moved down under the bars by placeHeaders.
-      el.style.setProperty("--pinned-top", `${siteBar()}px`);
+      // The day headers now pin at the top (CSS), moved down under the bars by placeHeaders.
+      el.style.setProperty("--pinned-top", `${topLine()}px`);
       placeHeaders();
     };
     const pin = () => {
@@ -186,16 +189,16 @@ export function useScrollLinkedBars(page: RefObject<HTMLElement | null>, on: boo
       el.style.removeProperty("--pinned-top");
       placeHeaders();
     };
-    // Stack the bars with their bottom at the site bar (just hidden) or their top there (shown).
+    // Stack the bars with their bottom at the top (just hidden) or their top there (shown).
     const stack = (from: "top" | "bottom") => {
       const list = naturals(bars());
-      stackOffsets(list, siteBar(), from).forEach((offset, i) => setOffset(list[i].b, offset, list[i].natural));
+      stackOffsets(list, topLine(), from).forEach((offset, i) => setOffset(list[i].b, offset, list[i].natural));
     };
     const first = () => bars()[0];
-    // How far the bars have gone up behind the site bar: 0 = all shown, up to their height = gone.
+    // How far the bars have gone up past the top: 0 = all shown, up to their height = gone.
     const hiddenBy = () => {
       const b = first();
-      return b ? Math.max(0, siteBar() - b.getBoundingClientRect().top) : 0;
+      return b ? Math.max(0, topLine() - b.getBoundingClientRect().top) : 0;
     };
     const height = () => bars().reduce((h, b) => h + b.offsetHeight, 0);
 
@@ -207,7 +210,7 @@ export function useScrollLinkedBars(page: RefObject<HTMLElement | null>, on: boo
     const easeTo = (shown: boolean) => {
       stopTween();
       const list = naturals(bars());
-      const to = stackOffsets(list, siteBar(), shown ? "top" : "bottom");
+      const to = stackOffsets(list, topLine(), shown ? "top" : "bottom");
       const from = list.map(({ b }) => offsets.get(b) ?? 0);
       const done = () => {
         if (shown) pin();
@@ -260,7 +263,7 @@ export function useScrollLinkedBars(page: RefObject<HTMLElement | null>, on: boo
         if (byHand && dy < 0 && hiddenBy() >= height() - 0.5) stack("bottom");
         // Fully back (or the page is back at its top): pinned again.
         const b = first();
-        if (!b || b.getBoundingClientRect().top >= siteBar() - 0.5) pin();
+        if (!b || b.getBoundingClientRect().top >= topLine() - 0.5) pin();
       }
       if (released || moved.size) placeHeaders();
       settleLater();
@@ -289,7 +292,7 @@ export function useScrollLinkedBars(page: RefObject<HTMLElement | null>, on: boo
       window.clearTimeout(idle);
       if (scrubbing && !released) release();
       if (!released) return;
-      // Hidden behind the site bar right away (also when it lets go), and the page's own bar logic
+      // Hidden right away (also when it lets go), and the page's own bar logic
       // ignores this scrolling: it is not the reader scrolling by hand.
       stack("bottom");
       placeHeaders();
@@ -317,7 +320,7 @@ export function useScrollLinkedBars(page: RefObject<HTMLElement | null>, on: boo
     window.addEventListener(SCRUBBER_EVENT, onScrubber);
     window.addEventListener("keydown", onKey);
     document.addEventListener("focusin", onFocus);
-    // Released positions were captured under the old site bar line: start over from pinned.
+    // Released positions were captured under the old top line: start over from pinned.
     const onMoved = () => {
       stopTween();
       pin();

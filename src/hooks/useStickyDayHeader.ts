@@ -1,9 +1,10 @@
 import { useEffect, type RefObject } from "react";
+import { topLine } from "../lib/topLine";
 
 // On a phone the header pins under the date strip while its day scrolls by. It is marked
 // (data-stuck) while pinned, so the tiles fade as they slide under it instead of being cut off
 // at its edge (CSS). It pins somewhere between the strip's bottom (--daynav-bottom, the bars shown)
-// and the site's top bar (the bars slid away), moving with the scroll in between. One observer per
+// and the top of the screen (the bars slid away), moving with the scroll in between. One observer per
 // end, each with its top edge 1px below that line: a header cut off at either is pinned.
 export function useStickyDayHeader(headRef: RefObject<HTMLHeadingElement | null>) {
   useEffect(() => {
@@ -13,9 +14,8 @@ export function useStickyDayHeader(headRef: RefObject<HTMLHeadingElement | null>
     const watch = () => {
       observers.forEach((o) => o.disconnect());
       const shown = parseFloat(window.getComputedStyle(document.documentElement).getPropertyValue("--daynav-bottom")) || 0;
-      const bar = Math.max(0, document.querySelector(".mobile-topbar")?.getBoundingClientRect().bottom ?? 0);
       const cut = new Map<number, boolean>();
-      observers = [...new Set([shown, bar])].map((line) => {
+      observers = [...new Set([shown, topLine()])].map((line) => {
         const io = new IntersectionObserver((hits) => {
           const hit = hits[hits.length - 1];
           // Cut off at the top, not at the bottom of the screen.
