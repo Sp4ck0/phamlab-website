@@ -23,13 +23,15 @@ test('a column per person, blank when not in it, with totals under the rows', ()
   close();
 });
 
-test('a selected person narrows the rows and totals; a row or its item opens it once', () => {
+test('a selected person narrows the rows and totals; only its pencil opens it', () => {
   const opened = [];
   const { container, close } = view('b', (e) => opened.push(e.id));
   assert.equal(container.querySelectorAll('tbody tr').length, 1);
   assert.equal(cells(container.querySelector('tfoot tr'))[3], '$30.00');
   act(() => container.querySelector('tbody td').click());
-  act(() => container.querySelector('.exp-open').click());
-  assert.deepEqual(opened, ['1', '1']);
+  assert.deepEqual(opened, []);
+  assert.equal(container.querySelector('th[scope=row] button').closest('th').firstChild.textContent, 'Dinner');
+  act(() => container.querySelector('.exp-edit').click());
+  assert.deepEqual(opened, ['1']);
   close();
 });
