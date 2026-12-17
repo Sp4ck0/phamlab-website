@@ -11,6 +11,8 @@ const BACK_MS = 2200;
 // How long offline must last before the bar shows, so a blip does not flash it.
 const BAR_DELAY_MS = 2000;
 const TOAST_MS = 3500;
+// A little over the bar's slide-away (globals.css, .offline-bar), after which its text leaves the page.
+const BAR_EXIT_MS = 300;
 const BAR_HEIGHT = "28px";
 // A little over the page's top padding transition (globals.css, html), after which it can be measured.
 const PADDING_MS = 300;
@@ -83,6 +85,18 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(t);
   }, [back]);
   const open = (barOffline && !dismissed) || back;
+  // The bar's text is in the page only while the bar is open or sliding away: hidden text still reads
+  // as "offline" to an AI browser (CLAUDE.md, "Text that AI browsers read"). The empty bar stays, so
+  // it can slide in and screen readers announce what appears in it.
+  const [filled, setFilled] = useState(false);
+  useEffect(() => {
+    if (open) {
+      setFilled(true);
+      return;
+    }
+    const t = setTimeout(() => setFilled(false), BAR_EXIT_MS);
+    return () => clearTimeout(t);
+  }, [open]);
   // Pinned headers sit below the bar while it is open (--offline-bar-h in the CSS).
   const wasOpen = useRef(false);
   useEffect(() => {
@@ -117,11 +131,15 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
     <Ctx.Provider value={offline}>
       {children}
       <div className={`offline-bar${open ? " is-open" : ""}`} data-mode={mode} role="status" aria-hidden={!open}>
-        <span>{mode === "back" ? "Back online" : "Offline. Changes can't be saved."}</span>
-        {mode === "offline" && (
-          <button type="button" aria-label="Hide offline bar" tabIndex={open ? 0 : -1} onClick={() => setDismissed(true)}>
-            ×
-          </button>
+        {(open || filled) && (
+          <>
+            <span>{mode === "back" ? "Back online" : "Offline. Changes can't be saved."}</span>
+            {mode === "offline" && (
+              <button type="button" aria-label="Hide offline bar" tabIndex={open ? 0 : -1} onClick={() => setDismissed(true)}>
+                ×
+              </button>
+            )}
+          </>
         )}
       </div>
       {toast !== null && (
