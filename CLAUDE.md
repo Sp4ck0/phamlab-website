@@ -79,6 +79,25 @@ link that is not a `github.com/Sp4ck0` PR or commit.
   `mount`) before loading the code under test with `await import(...)`;
   `src/test/storage.mjs` is a stand-in `localStorage`, optionally blocked.
 
+## Text that AI browsers read
+
+People use the site through AI browsers (ChatGPT's, for one), which read the
+page's text straight from the DOM. They don't reliably skip what is hidden
+with CSS, `aria-hidden` or `visibility`, so a warning kept in the page while
+it isn't true gets reported as true (the offline bar once did this).
+
+- Render a warning, error or status only while it is true
+  (`{failed && <p>…</p>}`); don't keep it mounted and hide it. That includes
+  its buttons and `aria-label`s.
+- If it animates out, remove its content when the animation ends. An empty
+  `role="status"` container can stay, and should when screen readers are to
+  announce what appears in it. See the bar in `src/hooks/useOffline.tsx`.
+- Test that the inactive text is absent from the DOM, not just invisible. See
+  `src/hooks/useOffline.test.mjs`.
+
+Real content that is only out of view (an unselected tab, a closed section) is
+fine to keep mounted.
+
 ## Before pushing to git
 
 The app is designed so this repo never needs to contain real trip data —
