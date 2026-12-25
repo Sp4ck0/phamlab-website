@@ -128,14 +128,6 @@ a{color:inherit}
   html[data-nav-collapsed] .sidenav::-webkit-scrollbar{display:none}
   body{transition:padding-left .25s ease}
   .sidenav{transition:width .25s ease}
-  /* The menu's colour and edge, carried on past the top and bottom of the screen behind it. A phone may
-     keep a band at an edge where nothing pinned can sit while the page scrolls through it (seen on a
-     fold-out iPhone, opened, in landscape): the band then reads as menu, not as a gap. Elsewhere it is
-     hidden behind the menu. */
-  body:has(.sidenav)::before{
-    content:"";position:fixed;z-index:29;top:-240px;bottom:-240px;left:0;width:var(--sidenav-w);
-    background:var(--card);border-right:1px solid var(--border);transition:width .25s ease;pointer-events:none;
-  }
   /* Header: AI and theme sit beside the P when open and glide under it when shrunk. */
   .navhead{position:relative;height:34px;flex-shrink:0;padding:0 2px;align-items:flex-start;transition:height .25s ease}
   .navhead .navtitle{margin-top:7px}
@@ -1413,7 +1405,6 @@ body:has(.print-doc){padding:0}
 @media(prefers-reduced-motion:reduce){.day-chev,.day-title-group,.day-head-right .today-badge{transition:none}}
 @media print{
   .sidenav,.status,.navtoggle,.navbackdrop,.bottombar{display:none!important}
-  body::before{display:none!important}
 }
 
 /* ── printable itinerary (/trip/:slug/print) ───────────────
