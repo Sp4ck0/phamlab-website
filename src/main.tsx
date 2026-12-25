@@ -10,6 +10,7 @@ import { AccessCodeProvider } from "./hooks/useAccessCode";
 import { SettingsProvider } from "./hooks/useSettings";
 import { OfflineProvider } from "./hooks/useOffline";
 import { hashToOpen } from "./lib/openUrl";
+import { nudgeInsetsOnRotate } from "./lib/rotationNudge";
 
 const convex = new ConvexReactClient(import.meta.env.VITE_CONVEX_URL as string);
 // How long a query stays open after the page using it is left, so coming back downloads nothing again.
@@ -45,6 +46,8 @@ if ("serviceWorker" in navigator) {
 // No page zoom on phones. iOS Safari ignores user-scalable=no, so its pinch gesture is blocked
 // here; maps handle their own pinch from touch events, which this leaves alone.
 document.addEventListener("gesturestart", (e) => e.preventDefault(), { passive: false });
+
+nudgeInsetsOnRotate();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
