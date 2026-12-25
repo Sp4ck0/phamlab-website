@@ -6,6 +6,7 @@ import { todayISO } from '../../lib/dueDates';
 import { ImageGallery } from './ImageGallery';
 import { ImagePicker } from './ImagePicker';
 import { useImageDrop } from '../useImageDrop';
+import { useAutoGrow } from '../../hooks/useAutoGrow';
 import { Linkify } from '../../components/trip/Linkify';
 
 interface Props {
@@ -51,12 +52,7 @@ export function Thread({ card, board, raisedBy, onReply, onRemoveReply, onRead }
   });
 
   // Grow the composer with what's typed instead of scrolling inside one line.
-  useEffect(() => {
-    const el = input.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${el.scrollHeight}px`;
-  }, [draft]);
+  useAutoGrow(input, draft);
 
   // Anything on screen has been read — on open, and again whenever their
   // reply lands while the card is open. Opening a card that's due to check

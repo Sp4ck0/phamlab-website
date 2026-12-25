@@ -1,4 +1,5 @@
-import { useEffect, useRef, type Ref, type TextareaHTMLAttributes } from "react";
+import { useRef, type Ref, type TextareaHTMLAttributes } from "react";
+import { useAutoGrow } from "../../hooks/useAutoGrow";
 
 // A textarea that grows to fit its text, so long text is fully visible instead
 // of scrolling inside a one-line box. Past its CSS max-height it stops growing
@@ -6,14 +7,7 @@ import { useEffect, useRef, type Ref, type TextareaHTMLAttributes } from "react"
 export function AutoTextarea({ ref, value, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement> & { ref?: Ref<HTMLTextAreaElement> }) {
   const inner = useRef<HTMLTextAreaElement | null>(null);
 
-  useEffect(() => {
-    const el = inner.current;
-    if (!el) return;
-    el.style.height = "auto";
-    // border-box: the height includes the borders, which scrollHeight leaves out.
-    el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
-    el.style.overflowY = el.scrollHeight > el.clientHeight ? "auto" : "hidden";
-  }, [value]);
+  useAutoGrow(inner, value, { borders: true, toggleOverflow: true });
 
   return (
     <textarea
