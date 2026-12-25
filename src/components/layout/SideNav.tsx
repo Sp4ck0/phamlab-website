@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useQuery } from "convex-helpers/react/cache";
 import { api } from "@convex/api";
@@ -11,7 +11,7 @@ import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { useNavSwipe } from "../../hooks/useNavSwipe";
 import { useKanbanBoardUnread } from "../../kanban/useKanbanBoards";
 import { flagEmoji, navCountdown, navMonthLabel } from "../../lib/tripLogic";
-import { loadNavCollapsed, saveNavCollapsed, subscribeNavCollapsed } from "../../lib/navCollapsed";
+import { saveNavCollapsed, useNavCollapsed } from "../../lib/navCollapsed";
 import { useVersionLogUnseen } from "../../hooks/useVersionLog";
 import { VersionLog } from "./VersionLog";
 import { ThemeIcon } from "./ThemeIcon";
@@ -36,7 +36,7 @@ export function SideNav({ page }: { page: HTMLElement | null }) {
   const unseen = useVersionLogUnseen();
 
   // Desktop only: the stylesheet ignores this on phones, which have their own drawer.
-  const collapsed = useSyncExternalStore(subscribeNavCollapsed, loadNavCollapsed, () => false);
+  const collapsed = useNavCollapsed();
   useLayoutEffect(() => {
     document.documentElement.toggleAttribute("data-nav-collapsed", collapsed);
     return () => document.documentElement.removeAttribute("data-nav-collapsed");
