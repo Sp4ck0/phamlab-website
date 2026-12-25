@@ -1,3 +1,8 @@
+/** Opened from the Home Screen, not in a browser's tab. */
+export function isInstalled(): boolean {
+  return !!(navigator as Navigator & { standalone?: boolean }).standalone || matchMedia("(display-mode: standalone)").matches;
+}
+
 // Works round a WebKit bug seen on iOS 27.3 (iPhone Duo, opened, installed app): after rotating, the web
 // view keeps the other orientation's status bar inset at the top, so everything pinned sits that far down
 // and the window is that much shorter than 100lvh. Adding viewport-fit=cover to the viewport tag and taking
@@ -5,8 +10,7 @@
 // this file, and its call in main.tsx, once rotating the installed app there leaves the side menu at the
 // top without it.
 export function nudgeInsetsOnRotate() {
-  const standalone = (navigator as Navigator & { standalone?: boolean }).standalone;
-  if (!standalone && !matchMedia("(display-mode: standalone)").matches) return;
+  if (!isInstalled()) return;
   const tag = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
   if (!tag) return;
   const content = tag.content;

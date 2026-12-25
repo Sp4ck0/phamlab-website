@@ -11,6 +11,7 @@ import { SettingsProvider } from "./hooks/useSettings";
 import { OfflineProvider } from "./hooks/useOffline";
 import { hashToOpen } from "./lib/openUrl";
 import { nudgeInsetsOnRotate } from "./lib/rotationNudge";
+import { keepTypingInView } from "./lib/keepTypingInView";
 
 const convex = new ConvexReactClient(import.meta.env.VITE_CONVEX_URL as string);
 // How long a query stays open after the page using it is left, so coming back downloads nothing again.
@@ -48,6 +49,7 @@ if ("serviceWorker" in navigator) {
 document.addEventListener("gesturestart", (e) => e.preventDefault(), { passive: false });
 
 nudgeInsetsOnRotate();
+keepTypingInView();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

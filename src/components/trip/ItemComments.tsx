@@ -1,8 +1,9 @@
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useContext, useRef, useState } from "react";
 import type { ItemComment } from "../../lib/types";
 import { serverMessage } from "../../lib/serverError";
 import { dayLabel } from "../../kanban/lib";
 import { Linkify } from "./Linkify";
+import { useAutoGrow } from "../../hooks/useAutoGrow";
 
 export interface CommentActions {
   add: (itemId: string, text: string) => Promise<unknown>;
@@ -48,12 +49,7 @@ export function ItemComments({ itemId, title, comments }: { itemId: string; titl
   const input = useRef<HTMLTextAreaElement>(null);
 
   // Grow the box with what's typed instead of scrolling inside one line.
-  useEffect(() => {
-    const el = input.current;
-    if (!el) return;
-    el.style.height = "auto";
-    if (draft) el.style.height = `${el.scrollHeight}px`;
-  }, [draft]);
+  useAutoGrow(input, draft, { emptyIsAuto: true });
 
   const run = async (fn: () => Promise<unknown>, fallback: string) => {
     setError("");

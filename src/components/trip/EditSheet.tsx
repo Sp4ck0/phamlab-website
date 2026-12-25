@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { visibleHeight } from "../../lib/keepTypingInView";
 import { errorText } from "./editText";
 
 // The dialog every editor opens in: a bottom sheet on a phone, a centred dialog on a wider
@@ -43,8 +44,9 @@ export function Sheet({ label, onClose, autoFocus, children }: {
     const view = window.visualViewport;
     if (!el || !view) return;
     const fit = () => {
-      el.style.setProperty("--sheet-h", `${view.height}px`);
-      el.style.setProperty("--sheet-kb", `${Math.max(0, window.innerHeight - view.height - view.offsetTop)}px`);
+      const height = visibleHeight(view);
+      el.style.setProperty("--sheet-h", `${height}px`);
+      el.style.setProperty("--sheet-kb", `${Math.max(0, window.innerHeight - height - (view.pageTop - window.scrollY))}px`);
     };
     fit();
     view.addEventListener("resize", fit);

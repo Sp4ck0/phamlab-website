@@ -567,6 +567,14 @@ div.drawer__title {
   resize: none;
   line-height: 1.45;
 }
+/* A short phone screen has little room above the keyboard: keep the box and Send inside it.
+   svh, so the box doesn't change size as the keyboard comes and goes. */
+@media (pointer: coarse) {
+  .thread__composer textarea {
+    max-height: min(160px, 25vh);
+    max-height: min(160px, 25svh);
+  }
+}
 .thread__send {
   flex: none;
 }
