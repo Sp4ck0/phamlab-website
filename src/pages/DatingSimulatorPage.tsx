@@ -6,6 +6,7 @@ import { loadDate, saveDate } from "../lib/datingDate";
 import { PersonaSelect } from "../components/dating/PersonaSelect";
 import { ChatScreen } from "../components/dating/ChatScreen";
 import { ReportView } from "../components/dating/ReportView";
+import type { VoiceTurn } from "../components/dating/DeliveryReportView";
 import "../styles/dating.css";
 
 export function DatingSimulatorPage() {
@@ -20,6 +21,8 @@ function DatingSimulator({ code }: { code: string }) {
   const [date, setDate] = useState(loadDate);
   // Only a date picked just now has its opening line spoken; a restored one stays quiet.
   const [justPicked, setJustPicked] = useState(false);
+  // Recordings stay in this tab's memory and are never saved, so a refresh drops them.
+  const [voiceTurns, setVoiceTurns] = useState<VoiceTurn[]>([]);
   // The intro lies over the partner list, so closing it returns there untouched.
   const [intro, setIntro] = useState(false);
   const about = () => setIntro(true);
@@ -29,6 +32,7 @@ function DatingSimulator({ code }: { code: string }) {
   function leave() {
     setDate(null);
     setJustPicked(false);
+    setVoiceTurns([]);
   }
 
   function view() {
@@ -51,6 +55,7 @@ function DatingSimulator({ code }: { code: string }) {
           code={code}
           persona={date.persona}
           transcript={date.messages}
+          voiceTurns={voiceTurns}
           coachingReport={date.report}
           onContinue={() => {
             setJustPicked(false);
@@ -68,6 +73,7 @@ function DatingSimulator({ code }: { code: string }) {
         messages={date.messages}
         speakOpener={justPicked}
         onMessagesChange={(messages) => setDate((d) => d && { ...d, messages })}
+        onVoiceTurn={(turn) => setVoiceTurns((turns) => [...turns, turn])}
         onReport={(report) => setDate((d) => d && { ...d, report })}
         onLeave={leave}
       />

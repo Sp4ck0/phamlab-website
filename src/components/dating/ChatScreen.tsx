@@ -2,8 +2,10 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useAction } from "convex/react";
 import { api } from "@convex/api";
 import { serverMessage } from "../../lib/serverError";
+import { extractAcoustics } from "../../lib/voiceAcoustics";
 import type { ChatMessage, CoachingReport, PersonaRow } from "../../lib/datingDate";
 import { LeaveDate } from "./controls";
+import type { VoiceTurn } from "./DeliveryReportView";
 import { IconVolume2, IconVolumeX, IconSend, IconMic, IconStop } from "./icons";
 
 export function ChatScreen({
@@ -12,6 +14,7 @@ export function ChatScreen({
   messages,
   speakOpener,
   onMessagesChange,
+  onVoiceTurn,
   onReport,
   onLeave,
 }: {
@@ -20,6 +23,7 @@ export function ChatScreen({
   messages: ChatMessage[];
   speakOpener: boolean;
   onMessagesChange: (messages: ChatMessage[]) => void;
+  onVoiceTurn: (turn: VoiceTurn) => void;
   onReport: (report: CoachingReport) => void;
   onLeave: () => void;
 }) {
@@ -105,11 +109,12 @@ export function ChatScreen({
     }
   }
 
-  async function sendMessage(text: string) {
+  async function sendMessage(text: string, voice?: VoiceTurn) {
     const trimmed = text.trim();
     if (!trimmed || sending) return;
     const next = [...messages, { role: "user" as const, content: trimmed }];
     onMessagesChange(next);
+    if (voice) onVoiceTurn(voice);
     setDraft("");
     await requestReply(next);
   }
@@ -122,7 +127,9 @@ export function ChatScreen({
     }
     setError(null);
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      // Auto gain control would boost a trailing-off last word and hide the
+      // volume fades the Delivery report measures.
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { autoGainControl: false } });
       const mimeType = MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "";
       const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
       chunksRef.current = [];
@@ -134,9 +141,14 @@ export function ChatScreen({
         const blob = new Blob(chunksRef.current, { type: recorder.mimeType || "audio/webm" });
         setTranscribing(true);
         try {
+          // Volume and pitch for the Delivery report; undefined if this browser can't decode
+          // its own recording (pace and wording are still measured).
+          const acoustics = await extractAcoustics(blob);
           const buf = await blob.arrayBuffer();
-          const { text } = await transcribe({ code, audio: buf });
-          if (text) await sendMessage(text);
+          const { text, voiceMetrics } = await transcribe({ code, audio: buf, mimeType: blob.type, acoustics });
+          if (!aliveRef.current) return;
+          if (text) await sendMessage(text, voiceMetrics ? { metrics: voiceMetrics, audio: blob } : undefined);
+          else setError("Didn't catch any speech — try again.");
         } catch (err) {
           setError(serverMessage(err, "Couldn't transcribe that."));
         } finally {
@@ -168,6 +180,8 @@ export function ChatScreen({
     }
   }
 
+  // One message at a time: anything sent meanwhile would be lost once the recording is added.
+  const speaking = recording || transcribing;
   const said = messages.some((m) => m.role === "user");
   // The last thing said is yours and nothing is on its way: the reply failed, or the page was left.
   const unanswered = !sending && messages[messages.length - 1]?.role === "user";
@@ -183,7 +197,7 @@ export function ChatScreen({
         </div>
         <div className="date-actions">
           <LeaveDate ask={said} disabled={grading} onLeave={onLeave} />
-          <button className="btn date-primary" onClick={endAndGrade} disabled={grading || sending || !said}>
+          <button className="btn date-primary" onClick={endAndGrade} disabled={grading || sending || speaking || !said}>
             {grading ? "Grading…" : "Finish date"}
           </button>
         </div>
@@ -217,7 +231,7 @@ export function ChatScreen({
           </div>
         )}
         {unanswered && (
-          <button type="button" className="btn date-retry" onClick={() => requestReply(messages)} disabled={grading}>
+          <button type="button" className="btn date-retry" onClick={() => requestReply(messages)} disabled={grading || speaking}>
             No reply yet. Try again
           </button>
         )}
@@ -231,7 +245,7 @@ export function ChatScreen({
           onChange={(e) => setDraft(e.target.value)}
           placeholder="Say something…"
           aria-label="Your message"
-          disabled={sending || grading}
+          disabled={sending || grading || speaking}
         />
         <button
           type="button"
@@ -253,7 +267,7 @@ export function ChatScreen({
         >
           {recording ? <IconStop /> : transcribing ? "…" : <IconMic />}
         </button>
-        <button className="btn" type="submit" aria-label="Send" disabled={sending || grading || !draft.trim()}>
+        <button className="btn" type="submit" aria-label="Send" disabled={sending || grading || speaking || !draft.trim()}>
           <span className="date-send-text">Send</span>
           <span className="date-send-icon">
             <IconSend />

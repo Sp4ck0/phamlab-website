@@ -7,6 +7,7 @@ import type { RubricReport, FlagsReport } from "./reportTypes";
 import { LeaveDate } from "./controls";
 import { RubricReportView } from "./RubricReportView";
 import { FlagsReportView } from "./FlagsReportView";
+import { DeliveryReportView, type DeliveryReport, type VoiceTurn } from "./DeliveryReportView";
 
 const SCORE_LABELS: { key: keyof CoachingReport["scores"]; label: string }[] = [
   { key: "warmth", label: "Warmth" },
@@ -17,12 +18,13 @@ const SCORE_LABELS: { key: keyof CoachingReport["scores"]; label: string }[] = [
   { key: "closing", label: "Closing" },
 ];
 
-type ReportTab = "coaching" | "rubric" | "flags";
+type ReportTab = "coaching" | "delivery" | "rubric" | "flags";
 
 export function ReportView({
   code,
   persona,
   transcript,
+  voiceTurns,
   coachingReport,
   onContinue,
   onLeave,
@@ -30,21 +32,36 @@ export function ReportView({
   code: string;
   persona: PersonaRow;
   transcript: ChatMessage[];
+  voiceTurns: VoiceTurn[];
   coachingReport: CoachingReport;
   onContinue: () => void;
   onLeave: () => void;
 }) {
   const generateRubricReport = useAction(api.datingActions.generateRubricReport);
   const generateFlagsReport = useAction(api.datingActions.generateFlagsReport);
+  const summarizeDelivery = useAction(api.datingActions.summarizeDelivery);
   const [tab, setTab] = useState<ReportTab>("coaching");
   const [rubricReport, setRubricReport] = useState<RubricReport | null>(null);
   const [flagsReport, setFlagsReport] = useState<FlagsReport | null>(null);
+  const [deliveryReport, setDeliveryReport] = useState<DeliveryReport | null>(null);
   const [loadingTab, setLoadingTab] = useState<ReportTab | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function selectTab(next: ReportTab) {
     setTab(next);
     setError(null);
+    if (next === "delivery" && !deliveryReport) {
+      setLoadingTab("delivery");
+      try {
+        const typedTurns = transcript.filter((m) => m.role === "user").length - voiceTurns.length;
+        const result = await summarizeDelivery({ code, turns: voiceTurns.map((t) => t.metrics), typedTurns });
+        setDeliveryReport(result);
+      } catch (err) {
+        setError(serverMessage(err, "Couldn't generate the delivery report."));
+      } finally {
+        setLoadingTab(null);
+      }
+    }
     if (next === "rubric" && !rubricReport) {
       setLoadingTab("rubric");
       try {
@@ -79,6 +96,13 @@ export function ReportView({
         <button className="btn" aria-pressed={tab === "coaching"} onClick={() => selectTab("coaching")}>
           Your coaching
         </button>
+        {/* Only spoken turns are measured: a typed-only date has no delivery to report. */}
+        {voiceTurns.length > 0 && (
+          <button className="btn" aria-pressed={tab === "delivery"} onClick={() => selectTab("delivery")} aria-busy={loadingTab === "delivery"}>
+            Delivery
+            {loadingTab === "delivery" && <span className="boot-spinner boot-spinner--sm" aria-hidden="true" style={{ marginLeft: 8 }} />}
+          </button>
+        )}
         <button className="btn" aria-pressed={tab === "rubric"} onClick={() => selectTab("rubric")} aria-busy={loadingTab === "rubric"}>
           Partner rubric
           {loadingTab === "rubric" && <span className="boot-spinner boot-spinner--sm" aria-hidden="true" style={{ marginLeft: 8 }} />}
@@ -92,6 +116,12 @@ export function ReportView({
       {error && <p style={{ color: "var(--danger)", fontSize: 13, marginBottom: 16 }}>{error}</p>}
 
       {tab === "coaching" && <CoachingReportView report={coachingReport} />}
+      {tab === "delivery" &&
+        (deliveryReport ? (
+          <DeliveryReportView report={deliveryReport} recordings={voiceTurns.map((t) => t.audio)} />
+        ) : loadingTab === "delivery" ? (
+          <p className="sdek">Analyzing…</p>
+        ) : null)}
       {tab === "rubric" && (rubricReport ? <RubricReportView report={rubricReport} /> : loadingTab === "rubric" ? <p className="sdek">Analyzing…</p> : null)}
       {tab === "flags" && (flagsReport ? <FlagsReportView report={flagsReport} /> : loadingTab === "flags" ? <p className="sdek">Analyzing…</p> : null)}
 
