@@ -42,6 +42,7 @@ import { usePinMap, usePinMapSide } from "../lib/pinMap";
 import { useScrollLinkedBars } from "../lib/hideBars";
 import { blockedWhileOffline, savedLabel } from "../lib/offline";
 import { CommentsContext } from "../components/trip/ItemComments";
+import { useNavCollapsed } from "../lib/navCollapsed";
 
 // Where "Show on the trip map" scrolls to on desktop, where the map sits above the day picker.
 const TRIP_MAP_ID = "trip-map";
@@ -99,8 +100,9 @@ function TripPageEntry() {
   const pinned = desktop && pinMap;
   const pinnedRef = useRef(pinned);
   pinnedRef.current = pinned;
-  // A wide window can pin it at the side instead: itinerary on the left, map down the right.
-  const wide = useMediaQuery("(min-width: 1180px)");
+  // A wide window can pin it at the side instead: itinerary on the left, map down the right. How wide
+  // depends on the menu beside them: the full one takes 175px more than the strip.
+  const wide = useMediaQuery(useNavCollapsed() ? "(min-width: 860px)" : "(min-width: 1035px)");
   const [pinSide, setPinSide] = usePinMapSide();
   const side = pinned && wide && pinSide;
   // The pinned map's height (on top), for the date strip to sit under it and for jumps to land below both.

@@ -47,6 +47,14 @@
   overflow: hidden;
 }
 
+/* Short screens: the board fits them instead of making the page scroll; the lanes scroll inside.
+   Below 400px the lanes would have no room left, so the page scrolls again. */
+@media (max-height: 700px) {
+  :scope {
+    min-height: 400px;
+  }
+}
+
 input,
 textarea,
 select,
