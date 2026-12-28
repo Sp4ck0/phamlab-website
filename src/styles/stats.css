@@ -30,6 +30,7 @@
 .stats-bar--top{grid-template-columns:minmax(0,9em) minmax(30px,1fr) 5.5em}
 .stats-track{display:block;height:8px;background:var(--chip-bg);border-radius:4px;overflow:hidden}
 .stats-track i{display:block;height:100%;background:var(--accent-3);border-radius:0 4px 4px 0}
+.stats-footnote{font-size:12px;color:var(--text-muted);margin:-4px 0 6px}
 .stats-columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;align-items:start}
 
 .stats-years{overflow-x:auto}

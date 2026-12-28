@@ -14,11 +14,12 @@ export function Bar({ name, done, total }: { name: string; done: number; total: 
   );
 }
 
-function Top({ title, rows, unit }: { title: string; rows: Count[]; unit: string }) {
+function Top({ title, rows, unit, note }: { title: string; rows: Count[]; unit: string; note?: string }) {
   if (!rows.length) return null;
   return (
     <section className="card">
       <h3>{title}</h3>
+      {note && <p className="stats-footnote">{note}</p>}
       {rows.slice(0, 10).map((r) => (
         <div key={r.name} className="stats-bar stats-bar--top">
           <span title={r.name}>{r.name}</span>
@@ -37,6 +38,7 @@ const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? "" : "s"}`;
 
 export function Overview({ visits, lists }: { visits: Visit[]; lists: StatsList[] }) {
   const [companion, setCompanion] = useState("");
+  const [rankBy, setRankBy] = useState<"visit" | "day">("visit");
   const everyone = computeStats(visits).companions;
   const chosen = everyone.some((c) => c.name === companion) ? companion : "";
   const stats = computeStats(chosen ? visits.filter((v) => v.who.includes(chosen)) : visits);
@@ -121,10 +123,23 @@ export function Overview({ visits, lists }: { visits: Visit[]; lists: StatsList[
           </table>
         </section>
       )}
+      <div className="stats-row">
+        Most visited by
+        {(["visit", "day"] as const).map((u) => (
+          <button key={u} type="button" className="chip" aria-pressed={rankBy === u} onClick={() => setRankBy(u)}>
+            {u === "visit" ? "Visits" : "Days"}
+          </button>
+        ))}
+      </div>
       <div className="stats-columns">
         <Top title="Who you travel with" rows={stats.companions} unit="visit" />
-        <Top title="Most visited countries" rows={stats.topCountries} unit="visit" />
-        <Top title="Most visited cities" rows={stats.cities} unit="visit" />
+        <Top title="Most visited countries" rows={rankBy === "day" ? stats.daysIn.countries : stats.topCountries} unit={rankBy} />
+        <Top
+          title="Most visited cities"
+          rows={rankBy === "day" ? stats.daysIn.cities : stats.cities}
+          unit={rankBy}
+          note={rankBy === "day" ? "Estimate: a visit listing several cities shares its days evenly." : undefined}
+        />
       </div>
     </>
   );

@@ -118,7 +118,35 @@ export type YearStat = { year: number; days: number; countries: number; newCount
 function tally(groups: string[][]): Count[] {
   const counts = new Map<string, number>();
   for (const g of groups) for (const name of new Set(g)) counts.set(name, (counts.get(name) ?? 0) + 1);
-  return [...counts].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  return byCount(counts);
+}
+
+const byCount = (counts: Map<string, number>): Count[] =>
+  [...counts].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+
+/** Days spent in each country and city, from the visits that have dates. */
+function daysByPlace(visits: Visit[]) {
+  const countries = new Map<string, Set<number>>();
+  const cities = new Map<string, number>();
+  for (const v of visits) {
+    const first = v.from ?? v.to;
+    if (!first) continue;
+    const country = findCountry(v.country)!.name;
+    const start = dayNumber(first);
+    const end = dayNumber(v.to ?? first);
+    let days = countries.get(country);
+    if (!days) countries.set(country, (days = new Set()));
+    for (let d = start; d <= end; d++) days.add(d);
+    // A row has one date range for all its cities, so they share it evenly.
+    for (const city of new Set(v.cities)) {
+      const key = `${city}, ${country}`;
+      cities.set(key, (cities.get(key) ?? 0) + (end - start + 1) / v.cities.length);
+    }
+  }
+  return {
+    countries: byCount(new Map([...countries].map(([name, days]) => [name, days.size]))),
+    cities: byCount(new Map([...cities].map(([name, days]) => [name, Math.max(1, Math.round(days))]))),
+  };
 }
 
 export function computeStats(visits: Visit[]) {
@@ -188,6 +216,7 @@ export function computeStats(visits: Visit[]) {
     totalDays: trips.reduce((sum, t) => sum + length(t), 0),
     cities: tally(known.map((v) => v.cities.map((c) => `${c}, ${findCountry(v.country)!.name}`))),
     topCountries: tally(known.map((v) => [findCountry(v.country)!.name])),
+    daysIn: daysByPlace(known),
     companions: tally(known.map((v) => v.who)),
     solo: known.filter((v) => !v.who.length).length,
     unknown: [...new Set(visits.filter((v) => !findCountry(v.country)).map((v) => v.country))],
