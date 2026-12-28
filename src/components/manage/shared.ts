@@ -23,6 +23,7 @@ export interface CodeRow {
   accentAccess: boolean;
   financeAccess: boolean;
   expenseAccess: boolean;
+  statsAccess: boolean;
   mcpAccess: "read" | "write" | null;
 }
 

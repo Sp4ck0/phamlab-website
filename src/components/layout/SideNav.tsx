@@ -29,6 +29,7 @@ export function SideNav({ page }: { page: HTMLElement | null }) {
   const isManagementCode = useQuery(api.management.checkManagementAccess, code ? { code } : "skip");
   const isDatingCode = useQuery(api.dating.checkDatingAccess, code ? { code } : "skip");
   const isFinanceCode = useQuery(api.finance.checkFinanceAccess, code ? { code } : "skip");
+  const isStatsCode = useQuery(api.stats.checkStatsAccess, code ? { code } : "skip");
   const { boards } = useKanbanBoardUnread(activeBoardId);
   const { isDark, toggle: toggleTheme } = useTheme();
   const [isOpen, setIsOpen] = useState(false);
@@ -192,7 +193,7 @@ export function SideNav({ page }: { page: HTMLElement | null }) {
           </div>
         )}
 
-        {(isDatingCode || isFinanceCode) && (
+        {(isDatingCode || isFinanceCode || isStatsCode) && (
           <div className="navgroup">
             <div className="navsection">Experimental</div>
             <div className="navlist">
@@ -219,6 +220,19 @@ export function SideNav({ page }: { page: HTMLElement | null }) {
                   <span className="navicon">💳</span>
                   <span className="navtext">
                     <span className="navname">Transactions</span>
+                  </span>
+                </Link>
+              )}
+              {isStatsCode && (
+                <Link
+                  className="navitem"
+                  data-active={location.pathname === "/stats" ? "true" : undefined}
+                  to="/stats"
+                  title="Travel Stats"
+                >
+                  <span className="navicon">🌍</span>
+                  <span className="navtext">
+                    <span className="navname">Travel Stats</span>
                   </span>
                 </Link>
               )}

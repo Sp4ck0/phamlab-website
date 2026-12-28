@@ -6,6 +6,7 @@ const AREA: Record<string, { emoji: string; label: string }> = {
   trips: { emoji: "🧳", label: "Trips" },
   dating: { emoji: "💬", label: "Dating Simulator" },
   accent: { emoji: "🎙️", label: "Accent Check" },
+  stats: { emoji: "🌍", label: "Travel Stats" },
   manage: { emoji: "🛠️", label: "Manage Access" },
   general: { emoji: "✨", label: "General" },
   other: { emoji: "•", label: "Other" },

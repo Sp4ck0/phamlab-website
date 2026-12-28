@@ -21,6 +21,7 @@ export function AllPage() {
   const { boards, isLoading: boardsLoading } = useKanbanBoardUnread();
   const dating = useQuery(api.dating.checkDatingAccess, code ? { code } : "skip");
   const finance = useQuery(api.finance.checkFinanceAccess, code ? { code } : "skip");
+  const stats = useQuery(api.stats.checkStatsAccess, code ? { code } : "skip");
   const manage = useQuery(api.management.checkManagementAccess, code ? { code } : "skip");
 
   if (isLoading || boardsLoading) {
@@ -37,6 +38,7 @@ export function AllPage() {
     ...boards.map((b) => ({ to: `/kanban/${b._id}`, name: b.name, icon: "📝", unread: b.unread })),
     ...(dating ? [{ to: "/dating-simulator", name: "Dating Simulator", icon: "💬" }] : []),
     ...(finance ? [{ to: "/transactions", name: "Transactions", icon: "💳" }] : []),
+    ...(stats ? [{ to: "/stats", name: "Travel Stats", icon: "🌍" }] : []),
     ...(manage ? [{ to: "/manage", name: "Manage access", icon: "🛠️" }] : []),
   ];
 
