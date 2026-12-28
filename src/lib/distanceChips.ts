@@ -1,9 +1,9 @@
 // Which of a day's tiles get a distance chip, and what it measures: from you for the tile under
-// way and the next one today, otherwise from the previous tile with a place.
+// way and the next one today, otherwise from the previous tile with a place. Hotels are left out:
+// nobody travels between two groups' stays.
 import { distanceMeters, type LatLng } from "./distance";
 import { placeKey } from "./mapPoints";
 import type { NowPosition, Span } from "./nowMarker";
-import { isPlaceholderHotel } from "./tileHeaders";
 import type { TimelineEntry } from "./timeline";
 import { actParts } from "./tripLogic";
 import type { Place } from "./types";
@@ -19,21 +19,17 @@ export interface DistanceChip {
 
 // A place can be looked up by Place ID or address; a bare name can't.
 const findable = (places?: Place[]) => places?.find((p) => placeKey(p));
-const hotelPlace = (h: { name: string; address?: string; placeId?: string }) =>
-  isPlaceholderHotel(h) ? undefined : findable([{ name: h.name, address: h.address, placeId: h.placeId }]);
 
-/** The day's tiles that matter for distance, in timeline order. Tiles with no place are left out. */
+/** The day's tiles that matter for distance, in timeline order. Hotels and tiles with no place are left out. */
 export function stopsOf(entries: TimelineEntry[]): Stop[] {
   return entries.flatMap((e): Stop[] => {
     let place: Place | undefined;
     if (e.kind === "gap") return [{ key: e.key, leg: true }];
     if (e.kind === "transport") return e.change.state === "gone" ? [] : [{ key: e.key, leg: true }];
-    if (e.kind === "hotel") place = e.change.state === "gone" ? undefined : hotelPlace(e.change.item);
-    else if (e.kind === "activity") place = e.row.state === "gone" ? undefined : findable(actParts(e.row.item).places);
+    if (e.kind === "activity") place = e.row.state === "gone" ? undefined : findable(actParts(e.row.item).places);
     else if (e.kind === "item") {
       const { task, todo } = e.item;
-      const proposes = task?.proposes ?? todo?.proposes;
-      place = findable(task?.places ?? todo?.places) ?? (proposes?.type === "hotel" ? hotelPlace(proposes.entry) : undefined);
+      if ((task?.proposes ?? todo?.proposes)?.type !== "hotel") place = findable(task?.places ?? todo?.places);
     }
     if (!place) return [];
     return [e.kind === "item" ? { key: e.key, place, proposal: true } : { key: e.key, place }];
