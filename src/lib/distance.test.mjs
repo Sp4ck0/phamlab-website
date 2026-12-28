@@ -53,9 +53,8 @@ test('current and next follow the now marker', () => {
   assert.deepEqual(currentAndNext(null, spans), []);
 });
 
-test('stops come from hotels, activities and proposed items; planned transport is a leg and removed rows are left out', () => {
+test('stops come from activities and proposed activities; planned transport is a leg and removed rows are left out', () => {
   const entries = [
-    { kind: 'hotel', key: 'h', change: { state: 'same', item: { name: 'Synthetic Inn', placeId: 'p1' } } },
     { kind: 'transport', key: 't', change: { state: 'same', item: {} } },
     { kind: 'activity', key: 'act:0', row: { state: 'same', item: { text: 'x', places: [{ name: 'Name only' }, place(2)] } } },
     { kind: 'activity', key: 'act:1', row: { state: 'same', item: 'plain, no place' } },
@@ -64,6 +63,18 @@ test('stops come from hotels, activities and proposed items; planned transport i
     { kind: 'item', key: 'item:2', item: { id: '2', task: { proposes: { type: 'transport' } } } },
     { kind: 'plan', key: 'plan' },
   ];
-  assert.deepEqual(stopsOf(entries).map((s) => [s.key, s.leg ? 'leg' : s.place.placeId]), [['h', 'p1'], ['t', 'leg'], ['act:0', 'p2'], ['item:1', 'p3']]);
+  assert.deepEqual(stopsOf(entries).map((s) => [s.key, s.leg ? 'leg' : s.place.placeId]), [['t', 'leg'], ['act:0', 'p2'], ['item:1', 'p3']]);
   assert.deepEqual(stopsOf(entries).filter((s) => s.proposal).map((s) => s.key), ['item:1']);
+});
+
+test('hotels, planned or proposed, get no distance and nothing is measured from them', () => {
+  const hotel = (n) => ({ name: `Synthetic Inn ${n}`, placeId: `p${n}` });
+  const entries = [
+    { kind: 'hotel', key: 'h1', change: { state: 'same', item: hotel(1) } },
+    { kind: 'hotel', key: 'h2', change: { state: 'same', item: hotel(2) } },
+    { kind: 'item', key: 'item:h', item: { id: 'h', task: { places: [place(3)], proposes: { type: 'hotel', entry: hotel(3) } } } },
+    { kind: 'activity', key: 'act:0', row: { state: 'same', item: { text: 'x', places: [place(2)] } } },
+    { kind: 'activity', key: 'act:1', row: { state: 'same', item: { text: 'y', places: [place(3)] } } },
+  ];
+  assert.deepEqual(metres(distanceChips(stopsOf(entries), locate, null, [])), { 'act:1': ['previous', 22] });
 });
