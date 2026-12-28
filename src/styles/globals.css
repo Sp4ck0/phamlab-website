@@ -1660,5 +1660,14 @@ body:has(.edit-sheet){overflow:hidden}
 .exp-person .ai-btn{flex:none;min-width:84px}
 .edit-sheet textarea.exp-paste{resize:vertical;overflow:auto;white-space:pre;font-family:ui-monospace,monospace;font-size:12px}
 .exp-bad{margin-left:18px;font-size:13px;color:var(--text-secondary);overflow-wrap:anywhere}
+.grp-new{max-width:460px;margin:12px 0}
+.grp-list{list-style:none;padding:0;display:grid;gap:8px;max-width:460px}
+.grp-item{display:flex;flex-direction:column;gap:2px;padding:12px 14px;text-decoration:none;color:inherit;overflow-wrap:anywhere}
+.grp-back{padding-top:24px;font-size:13.5px}
+.grp-head{padding-top:8px;overflow-wrap:anywhere}
+.grp-settle{margin-top:16px;padding:12px 14px}
+.grp-settle h2{font-size:15px;margin-bottom:6px}
+.grp-settle ul{list-style:none;padding:0;display:grid;gap:8px}
+.grp-settle li{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px}
 .booking-link{display:inline-flex;align-items:center;gap:6px}
 .booking-icon{width:16px;height:16px;border-radius:3px;flex:none}
