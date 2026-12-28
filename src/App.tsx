@@ -15,6 +15,7 @@ import { KanbanPage } from "./pages/KanbanPage";
 import { DatingSimulatorPage } from "./pages/DatingSimulatorPage";
 import { TransactionsPage } from "./pages/TransactionsPage";
 import { ExpensesPage } from "./pages/ExpensesPage";
+import { GroupsPage } from "./pages/GroupsPage";
 import { AllPage } from "./pages/AllPage";
 import { useAccessibleTrips } from "./hooks/useAccessibleTrips";
 import { useAccessCode } from "./hooks/useAccessCode";
@@ -48,6 +49,7 @@ function Home() {
   const isFinanceCode = useQuery(api.finance.checkFinanceAccess, code ? { code } : "skip");
   const isStatsCode = useQuery(api.stats.checkStatsAccess, code ? { code } : "skip");
   const isManagementCode = useQuery(api.management.checkManagementAccess, code ? { code } : "skip");
+  const isGroupsCode = useQuery(api.groups.checkGroupsAccess, code ? { code } : "skip");
   const offline = useOffline();
 
   // A bank that signed someone in on its own site sends them back to the site's address;
@@ -73,7 +75,7 @@ function Home() {
   // Queries skipped for lack of a code stay undefined forever, so only wait on
   // them when a code exists. Unknown is never treated as "no access".
   if (authLoading || tripsLoading || boardsLoading) return <PageLoading />;
-  if (code && (isDatingCode === undefined || isFinanceCode === undefined || isStatsCode === undefined || isManagementCode === undefined)) {
+  if (code && (isDatingCode === undefined || isFinanceCode === undefined || isGroupsCode === undefined || isStatsCode === undefined || isManagementCode === undefined)) {
     return <PageLoading />;
   }
 
@@ -82,6 +84,7 @@ function Home() {
     ...boards.map((b) => `/kanban/${b._id}`),
     ...(isDatingCode ? ["/dating-simulator"] : []),
     ...(isFinanceCode ? ["/transactions"] : []),
+    ...(isGroupsCode ? ["/groups"] : []),
     ...(isStatsCode ? ["/stats"] : []),
     ...(isManagementCode ? ["/manage"] : []),
   ];
@@ -116,6 +119,8 @@ export default function App() {
       <Route path="/trip/:slug/print" element={<TripPrintPage />} />
       <Route path="/expenses" element={<ExpensesPage />} />
       <Route path="/expenses/:slug" element={<ExpensesPage />} />
+      <Route path="/groups" element={<GroupsPage />} />
+      <Route path="/groups/:groupId" element={<GroupsPage />} />
       <Route path="/kanban" element={<KanbanBoardsPage />} />
       <Route path="/kanban/:boardId" element={<KanbanPage />} />
       <Route path="/all" element={<AllPage />} />

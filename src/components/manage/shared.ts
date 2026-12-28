@@ -24,6 +24,7 @@ export interface CodeRow {
   financeAccess: boolean;
   expenseAccess: boolean;
   statsAccess: boolean;
+  groupsAccess: boolean;
   mcpAccess: "read" | "write" | null;
 }
 

@@ -2,17 +2,19 @@ import { useState } from "react";
 import { EditSheet } from "../trip/EditSheet";
 import { DateField, TextField, TitleField } from "../trip/editFields";
 import { netTone, parseCents, parseWeight, signedUsd, splitRow } from "../../lib/expenseMath";
-import type { Expense, ExpenseFields, Person } from "../../hooks/useExpenses";
+import type { ExpenseFields, Person } from "../../hooks/useExpenses";
 
 // Add (no `expense`) or change one expense, showing who would owe what before saving.
-export function ExpenseEditor({ expense, defaults, people, onSave, onDelete, onClose }: {
-  expense?: Expense;
+export function ExpenseEditor({ expense, defaults, people, onSave, onDelete, onClose, simple }: {
+  expense?: ExpenseFields;
   // What a new expense starts with: the last one's date and city.
   defaults: { date: string; city: string };
   people: Person[];
   onSave: (fields: ExpenseFields) => Promise<unknown>;
   onDelete?: () => Promise<unknown>;
   onClose: () => void;
+  // Groups: no city or local cost, and Delete asks first (there is no Undo there).
+  simple?: boolean;
 }) {
   const [start] = useState(() => ({
     date: expense?.date ?? defaults.date,
@@ -63,6 +65,7 @@ export function ExpenseEditor({ expense, defaults, people, onSave, onDelete, onC
       remove={
         onDelete && {
           label: "Delete",
+          question: simple ? "Delete this expense?" : undefined,
           yes: "Delete",
           busy: "Deleting…",
           run: async () => {
@@ -75,9 +78,9 @@ export function ExpenseEditor({ expense, defaults, people, onSave, onDelete, onC
       <TitleField label="Item" value={form.item} onChange={(item) => set({ item })} maxLength={200} placeholder="What was it?" />
       <div className="exp-fields">
         <TextField label="Cost (USD)" value={form.cost} onChange={(cost) => set({ cost })} inputMode="decimal" placeholder="0.00" />
-        <TextField label="Local cost" value={form.local} onChange={(local) => set({ local })} maxLength={50} placeholder="Optional" />
+        {!simple && <TextField label="Local cost" value={form.local} onChange={(local) => set({ local })} maxLength={50} placeholder="Optional" />}
         <DateField label="Date" value={form.date} onChange={(date) => set({ date })} />
-        <TextField label="City" value={form.city} onChange={(city) => set({ city })} maxLength={100} />
+        {!simple && <TextField label="City" value={form.city} onChange={(city) => set({ city })} maxLength={100} />}
       </div>
       {usdCents === null && form.cost.trim() && <p className="ai-error" role="alert">Enter the cost as a number.</p>}
 
