@@ -36,6 +36,16 @@ test("touching visits are one trip and shared days count once", () => {
   assert.deepEqual(s.coverage.find((c) => c.name === "Asia"), { name: "Asia", done: 2, total: 51 });
 });
 
+test("days per place: a shared day counts once per country, and cities split a visit", () => {
+  const s = computeStats(parseVisits(sheet).visits);
+  assert.deepEqual(s.daysIn.countries, [{ name: "Japan", count: 6 }, { name: "South Korea", count: 3 }]);
+  assert.deepEqual(s.daysIn.cities, [
+    { name: "Kyoto, Japan", count: 3 },
+    { name: "Seoul, South Korea", count: 3 },
+    { name: "Tokyo, Japan", count: 3 },
+  ]);
+});
+
 test("list lines take visited years and place in either order", () => {
   assert.deepEqual(parseListItems("Park\tVisited \tState\nZion\t2021\tUtah\t1919\nPetra\tJordan\t2023\nAcadia\t\tMaine"), [
     { name: "Zion", place: "Utah", visited: "2021" },
