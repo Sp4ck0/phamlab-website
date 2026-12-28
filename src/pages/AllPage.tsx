@@ -22,6 +22,7 @@ export function AllPage() {
   const dating = useQuery(api.dating.checkDatingAccess, code ? { code } : "skip");
   const finance = useQuery(api.finance.checkFinanceAccess, code ? { code } : "skip");
   const groups = useQuery(api.groups.checkGroupsAccess, code ? { code } : "skip");
+  const stats = useQuery(api.stats.checkStatsAccess, code ? { code } : "skip");
   const manage = useQuery(api.management.checkManagementAccess, code ? { code } : "skip");
 
   if (isLoading || boardsLoading) {
@@ -39,6 +40,7 @@ export function AllPage() {
     ...(dating ? [{ to: "/dating-simulator", name: "Dating Simulator", icon: "💬" }] : []),
     ...(groups ? [{ to: "/groups", name: "Groups", icon: "🧾" }] : []),
     ...(finance ? [{ to: "/transactions", name: "Transactions", icon: "💳" }] : []),
+    ...(stats ? [{ to: "/stats", name: "Travel Stats", icon: "🌍" }] : []),
     ...(manage ? [{ to: "/manage", name: "Manage access", icon: "🛠️" }] : []),
   ];
 

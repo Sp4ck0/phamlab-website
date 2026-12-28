@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { useConvexAuth, useQuery } from "convex/react";
 import { api } from "@convex/api";
@@ -30,6 +30,10 @@ import { PageLoading } from "./components/layout/PageLoading";
 import { AiFocusProvider } from "./hooks/useAiFocus";
 import { useOffline } from "./hooks/useOffline";
 import { setMapsEnabled } from "./lib/googleMaps";
+import { PageShell } from "./components/layout/PageShell";
+
+// Loaded on demand: it brings the map shapes of the whole world with it.
+const StatsPage = lazy(() => import("./pages/StatsPage"));
 
 // Base-URL entry: resume the last visited tab (or the section chosen in
 // Settings) if it is still accessible, otherwise the first accessible tab (same
@@ -43,6 +47,7 @@ function Home() {
   const { boards, isLoading: boardsLoading } = useKanbanBoards();
   const isDatingCode = useQuery(api.dating.checkDatingAccess, code ? { code } : "skip");
   const isFinanceCode = useQuery(api.finance.checkFinanceAccess, code ? { code } : "skip");
+  const isStatsCode = useQuery(api.stats.checkStatsAccess, code ? { code } : "skip");
   const isManagementCode = useQuery(api.management.checkManagementAccess, code ? { code } : "skip");
   const isGroupsCode = useQuery(api.groups.checkGroupsAccess, code ? { code } : "skip");
   const offline = useOffline();
@@ -70,7 +75,7 @@ function Home() {
   // Queries skipped for lack of a code stay undefined forever, so only wait on
   // them when a code exists. Unknown is never treated as "no access".
   if (authLoading || tripsLoading || boardsLoading) return <PageLoading />;
-  if (code && (isDatingCode === undefined || isFinanceCode === undefined || isGroupsCode === undefined || isManagementCode === undefined)) {
+  if (code && (isDatingCode === undefined || isFinanceCode === undefined || isGroupsCode === undefined || isStatsCode === undefined || isManagementCode === undefined)) {
     return <PageLoading />;
   }
 
@@ -80,6 +85,7 @@ function Home() {
     ...(isDatingCode ? ["/dating-simulator"] : []),
     ...(isFinanceCode ? ["/transactions"] : []),
     ...(isGroupsCode ? ["/groups"] : []),
+    ...(isStatsCode ? ["/stats"] : []),
     ...(isManagementCode ? ["/manage"] : []),
   ];
   const target = pickStartTab(tabs);
@@ -124,6 +130,7 @@ export default function App() {
       <Route path="/oauth/authorize" element={<OAuthAuthorizePage />} />
       <Route path="/dating-simulator" element={<DatingSimulatorPage />} />
       <Route path="/transactions" element={<TransactionsPage />} />
+      <Route path="/stats" element={<Suspense fallback={<PageShell><PageLoading /></PageShell>}><StatsPage /></Suspense>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
     </AiWorkingProvider>

@@ -11,6 +11,7 @@ type AccessCheck =
   | typeof api.dating.checkDatingAccess
   | typeof api.finance.checkFinanceAccess
   | typeof api.groups.checkGroupsAccess
+  | typeof api.stats.checkStatsAccess
   | typeof api.management.checkManagementAccess;
 
 /**

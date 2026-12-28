@@ -18,7 +18,7 @@ export function WhoHasAccess({
   const upsert = useMutation(api.management.upsertAccessCode);
   const { busy, error, run } = useGuardedAction();
 
-  async function toggleFlag(row: CodeRow, flag: "datingAccess" | "financeAccess" | "expenseAccess" | "groupsAccess") {
+  async function toggleFlag(row: CodeRow, flag: "datingAccess" | "financeAccess" | "expenseAccess" | "groupsAccess" | "statsAccess") {
     await run(() =>
       upsert({
         code,
@@ -31,6 +31,7 @@ export function WhoHasAccess({
         financeAccess: flag === "financeAccess" ? !row.financeAccess : row.financeAccess,
         expenseAccess: flag === "expenseAccess" ? !row.expenseAccess : row.expenseAccess,
         groupsAccess: flag === "groupsAccess" ? !row.groupsAccess : row.groupsAccess,
+        statsAccess: flag === "statsAccess" ? !row.statsAccess : row.statsAccess,
         name: row.name,
         active: row.active,
       })
@@ -222,6 +223,26 @@ export function WhoHasAccess({
                     onClick={() => toggleFlag(c, "groupsAccess")}
                   >
                     {c.groupsAccess ? "✓" : "–"}
+                  </button>
+                </td>
+              ))}
+            </tr>
+            <tr>
+              <th scope="row" style={{ ...cellStyle, textAlign: "left", fontWeight: 500, whiteSpace: "nowrap", position: "sticky", left: 0, background: "var(--card)" }}>
+                Travel Stats
+              </th>
+              {codes.map((c) => (
+                <td key={c._id} style={{ ...cellStyle, textAlign: "center", opacity: c.active ? 1 : 0.5 }}>
+                  <button
+                    type="button"
+                    className="chip"
+                    aria-pressed={c.statsAccess}
+                    aria-label={`${c.name}: Travel Stats`}
+                    disabled={busy}
+                    style={{ minWidth: 32, justifyContent: "center" }}
+                    onClick={() => toggleFlag(c, "statsAccess")}
+                  >
+                    {c.statsAccess ? "✓" : "–"}
                   </button>
                 </td>
               ))}
