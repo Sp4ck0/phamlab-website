@@ -4,7 +4,8 @@
 // all-day activities, then
 // transport with no usable time, then the activities in their stored order. A
 // transport row with a real departure time on this day is slotted in among the
-// activities that have times; nothing else moves. Only-gaps placeholders and the
+// activities that have times. On a day with transport, hotels checked into today
+// follow the last of it instead of coming first. Only-gaps placeholders and the
 // tour box close the day. Proposed items that cover the day follow the
 // same rule as transport: one with a time is slotted among the timed activities, one
 // without goes after the activities.
@@ -72,11 +73,14 @@ export function buildTimeline({ date, hotels, flights, acts, gaps, tour, items =
   // "being left" alone isn't enough: anything not checked into today sits above what is.
   const rank = (g: HotelGroup) => (g.checkOut && !g.checkIn ? 0 : !g.checkIn ? 1 : 2);
   const ordered = [...hotels].sort((a, b) => rank(a.item) - rank(b.item));
-  ordered.forEach((change, i) => {
+  const hotelEntries = ordered.map((change, i): TimelineEntry & { kind: "hotel" } => {
     const gone = change.state === "gone";
     const key = gone ? `gone:hotel:${i}` : change.item.srcs[0];
-    out.push({ kind: "hotel", key, domKey: gone ? undefined : key, change });
+    return { kind: "hotel", key, domKey: gone ? undefined : key, change };
   });
+  // You can't check in before you get there: with transport on the day, these wait for it.
+  const arriving = flights.length ? hotelEntries.filter((e) => e.change.item.checkIn) : [];
+  out.push(...hotelEntries.filter((e) => !arriving.includes(e)));
 
   const actEntries = acts.map((row, i): TimelineEntry & { kind: "activity" } => {
     const gone = row.state === "gone";
@@ -125,6 +129,7 @@ export function buildTimeline({ date, hotels, flights, acts, gaps, tour, items =
   for (const task of gaps) out.push({ kind: "gap", key: `gap:${task.key}`, task });
   if (lodging) out.push({ kind: "lodging", key: "lodging", done: lodging.done });
   if (tour) out.push({ kind: "tour", key: "tour" });
+  out.splice(out.findLastIndex((e) => e.kind === "transport") + 1, 0, ...arriving);
   return out;
 }
 
