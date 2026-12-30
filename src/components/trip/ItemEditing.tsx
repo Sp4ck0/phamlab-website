@@ -32,7 +32,7 @@ interface Props {
   children: ReactNode;
 }
 
-type Open = { id: string } | { kind: "custom" | "proposed"; choiceId?: string };
+type Open = { id: string } | { kind: "custom" | "proposed"; choiceId?: string; date?: string };
 
 const keyOf = (id: string) => `item:${id}`;
 
@@ -85,7 +85,7 @@ export function ItemEditingProvider({ tasks, items, groups, days, choices, tripS
     const item = live.current.items.find((i) => i.id === id);
     if (item) setOpen({ id, item });
   }, []);
-  const compose = useCallback((kind: "custom" | "proposed" = "custom", choiceId?: string) => setOpen({ kind, choiceId }), []);
+  const compose = useCallback((kind: "custom" | "proposed" = "custom", choiceId?: string, date?: string) => setOpen({ kind, choiceId, date }), []);
   const requestRemove = useCallback((id: string) => {
     const { items, linked, remove, hasHistory } = live.current;
     const item = items.find((i) => i.id === id);
@@ -118,6 +118,7 @@ export function ItemEditingProvider({ tasks, items, groups, days, choices, tripS
           initial={item}
           defaultKind={"kind" in open ? open.kind : undefined}
           defaultChoiceId={"kind" in open ? open.choiceId : undefined}
+          defaultDate={"kind" in open ? open.date : undefined}
           due={item ? task?.dueDate ?? defaultDue : defaultDue}
           linkedOn={item && linked.get(item.id)}
           confirmDelete={!!item && hasHistory(item.id)}

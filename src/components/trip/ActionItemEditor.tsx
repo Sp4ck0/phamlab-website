@@ -29,6 +29,8 @@ interface Props {
   choices?: Choice[];
   // The question a new item starts in.
   defaultChoiceId?: string;
+  // The day a new item starts on.
+  defaultDate?: string;
   // The to-do's due date now. Left out, there is no due date field.
   due?: string;
 }
@@ -46,7 +48,7 @@ const toWho = (ids: string[]) => (ids.length === 0 ? undefined : ids.length === 
 
 // Adds or edits a to-do or proposed item. The fields every entry has come first, in the
 // same order as the activity editor; what only this kind has follows.
-export function ActionItemEditor({ defaultKind, groups, minDate, maxDate, initial, onSave, onCancel, onDelete, confirmDelete = true, linkedOn, choices, defaultChoiceId, due: initialDue }: Props) {
+export function ActionItemEditor({ defaultKind, groups, minDate, maxDate, initial, onSave, onCancel, onDelete, confirmDelete = true, linkedOn, choices, defaultChoiceId, defaultDate, due: initialDue }: Props) {
   // The item as opened, kept even if it changes underneath: the server refuses a save over a newer change.
   const [opened] = useState(initial);
   const draft = opened?.proposes;
@@ -63,8 +65,8 @@ export function ActionItemEditor({ defaultKind, groups, minDate, maxDate, initia
     choiceId: opened?.choiceId ?? defaultChoiceId ?? "",
     places: (opened?.places?.length ? opened.places : actDraft?.places) ?? ([] as Place[]),
     // The scope follows from the fields: no date = whole trip, a date = that day, a date and an end date = a range.
-    scope: (opened?.endDate ? "range" : opened?.date ? "day" : "trip") as Scope,
-    date: opened?.date ?? "",
+    scope: (opened?.endDate ? "range" : opened?.date || (!opened && defaultDate) ? "day" : "trip") as Scope,
+    date: opened ? opened.date ?? "" : defaultDate ?? "",
     endDate: opened?.endDate ?? "",
     // A time of day places a dated item on its day's timeline.
     time: opened?.time ?? actDraft?.time ?? "",
