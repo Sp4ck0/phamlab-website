@@ -1,5 +1,6 @@
 // Synthetic-only checks for the day timeline's ordering: hotels first, then untimed
 // transport, then activities in stored order, with timed transport slotted among them.
+// On a day with transport, hotels checked into today follow the last of it.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildTimeline, departureTime, timelineConflicts, timelineSpans } from './timeline.ts';
@@ -21,11 +22,37 @@ test('departureTime only counts a time on this day', () => {
   assert.equal(departureTime({}, DATE), undefined);
 });
 
-test('hotels come first, the hotel being left before the others', () => {
+test('with transport, the hotel being left goes above it and the one checked into below', () => {
   const stay = hotel('Stay A', { checkIn: false, checkOut: true });
   const incoming = hotel('Stay B');
   const out = build({ hotels: [incoming, stay], flights: [flight('F1')], acts: acts({ text: 'x' }) });
-  assert.deepEqual(keys(out), [stay.item.srcs[0], incoming.item.srcs[0], `${DATE}|f|F1|a`, 'act:0']);
+  assert.deepEqual(keys(out), [stay.item.srcs[0], `${DATE}|f|F1|a`, incoming.item.srcs[0], 'act:0']);
+});
+
+test('a travel day reads check-outs, staying on, transport in time order, then check-ins', () => {
+  const out1 = hotel('Out 1', { checkIn: false, checkOut: true });
+  const out2 = hotel('Out 2', { checkIn: false, checkOut: true });
+  const on = hotel('On', { checkIn: false, checkOut: false });
+  const incoming = hotel('In');
+  const out = build({ hotels: [incoming, out1, on, out2], flights: [flight('Late', `${DATE}T10:15`), flight('Early', `${DATE}T10:00`)] });
+  assert.deepEqual(keys(out), [out1.item.srcs[0], out2.item.srcs[0], on.item.srcs[0], `${DATE}|f|Early|a`, `${DATE}|f|Late|a`, incoming.item.srcs[0]]);
+});
+
+test('check-ins follow the last transport, between the activities around it', () => {
+  const incoming = hotel('In');
+  const out = build({
+    hotels: [incoming],
+    flights: [flight('F1', `${DATE}T11:00`)],
+    acts: acts({ time: '09:00', text: 'a' }, { time: '19:00', text: 'b' }),
+  });
+  assert.deepEqual(keys(out), ['act:0', `${DATE}|f|F1|a`, incoming.item.srcs[0], 'act:1']);
+});
+
+test('with no transport, a check-in stays at the top of the day', () => {
+  const stay = hotel('Stay A', { checkIn: false, checkOut: true });
+  const incoming = hotel('Stay B');
+  const out = build({ hotels: [incoming, stay], acts: acts({ text: 'x' }) });
+  assert.deepEqual(keys(out), [stay.item.srcs[0], incoming.item.srcs[0], 'act:0']);
 });
 
 test('a hotel stayed in last night goes above the one checked into today, even if it is also listed tomorrow', () => {
@@ -150,11 +177,11 @@ test('to-dos and proposedItems: a timed one slots in by time like transport; unt
 
 test('a day with nothing planned gets a placeholder where the activities would be: after transport, before untimed items', () => {
   const out = build({ hotels: [hotel('Stay')], flights: [flight('F1')], items: [{ id: 'later' }], plan: true, tour: true });
-  assert.deepEqual(keys(out), [`${DATE}|h|Stay|a`, `${DATE}|f|F1|a`, 'plan', 'item:later', 'tour']);
+  assert.deepEqual(keys(out), [`${DATE}|f|F1|a`, `${DATE}|h|Stay|a`, 'plan', 'item:later', 'tour']);
 });
 
 test('all-day activities come right after the hotels, before untimed transport, in data order', () => {
-  const stay = hotel('Stay A');
+  const stay = hotel('Stay A', { checkIn: false });
   const out = build({ hotels: [stay], flights: [flight('F1')], acts: acts({ time: '09:00', text: 'a' }, { allDay: true, text: 'whole' }, 'untimed', { allDay: true, text: 'fest' }) });
   assert.deepEqual(keys(out), [stay.item.srcs[0], 'act:1', 'act:3', `${DATE}|f|F1|a`, 'act:0', 'act:2']);
 });
