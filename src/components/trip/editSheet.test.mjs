@@ -166,3 +166,35 @@ test('the editor inside the sheet takes its content height, not a 0% basis', asy
   assert.ok(rule, 'the .edit-sheet .ai-editor rule exists');
   assert.match(rule, /flex:1 1 auto/);
 });
+
+test('proposing from a day starts on that day, closes untouched without asking, and saves as a proposed item', async () => {
+  const added = [];
+  function Surface() {
+    const editor = useItemEditing();
+    return h(React.Fragment, null,
+      h('button', { onClick: () => editor.compose('proposed', undefined, DATE) }, 'from-day'),
+      h('button', { onClick: () => editor.compose('proposed') }, 'from-list'));
+  }
+  const done = mount(h(ItemEditingProvider, {
+    tasks: [], items: [], groups: [], days: [], tripStart: DATE, tripEnd: DATE, defaultDue: DATE,
+    onAddItem: async (fields) => { added.push(fields); }, onUpdateItem: async () => {}, onRemoveItem: async () => {}, onSetDone() {}, onSetDue() {},
+  }, h(Surface)));
+  const pressed = () => document.querySelector('[aria-label="When"] [aria-pressed="true"]').textContent;
+  const dayField = () => document.querySelector('.ai-time input[type=date]');
+  try {
+    await click(button('from-list'));
+    assert.equal(pressed(), 'Whole trip');
+    escape();
+    await click(button('from-day'));
+    assert.equal(sheet().getAttribute('aria-label'), 'New proposed item');
+    assert.equal(pressed(), 'One day');
+    assert.equal(dayField().value, DATE);
+    escape();
+    assert.equal(sheet(), null);
+    await click(button('from-day'));
+    type(document.querySelector('.edit-body textarea'), 'Synthetic idea');
+    await click(button('Save'));
+    assert.equal(added[0].kind, 'proposed');
+    assert.equal(added[0].date, DATE);
+  } finally { done(); }
+});

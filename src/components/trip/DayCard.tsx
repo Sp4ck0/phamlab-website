@@ -332,6 +332,8 @@ export function DayCard({
         {label}
       </button>
     );
+  // A proposal for this day, which the group votes on before it is part of the plan.
+  const propose = itemEditor && (() => itemEditor.compose("proposed", undefined, d.date));
   // Where to save or delete it, looked up in the live days (`d` may be held at an older version for Follow AI edits).
   const openedNow = () => findAct((days?.find((x) => x.date === d.date) ?? d).acts ?? [], editingAct!.act, editingAct!.row);
   const { describe, describeItem } = dayTiles({
@@ -454,6 +456,7 @@ export function DayCard({
             ? [{ label: anyClosed ? "Expand all" : "Collapse all", icon: anyClosed ? ("expand" as const) : ("collapse" as const), onSelect: () => tiles.setMany(liveTiles.map((x) => idOf(x.key)), anyClosed) }]
             : []),
           ...(entryEditor ? adding.map((a) => ({ label: `Add ${a.label.toLowerCase()}`, icon: "add" as const, onSelect: () => entryEditor.add(a.kind, d.date) })) : []),
+          ...(propose ? [{ label: "Propose something", icon: "add" as const, onSelect: propose }] : []),
           copyItem({ day: d.date }),
           ...(photo?.credit
             ? [photo.credit.uri
@@ -511,11 +514,16 @@ export function DayCard({
 
 
 
-          {entryEditor && (
+          {(entryEditor || propose) && (
             <div className="day-add" role="group" aria-label="Add to this day">
               {adding.map((a) => (
                 <Fragment key={a.kind}>{addButton(a.kind, `+ ${a.label}`)}</Fragment>
               ))}
+              {propose && (
+                <button type="button" className="add-btn" onClick={propose}>
+                  + Propose
+                </button>
+              )}
             </div>
           )}
 

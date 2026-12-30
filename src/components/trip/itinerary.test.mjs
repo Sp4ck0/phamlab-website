@@ -2542,3 +2542,23 @@ test('choosing Edit on another activity edits that one, with its own words', asy
     assert.deepEqual(edits.map((e) => e.slice(1, 4)), [[1, 'Synthetic cafe', 'Synthetic cafe']]);
   } finally { view.close(); }
 });
+
+test("a day's + Propose button and ⋯ entry ask for a proposal on that day; neither shows without the item editor", async () => {
+  const { ItemEditingContext } = await import('./itemEditingContext.ts');
+  const asked = [];
+  const editor = { edit() {}, remove() {}, onSave: () => () => {}, compose: (...a) => asked.push(a) };
+  const card = React.createElement(DayCard, { ...props, expanded: true });
+  const view = mount(React.createElement(ItemEditingContext.Provider, { value: editor }, card));
+  try {
+    const button = [...view.container.querySelectorAll('.day-add button')].find((b) => b.textContent === '+ Propose');
+    act(() => button.click());
+    const entries = openMenu(view.container.querySelector('.day-tools'));
+    act(() => menuItem(entries, 'Propose something').click());
+    assert.deepEqual(asked, [['proposed', undefined, '2040-01-02'], ['proposed', undefined, '2040-01-02']]);
+  } finally { view.close(); }
+  const bare = mount(card);
+  try {
+    assert.ok(!bare.container.textContent.includes('+ Propose'));
+    assert.equal(menuItem(openMenu(bare.container.querySelector('.day-tools')), 'Propose something'), undefined);
+  } finally { bare.close(); }
+});
