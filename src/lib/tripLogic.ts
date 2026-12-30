@@ -176,6 +176,8 @@ export function mergeHotelsByName(hotels: ResolvedDay["hotels"], ticks: Record<s
   hotels.forEach((h) => {
     const ids = Array.isArray(h.who) ? h.who : [h.who];
     const status = statusOf(ticks, h.src, h.status);
+    // Ticking a maybe as booked settles it (until it is un-ticked).
+    const tentative = !!h.tentative && ticks[h.src] !== "booked";
     if (h.name && byName.has(h.name)) {
       const g = byName.get(h.name)!;
       g.who.push(...ids);
@@ -187,7 +189,7 @@ export function mergeHotelsByName(hotels: ResolvedDay["hotels"], ticks: Record<s
       g.confirmation ??= h.confirmation;
       g.bookingUrl ??= h.bookingUrl;
       g.fromItem ??= h.fromItem;
-      g.tentative = g.tentative && !!h.tentative;
+      g.tentative = g.tentative && tentative;
     } else {
       const g: HotelGroup = {
         name: h.name,
@@ -204,7 +206,7 @@ export function mergeHotelsByName(hotels: ResolvedDay["hotels"], ticks: Record<s
         confirmation: h.confirmation,
         bookingUrl: h.bookingUrl,
         area: h.area,
-        tentative: h.tentative,
+        tentative,
         fromItem: h.fromItem,
         who: [...ids],
         srcs: [h.src],
@@ -266,6 +268,7 @@ export function mergeFlightsByRoute(
     const id = flightId(date, f);
     const ids = Array.isArray(f.who) ? f.who : [f.who];
     const status = statusOf(ticks, id, f.status);
+    const tentative = !!f.tentative && ticks[id] !== "booked";
     const key = flightTileKey(f);
     if (byKey.has(key)) {
       const g = byKey.get(key)!;
@@ -273,7 +276,7 @@ export function mergeFlightsByRoute(
       g.ids.push(id);
       g.statuses.push(status);
       g.fromItem ??= f.fromItem;
-      g.tentative = g.tentative && !!f.tentative;
+      g.tentative = g.tentative && tentative;
     } else {
       const g: FlightGroup = {
         mode: f.mode,
@@ -286,7 +289,7 @@ export function mergeFlightsByRoute(
         segments: f.segments,
         confirmation: f.confirmation,
         ticketUrl: f.ticketUrl,
-        tentative: f.tentative,
+        tentative,
         fromItem: f.fromItem,
         who: [...ids],
         ids: [id],
