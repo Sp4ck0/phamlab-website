@@ -424,6 +424,21 @@ test('a hop not planned yet is the same tile: blank time slots, a day or a windo
     assert.equal(view.container.querySelectorAll('.tl-gap').length, 0); // no transport row falls back to the old card
   } finally { view.close(); }
 });
+test('a Maybe flight or hotel ticked as booked drops the Maybe pill, and can be marked not booked', async () => {
+  const { resolveDays, flightId } = await import('../../lib/tripLogic.ts');
+  const flight = { who: 'all', route: 'Synthetic maybe route', status: 'needed', tentative: true };
+  const hotel = { who: 'all', name: 'Synthetic maybe stay', status: 'needed', tentative: true };
+  const [d] = resolveDays({ days: [{ ...day, flights: [flight], hotels: [hotel] }] });
+  const ticks = { [flightId(d.date, flight)]: 'booked', [d.hotels[0].src]: 'booked' };
+  const view = mount(React.createElement(DayCard, { ...props, day: d, ticks, expanded: true, onToggle() {} }));
+  try {
+    for (const selector of ['.tl-transport', '.tl-hotel']) {
+      const tile = view.container.querySelector(selector);
+      assert.ok(!tile.querySelector('.maybe-pill'), selector);
+      assert.ok(menuItem(openMenu(tile), 'Mark as not booked'), selector);
+    }
+  } finally { view.close(); }
+});
 test('a hotel tile shows the whole stay on every night: both times, nights, a dot for tonight, per-night price, directions, and opens in Google Maps', async () => {
   const { resolveDays } = await import('../../lib/tripLogic.ts');
   const stay = (extra = {}) => ({ who: 'all', name: 'Synthetic Hotel', address: 'Synthetic street', status: 'booked', ...extra });
