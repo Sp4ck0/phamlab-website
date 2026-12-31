@@ -1,0 +1,14 @@
+/* Visa appointment prototype (/rpa/visa). */
+.visa{display:flex;flex-direction:column;gap:28px;padding:36px 0;max-width:900px}
+.visa h1{font-size:32px;letter-spacing:-.02em;line-height:1.15}
+.visa h2{font-size:20px;margin-bottom:10px}
+.visa-note{padding:10px 14px;border:1px solid var(--border);border-radius:10px;background:var(--chip-bg);font-size:13px}
+.visa-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;align-items:start}
+.visa .card:hover{box-shadow:none;transform:none}
+.visa form{display:flex;flex-direction:column;gap:10px}
+.visa label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--text-secondary)}
+.visa input,.visa select{padding:9px 12px;border:1px solid var(--border);border-radius:10px;font:inherit;font-size:16px;background:var(--card);color:var(--text-primary)}
+.visa .btn{align-self:flex-start}
+.visa details{border-top:1px solid var(--gridline);padding:10px 0}
+.visa summary{cursor:pointer;font-weight:600}
+.visa ol{margin:8px 0 0 18px}
