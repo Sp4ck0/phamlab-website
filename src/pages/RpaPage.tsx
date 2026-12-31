@@ -16,15 +16,15 @@ function Rpa({ code }: { code: string }) {
   const start = useMutation(api.rpa.start);
   const [targetCode, setTargetCode] = useState("");
   const [headless, setHeadless] = useState(false);
-  const [target, setTarget] = useState<"mac" | "browserstack">("mac");
+  const [target, setTarget] = useState<"mac" | "browserbase">("mac");
   const [error, setError] = useState<string | null>(null);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     try {
-      // BrowserStack has no window of ours to show or hide.
-      await start({ code, targetCode, target, headless: target === "browserstack" || headless });
+      // Browserbase has no window of ours to show or hide.
+      await start({ code, targetCode, target, headless: target === "browserbase" || headless });
       setTargetCode("");
     } catch (err) {
       setError((err as { data?: string }).data ?? "Couldn't start the run.");
@@ -38,7 +38,7 @@ function Rpa({ code }: { code: string }) {
         {target === "mac" ? (
           "The worker must be running on your Mac."
         ) : (
-          <>Watch the session in <a href="https://automate.browserstack.com/" target="_blank" rel="noreferrer">BrowserStack</a>. Its recording includes the typed code.</>
+          <>Watch the session in <a href="https://browserbase.com/sessions" target="_blank" rel="noreferrer">Browserbase</a>. Its recording includes the typed code.</>
         )}</p>
       <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 12 }}>
         <input
@@ -52,7 +52,7 @@ function Rpa({ code }: { code: string }) {
         />
         <div style={{ display: "flex", gap: 8 }}>
           <button type="button" className="chip" aria-pressed={target === "mac"} onClick={() => setTarget("mac")}>This Mac</button>
-          <button type="button" className="chip" aria-pressed={target === "browserstack"} onClick={() => setTarget("browserstack")}>BrowserStack</button>
+          <button type="button" className="chip" aria-pressed={target === "browserbase"} onClick={() => setTarget("browserbase")}>Browserbase</button>
         </div>
         {target === "mac" && <div style={{ display: "flex", gap: 8 }}>
           <button type="button" className="chip" aria-pressed={!headless} onClick={() => setHeadless(false)}>Live</button>
@@ -63,7 +63,7 @@ function Rpa({ code }: { code: string }) {
       {error && <p className="sdek" style={{ color: "var(--danger)" }}>{error}</p>}
       {runs?.map((run) => (
         <div key={run._id} className="card" style={{ marginTop: 14 }}>
-          <strong>{new Date(run._creationTime).toLocaleTimeString()} · {run.target === "browserstack" ? "BrowserStack" : run.headless ? "Headless" : "Live"} · {run.status}</strong>
+          <strong>{new Date(run._creationTime).toLocaleTimeString()} · {run.target === "browserbase" ? "Browserbase" : run.headless ? "Headless" : "Live"} · {run.status}</strong>
           <ol style={{ margin: "8px 0 0 18px" }}>
             {run.steps.map((step, i) => <li key={i}>{step}</li>)}
           </ol>
