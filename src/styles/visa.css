@@ -1,14 +1,63 @@
-/* Visa appointment prototype (/rpa/visa). */
-.visa{display:flex;flex-direction:column;gap:28px;padding:36px 0;max-width:900px}
-.visa h1{font-size:32px;letter-spacing:-.02em;line-height:1.15}
-.visa h2{font-size:20px;margin-bottom:10px}
-.visa-note{padding:10px 14px;border:1px solid var(--border);border-radius:10px;background:var(--chip-bg);font-size:13px}
-.visa-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;align-items:start}
-.visa .card:hover{box-shadow:none;transform:none}
-.visa form{display:flex;flex-direction:column;gap:10px}
-.visa label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--text-secondary)}
-.visa input,.visa select{padding:9px 12px;border:1px solid var(--border);border-radius:10px;font:inherit;font-size:16px;background:var(--card);color:var(--text-primary)}
-.visa .btn{align-self:flex-start}
-.visa details{border-top:1px solid var(--gridline);padding:10px 0}
+/* Visa appointment prototype (/rpa/visa). One passport navy on top of the site's tokens. */
+.visa{--navy:#14284b;display:flex;flex-direction:column;gap:56px;max-width:940px;padding:28px 0 72px}
+.visa h1{font-size:clamp(32px,5vw,50px);line-height:1.06;letter-spacing:-.035em;text-wrap:balance}
+.visa h2{font-size:22px;letter-spacing:-.015em;margin-bottom:16px}
+.visa-note{font-size:12.5px;color:var(--text-secondary);border-left:3px solid var(--accent-transit);padding-left:10px}
+
+.visa-hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:44px;align-items:center;margin-top:-28px}
+.visa-lede{margin:16px 0 24px;font-size:16px;line-height:1.55;color:var(--text-secondary);max-width:46ch}
+
+.visa-cal{background:var(--navy);color:#fff;border-radius:18px;padding:22px}
+.visa-cal header{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:14px}
+.visa-cal header strong{font-size:17px}
+.visa-cal header span,.visa-cal p{font-size:12.5px;color:#b9c5dc}
+.visa-days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:13px;font-variant-numeric:tabular-nums}
+.visa-days span{aspect-ratio:1;display:grid;place-items:center;position:relative}
+.visa-days .head{color:#8fa0c0;font-size:11px}
+.visa-days .was{color:#8fa0c0;text-decoration:line-through}
+.visa-days .open{background:#fff;color:var(--navy);font-weight:800;border-radius:50%}
+.visa-days .open::after{content:"";position:absolute;inset:-7px;border:2.5px solid #ff8a7d;border-radius:50%;transform:rotate(-8deg);animation:visa-stamp .45s .6s cubic-bezier(.2,.9,.3,1.3) backwards}
+@keyframes visa-stamp{from{opacity:0;transform:scale(2) rotate(-24deg)}}
+.visa-cal p{margin-top:14px}
+@media (prefers-reduced-motion:reduce){.visa-days .open::after{animation:none}}
+
+.visa form{display:grid;gap:12px}
+.visa label{display:flex;flex-direction:column;gap:5px;font-size:12.5px;font-weight:600;color:var(--text-secondary)}
+.visa input,.visa select{width:100%;min-width:0;height:44px;padding:0 13px;border:1px solid var(--border);border-radius:10px;font:inherit;font-size:16px;background:var(--card);color:var(--text-primary)}
+.visa :is(input,select,button,summary):focus-visible{outline:2px solid var(--accent-1);outline-offset:2px}
+.visa-signin{display:flex!important;flex-wrap:wrap;align-items:flex-end}
+.visa-signin label{flex:1 1 200px}
+.visa-go{height:44px;padding:0 20px;border:0;border-radius:10px;background:var(--text-primary);color:var(--page);font:inherit;font-weight:700;cursor:pointer}
+.visa-go:disabled{opacity:.55;cursor:default}
+.visa-done{color:var(--accent-3);font-weight:700}
+
+.visa-steps{display:grid;grid-template-columns:repeat(4,1fr);list-style:none;counter-reset:step}
+.visa-steps li{counter-increment:step;border-top:2px solid var(--gridline);padding:14px 16px 0 0;font-size:13px;color:var(--text-secondary)}
+.visa-steps li::before{content:counter(step);display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--chip-bg);font-weight:700;margin-bottom:10px}
+.visa-steps li.done{border-color:var(--accent-3)}
+.visa-steps li.done::before{content:"✓";background:var(--accent-3);color:#fff}
+.visa-steps strong{display:block;font-size:15px;color:var(--text-primary);margin-bottom:2px}
+
+.visa-panel{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:24px}
+.visa-estimate{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,.6fr);gap:28px;align-items:center}
+.visa-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+.visa-price{text-align:center;border-left:1px dashed var(--border);padding-left:28px}
+.visa-price output{display:block;font-size:52px;font-weight:800;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.visa-price span{font-size:12.5px;color:var(--text-muted)}
+.visa-wide{grid-column:1/-1}
+
+.visa-run{margin-top:18px;list-style:none;border-top:1px solid var(--gridline);padding-top:14px;display:grid;gap:8px;font-size:14px}
+.visa-run li::before{content:"✓";color:var(--accent-3);font-weight:800;margin-right:10px}
+
+.visa details{border-bottom:1px solid var(--gridline);padding:14px 0}
 .visa summary{cursor:pointer;font-weight:600}
-.visa ol{margin:8px 0 0 18px}
+.visa details p{margin-top:8px;color:var(--text-secondary);font-size:14px;max-width:64ch}
+
+@media (max-width:760px){
+  .visa{gap:40px}
+  .visa-hero,.visa-estimate{grid-template-columns:minmax(0,1fr)}
+  .visa-steps{grid-template-columns:repeat(2,1fr);row-gap:20px}
+  .visa-price{border-left:0;border-top:1px dashed var(--border);padding:16px 0 0}
+  .visa-panel{padding:18px}
+}
+@media (max-width:460px){.visa-fields{grid-template-columns:minmax(0,1fr)}}

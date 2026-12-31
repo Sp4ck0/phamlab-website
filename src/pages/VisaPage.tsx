@@ -37,76 +37,52 @@ function Landing() {
   const [cardSaved, setCardSaved] = useState(false);
   const price = WINDOWS[within].price * people;
 
+  const steps = [
+    { title: "Sign in", text: "Create an account.", done: signedIn },
+    { title: "Save a card", text: "Stripe holds it. Nothing is charged yet.", done: cardSaved },
+    { title: "Set your dates", text: "Pick a city and the range you can attend.", done: false },
+    { title: "Pay on success", text: "Charged only once you have the earlier date.", done: false },
+  ];
+
   return (
     <div className="visa">
-      <div className="visa-note" role="note">
-        Prototype. Sign-in, payment and the test run are all simulated. Nothing is saved or sent, and the visa site is
-        never contacted. Use made-up details.
-      </div>
+      <p className="visa-note" role="note">
+        Prototype. Sign-in, payment and the test run are simulated. Nothing is saved or sent, and the visa site is never
+        contacted. Use made-up details.
+      </p>
 
-      <div className="visa-grid">
+      <header className="visa-hero">
         <div>
-          <h1>An earlier U.S. visa appointment, without refreshing all day</h1>
-          <p className="sdek">
-            Tell us your city and the dates that work. The idea: we watch for an opening, and you pay only if you get one.
+          <h1>Get an earlier U.S. visa appointment</h1>
+          <p className="visa-lede">
+            Tell us your city and the dates that work. The idea: we watch for an opening, so you don't refresh all day,
+            and you pay only if you get one.
           </p>
-        </div>
-        <div className="card">
           {signedIn ? (
-            <p>Signed in as {email} (pretend).</p>
+            <p className="visa-done">Signed in as {email} (pretend).</p>
           ) : (
-            <form onSubmit={(e) => { e.preventDefault(); setSignedIn(true); }}>
+            <form className="visa-signin" onSubmit={(e) => { e.preventDefault(); setSignedIn(true); }}>
               <label>Email<input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-              <button className="btn" type="submit">Sign in (mock)</button>
+              <button className="visa-go" type="submit">Sign in (mock)</button>
             </form>
           )}
         </div>
-      </div>
+        <SampleCalendar />
+      </header>
 
-      <section>
-        <h2>How it works</h2>
-        <div className="visa-grid">
-          {[
-            ["1. Sign in", "Create an account."],
-            ["2. Save a card", "Stripe would hold the card. Nothing is charged yet."],
-            ["3. Set your dates", "Pick a city and the range you can attend."],
-            ["4. Pay on success", "Charged only once you have the earlier appointment."],
-          ].map(([title, text]) => (
-            <div className="card" key={title}><strong>{title}</strong><p className="sdek">{text}</p></div>
-          ))}
-        </div>
-      </section>
-
-      <section className="card">
-        <h2>Price estimate</h2>
-        <form>
-          <label>Country
-            <select value={country} onChange={(e) => { setCountry(e.target.value); setCity(CITIES[e.target.value][0]); }}>
-              {Object.keys(CITIES).map((c) => <option key={c}>{c}</option>)}
-            </select>
-          </label>
-          <label>City
-            <select value={city} onChange={(e) => setCity(e.target.value)}>
-              {CITIES[country].map((c) => <option key={c}>{c}</option>)}
-            </select>
-          </label>
-          <label>Applicants<input type="number" min={1} max={8} value={people} onChange={(e) => setPeople(Math.min(8, Math.max(1, Number(e.target.value) || 1)))} /></label>
-          <label>How soon
-            <select value={within} onChange={(e) => setWithin(Number(e.target.value))}>
-              {WINDOWS.map((w, i) => <option key={w.label} value={i}>{w.label}</option>)}
-            </select>
-          </label>
-        </form>
-        <p><strong>US${price}</strong> on success (sample price).</p>
-      </section>
+      <ol className="visa-steps">
+        {steps.map((s) => (
+          <li key={s.title} className={s.done ? "done" : undefined}><strong>{s.title}</strong>{s.text}</li>
+        ))}
+      </ol>
 
       {signedIn && (
-        <section className="card">
+        <section className="visa-panel">
           <h2>Payment</h2>
           {cardSaved ? (
-            <p>Card saved (pretend). Nothing charged.</p>
+            <p className="visa-done">Card saved (pretend). Nothing charged.</p>
           ) : (
-            <button className="btn" type="button" onClick={() => setCardSaved(true)}>Save a card with Stripe (mock)</button>
+            <button className="visa-go" type="button" onClick={() => setCardSaved(true)}>Save a card with Stripe (mock)</button>
           )}
         </section>
       )}
@@ -114,17 +90,62 @@ function Landing() {
       {signedIn && cardSaved && <Order city={city} />}
 
       <section>
+        <h2>What it would cost</h2>
+        <div className="visa-panel visa-estimate">
+          <form className="visa-fields" onSubmit={(e) => e.preventDefault()}>
+            <label>Country
+              <select value={country} onChange={(e) => { setCountry(e.target.value); setCity(CITIES[e.target.value][0]); }}>
+                {Object.keys(CITIES).map((c) => <option key={c}>{c}</option>)}
+              </select>
+            </label>
+            <label>City
+              <select value={city} onChange={(e) => setCity(e.target.value)}>
+                {CITIES[country].map((c) => <option key={c}>{c}</option>)}
+              </select>
+            </label>
+            <label>Applicants<input type="number" min={1} max={8} value={people} onChange={(e) => setPeople(Math.min(8, Math.max(1, Number(e.target.value) || 1)))} /></label>
+            <label>How soon
+              <select value={within} onChange={(e) => setWithin(Number(e.target.value))}>
+                {WINDOWS.map((w, i) => <option key={w.label} value={i}>{w.label}</option>)}
+              </select>
+            </label>
+          </form>
+          <div className="visa-price">
+            <output aria-live="polite">US${price}</output>
+            <span>on success, sample price</span>
+          </div>
+        </div>
+      </section>
+
+      <section>
         <h2>Questions</h2>
         <details>
           <summary>Does this book on the real visa site?</summary>
-          <p className="sdek">No. The site's Terms of Use forbid bots and scripts, and it can suspend accounts that use them.</p>
+          <p>No. The site's Terms of Use forbid bots and scripts, and it can suspend accounts that use them.</p>
         </details>
         <details>
           <summary>Is an earlier date guaranteed?</summary>
-          <p className="sdek">No. Openings depend on the consulate, which is why payment would come only after success.</p>
+          <p>No. Openings depend on the consulate, which is why payment would come only after success.</p>
         </details>
       </section>
     </div>
+  );
+}
+
+// An illustration with made-up dates: March 2027 begins on a Monday.
+function SampleCalendar() {
+  return (
+    <figure className="visa-cal" aria-label="Sample: an appointment on 24 March replaced by an earlier opening on 9 March">
+      <header><strong>March 2027</strong><span>Sample</span></header>
+      <div className="visa-days" aria-hidden="true">
+        {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => <span className="head" key={i}>{d}</span>)}
+        <span />
+        {Array.from({ length: 31 }, (_, i) => i + 1).map((day) => (
+          <span key={day} className={day === 9 ? "open" : day === 24 ? "was" : undefined}>{day}</span>
+        ))}
+      </div>
+      <p>Booked for 24 March. An opening on 9 March is 15 days sooner.</p>
+    </figure>
   );
 }
 
@@ -162,16 +183,16 @@ function Order({ city }: { city: string }) {
   }
 
   return (
-    <section className="card">
+    <section className="visa-panel">
       <h2>Your appointment account</h2>
-      <form onSubmit={testRun} autoComplete="off">
+      <form className="visa-fields" onSubmit={testRun} autoComplete="off">
         <label>Visa account email<input type="email" required autoComplete="off" /></label>
         <label>Visa account password<input type="password" required autoComplete="new-password" /></label>
         <label>Earliest date<input type="date" required value={from} onChange={(e) => setFrom(e.target.value)} /></label>
         <label>Latest date<input type="date" required min={from} value={to} onChange={(e) => setTo(e.target.value)} /></label>
-        <button className="btn" type="submit" disabled={running}>{running ? "Running…" : "Test run (simulated)"}</button>
+        <button className="visa-go visa-wide" type="submit" disabled={running}>{running ? "Running…" : "Test run (simulated)"}</button>
       </form>
-      {steps.length > 0 && <ol aria-live="polite">{steps.map((s) => <li key={s}>{s}</li>)}</ol>}
+      {steps.length > 0 && <ol className="visa-run" aria-live="polite">{steps.map((s) => <li key={s}>{s}</li>)}</ol>}
     </section>
   );
 }
