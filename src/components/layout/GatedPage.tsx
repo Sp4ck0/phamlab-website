@@ -12,7 +12,8 @@ type AccessCheck =
   | typeof api.finance.checkFinanceAccess
   | typeof api.groups.checkGroupsAccess
   | typeof api.stats.checkStatsAccess
-  | typeof api.management.checkManagementAccess;
+  | typeof api.management.checkManagementAccess
+  | typeof api.rpa.checkRpaAccess;
 
 /**
  * A page only some access codes may open: loading, then "Not authorized" or the

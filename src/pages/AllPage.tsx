@@ -41,6 +41,7 @@ export function AllPage() {
     ...(groups ? [{ to: "/groups", name: "Groups", icon: "🧾" }] : []),
     ...(finance ? [{ to: "/transactions", name: "Transactions", icon: "💳" }] : []),
     ...(stats ? [{ to: "/stats", name: "Travel Stats", icon: "🌍" }] : []),
+    ...(manage ? [{ to: "/rpa", name: "RPA", icon: "🤖" }] : []),
     ...(manage ? [{ to: "/manage", name: "Manage access", icon: "🛠️" }] : []),
   ];
 

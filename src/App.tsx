@@ -16,6 +16,7 @@ import { DatingSimulatorPage } from "./pages/DatingSimulatorPage";
 import { TransactionsPage } from "./pages/TransactionsPage";
 import { ExpensesPage } from "./pages/ExpensesPage";
 import { GroupsPage } from "./pages/GroupsPage";
+import { RpaPage } from "./pages/RpaPage";
 import { AllPage } from "./pages/AllPage";
 import { useAccessibleTrips } from "./hooks/useAccessibleTrips";
 import { useAccessCode } from "./hooks/useAccessCode";
@@ -123,6 +124,7 @@ export default function App() {
       <Route path="/groups/:groupId" element={<GroupsPage />} />
       <Route path="/kanban" element={<KanbanBoardsPage />} />
       <Route path="/kanban/:boardId" element={<KanbanPage />} />
+      <Route path="/rpa" element={<RpaPage />} />
       <Route path="/all" element={<AllPage />} />
       <Route path="/manage" element={<ManagePage />} />
       <Route path="/settings" element={<SettingsPage />} />
