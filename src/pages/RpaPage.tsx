@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "@convex/api";
 import { GatedPage } from "../components/layout/GatedPage";
@@ -34,6 +35,7 @@ function Rpa({ code }: { code: string }) {
   return (
     <div style={{ maxWidth: 520, padding: "36px 0" }}>
       <h2 className="shead" style={{ marginTop: 0 }}>RPA</h2>
+      <p className="sdek"><Link to="/rpa/visa" style={{ color: "var(--accent-1)" }}>Visa appointment prototype →</Link></p>
       <p className="sdek">Opens the site in a browser and types a code into the unlock form.{" "}
         {target === "mac" ? (
           "The worker must be running on your Mac."
