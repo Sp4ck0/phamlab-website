@@ -194,7 +194,7 @@ export function SideNav({ page }: { page: HTMLElement | null }) {
           </div>
         )}
 
-        {(isDatingCode || isFinanceCode || isGroupsCode || isStatsCode) && (
+        {(isDatingCode || isFinanceCode || isGroupsCode || isStatsCode || isManagementCode) && (
           <div className="navgroup">
             <div className="navsection">Experimental</div>
             <div className="navlist">
@@ -234,6 +234,19 @@ export function SideNav({ page }: { page: HTMLElement | null }) {
                   <span className="navicon">💳</span>
                   <span className="navtext">
                     <span className="navname">Transactions</span>
+                  </span>
+                </Link>
+              )}
+              {isManagementCode && (
+                <Link
+                  className="navitem"
+                  data-active={location.pathname === "/rpa" ? "true" : undefined}
+                  to="/rpa"
+                  title="RPA"
+                >
+                  <span className="navicon">🤖</span>
+                  <span className="navtext">
+                    <span className="navname">RPA</span>
                   </span>
                 </Link>
               )}
