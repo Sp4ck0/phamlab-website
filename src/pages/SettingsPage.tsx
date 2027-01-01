@@ -90,6 +90,12 @@ export function SettingsPage() {
         <GateMessage title="Not signed in" flush>
           Settings are saved to your access. <GateLink to="/unlock">Enter a code</GateLink>.
         </GateMessage>
+        {/* An account not yet linked to anything has no settings, but must still be able to leave. */}
+        {isAuthenticated && (
+          <p style={{ textAlign: "center", marginTop: 16 }}>
+            <button type="button" className="btn btn--lg" onClick={handleLogout}>Log out</button>
+          </p>
+        )}
       </PageShell>
     );
   }
