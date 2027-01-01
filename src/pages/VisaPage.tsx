@@ -1,8 +1,10 @@
-// A prototype landing page for a visa appointment helper. Everything on it is
-// mocked and stays in this component: nothing is saved or sent, and nothing
+// A prototype landing page for a visa appointment helper. Sign-in and checks are
+// mocked; saving and charging a card go through Stripe in test mode. Nothing
 // contacts the visa site, whose terms forbid automated access.
 import { useEffect, useRef, useState } from "react";
 import { api } from "@convex/api";
+import { useAction } from "convex/react";
+import { useSearchParams } from "react-router-dom";
 import { GatedPage } from "../components/layout/GatedPage";
 import "../styles/visa.css";
 
@@ -22,14 +24,14 @@ const WINDOWS = [
 const QUESTIONS = [
   ["Does this book on the real visa site?", "No. The site's Terms of Use forbid bots and scripts, and it can suspend accounts that use them. This is a demonstration of the experience only."],
   ["Is an earlier date guaranteed?", "No. Openings depend on the consulate, which is why payment would come only after success."],
-  ["When would I be charged?", "Only after you have an earlier appointment. Saving a card charges nothing. In this prototype no card is taken at all."],
-  ["What happens to my details?", "Nothing. What you type stays in this browser tab and is gone when you leave the page."],
+  ["When would I be charged?", "Only after you have an earlier appointment. Saving a card charges nothing. This prototype runs Stripe in test mode, so no real money can move."],
+  ["What happens to my details?", "Card details go straight to Stripe's own page. Your email and choices stay in this browser tab. The visa password is never saved or sent."],
 ];
 
 export function VisaPage() {
   return (
     <GatedPage check={api.rpa.checkRpaAccess} tab="/rpa">
-      {() => <Landing />}
+      {(code) => <Landing code={code} />}
     </GatedPage>
   );
 }
@@ -37,19 +39,59 @@ export function VisaPage() {
 // The app routes by hash, so in-page links scroll rather than change the address.
 const show = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 
-function Landing() {
-  const [email, setEmail] = useState("");
-  const [signedIn, setSignedIn] = useState(false);
-  const [country, setCountry] = useState("Canada");
-  const [city, setCity] = useState(CITIES.Canada[0]);
-  const [people, setPeople] = useState(1);
-  const [within, setWithin] = useState(0);
-  const [cardSaved, setCardSaved] = useState(false);
+// Saving a card leaves the page for Stripe's, so the choices are kept for the way back.
+const KEPT = "slotwatch";
+function kept(): { email?: string; signedIn?: boolean; country?: string; city?: string; people?: number; within?: number } {
+  try {
+    return JSON.parse(sessionStorage.getItem(KEPT) ?? "{}");
+  } catch {
+    return {};
+  }
+}
+const reason = (err: unknown) => (err as { data?: string }).data ?? "Stripe couldn't be reached. Try again.";
+
+function Landing({ code }: { code: string }) {
+  const [before] = useState(kept);
+  const [email, setEmail] = useState(before.email ?? "");
+  const [signedIn, setSignedIn] = useState(before.signedIn ?? false);
+  const [country, setCountry] = useState(before.country ?? "Canada");
+  const [city, setCity] = useState(before.city ?? CITIES.Canada[0]);
+  const [people, setPeople] = useState(before.people ?? 1);
+  const [within, setWithin] = useState(before.within ?? 0);
+  const [mockCard, setMockCard] = useState(false);
+  // Stripe sends the browser back with the checkout it just finished.
+  const sessionId = useSearchParams()[0].get("card");
+  const [card, setCard] = useState<{ amount: number } | null>(null);
+  const [cardError, setCardError] = useState<string | null>(null);
+  const [opening, setOpening] = useState(false);
+  const startCardSave = useAction(api.visaPayments.startCardSave);
+  const cardStatus = useAction(api.visaPayments.cardStatus);
+  const cardSaved = mockCard || card !== null;
   const price = WINDOWS[within].price * people;
 
   useEffect(() => {
     if (signedIn) show("visa-order");
   }, [signedIn]);
+
+  useEffect(() => {
+    sessionStorage.setItem(KEPT, JSON.stringify({ email, signedIn, country, city, people, within }));
+  }, [email, signedIn, country, city, people, within]);
+
+  useEffect(() => {
+    if (!sessionId) return;
+    cardStatus({ code, sessionId }).then(setCard, (err) => setCardError(reason(err)));
+  }, [code, sessionId, cardStatus]);
+
+  async function saveCard() {
+    setCardError(null);
+    setOpening(true);
+    try {
+      window.location.assign(await startCardSave({ code, applicants: people, window: within }));
+    } catch (err) {
+      setCardError(reason(err));
+      setOpening(false);
+    }
+  }
 
   const steps = [
     { title: "Sign in", text: "Create your account with an email address.", done: signedIn },
@@ -84,7 +126,7 @@ function Landing() {
                 <button className="visa-go" type="submit">Get started</button>
               </form>
             )}
-            <p className="visa-fine">Prototype: sign-in, payment and checks are simulated. Use made-up details.</p>
+            <p className="visa-fine">Prototype: sign-in and checks are simulated, and payment is in Stripe test mode. Use made-up details.</p>
           </div>
           <SampleSlip />
         </header>
@@ -95,15 +137,21 @@ function Landing() {
           <h2>Your order</h2>
           <p className="visa-intro">Signed in as {email} (pretend).</p>
           {cardSaved ? (
-            <Order city={city} price={price} />
+            <Order city={city} price={card ? card.amount / 100 : price} code={code} sessionId={card ? sessionId : null} />
           ) : (
             <div className="visa-split">
               <div className="visa-main">
                 <h3>Save a card</h3>
-                <p className="visa-intro">Stripe would collect and hold your card. Nothing is charged until you have an earlier date.</p>
+                <p className="visa-intro">Stripe collects and holds your card on its own page. Nothing is charged until you have an earlier date. In test mode, use card 4242 4242 4242 4242, any future expiry and any CVC.</p>
                 <p style={{ marginTop: 18 }}>
-                  <button className="visa-go" type="button" onClick={() => setCardSaved(true)}>Save a card with Stripe (mock)</button>
+                  <button className="visa-go" type="button" onClick={saveCard} disabled={opening}>{opening ? "Opening Stripe…" : "Save a card with Stripe (test)"}</button>
                 </p>
+                {cardError && (
+                  <p role="alert" style={{ marginTop: 12, color: "var(--danger)" }}>
+                    {cardError}{" "}
+                    <button type="button" className="chip" onClick={() => setMockCard(true)}>Continue without a card (mock)</button>
+                  </p>
+                )}
               </div>
               <div className="visa-aside">
                 <span className="visa-muted">Charged today</span>
@@ -201,7 +249,22 @@ function SampleSlip() {
 const pause = () => 1500 + Math.random() * 1500;
 const addDays = (date: string, days: number) => new Date(Date.parse(date) + days * 86_400_000).toISOString().slice(0, 10);
 
-function Order({ city, price }: { city: string; price: number }) {
+function Order({ city, price, code, sessionId }: { city: string; price: number; code: string; sessionId: string | null }) {
+  const chargeSaved = useAction(api.visaPayments.chargeSaved);
+  const [charge, setCharge] = useState<string | null>(null);
+  const [charging, setCharging] = useState(false);
+
+  async function chargeNow(id: string) {
+    setCharging(true);
+    try {
+      const result = await chargeSaved({ code, sessionId: id });
+      setCharge(result.status === "succeeded" ? `Charged US$${result.amount / 100} to the test card.` : `Stripe says the payment is: ${result.status}.`);
+    } catch (err) {
+      setCharge(reason(err));
+    }
+    setCharging(false);
+  }
+
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [steps, setSteps] = useState<string[]>([]);
@@ -243,9 +306,17 @@ function Order({ city, price }: { city: string; price: number }) {
       </form>
       <div className="visa-aside">
         <h3>Test run</h3>
-        <p className="visa-muted">{city}. US${price} due only on success. Card saved (pretend).</p>
+        <p className="visa-muted">{city}. US${price} due only on success. {sessionId ? "Test card saved with Stripe." : "Card saved (pretend)."}</p>
         {steps.length === 0 && !running && <p className="visa-muted">Fill in the form and run a test to see each step here.</p>}
         <ol className="visa-run" aria-live="polite">{steps.map((s) => <li key={s}>{s}</li>)}</ol>
+        {sessionId && (
+          <>
+            <button className="visa-go" type="button" onClick={() => chargeNow(sessionId)} disabled={charging}>
+              {charging ? "Charging…" : "Simulate success: charge test card"}
+            </button>
+            {charge && <p className="visa-muted" role="status">{charge}</p>}
+          </>
+        )}
       </div>
     </div>
   );
